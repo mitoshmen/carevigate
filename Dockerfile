@@ -32,6 +32,7 @@ COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node inference ./inference
 COPY --chown=node:node drizzle ./drizzle
+COPY --chown=node:node shared/database-options.mjs ./shared/database-options.mjs
 COPY --chown=node:node scripts/migrate-production.mjs scripts/start-render.sh ./scripts/
 ENV NODE_ENV=production PORT=10000 DENTAL_PYTHON=/opt/venv/bin/python \
     GEMINI_MODEL=gemini-3.1-flash-lite SOCIAL_AUTH_RETURN_PATH=/demo/ DENTAL_HOME_PATH=/demo/ \

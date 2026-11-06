@@ -11,14 +11,14 @@
   "xrayDockerDefault": "disabled; source and weights included",
   "files": {
     ".dockerignore": "0f1a624582becfdd4b66f6339883ce36ab8b136a4724fd9c7aee2a90bef34331",
-    ".env.example": "432376d39f82d337ec38de0620482114c87e43d23b9e7d758ac8df0d9433fbbe",
+    ".env.example": "e05afda2a1da32c557e70911c96c876b7db3ee05a41a0df45a30d0a4fa0e0919",
     ".gitignore": "b76daed83cf322f26c6696f5b6a397773aa1a87b7e3465309db183364d452cdf",
     ".prettierignore": "17f593918ed38aec9deac4301d519a4349172c649d1849ce17190cedbde33228",
     ".prettierrc": "087532218269eb851c22dcc3d5234ea46bfa513b494a3d7b167b1c1f48c410c5",
     "DEVELOPMENT.md": "6f38389edcfca88df9fd2eb8717eb11983884a074605dd34f590c0431a572a20",
-    "Dockerfile": "c07b3dba104a241e16951700c06d2c4452e53701f67a2380079e4daa51715f06",
+    "Dockerfile": "70e1097242461a4180fdc5b60f9b8650d88d73b1ad26a4b1735d91ac0f948ff8",
     "README.md": "60368b6258ebaca0542dd120df459662b72388decb8bbfbf7696aa4e6fe16346",
-    "START-HERE-RU.md": "fdb217f81a098cf697ba29dd823d9335cabcc0acd52b7002e2f609d72b2f0939",
+    "START-HERE-RU.md": "3685903d22a2e7efaa402249861f8294fc9c23007dd63b884d46ed40942da860",
     "app.config.ts": "d9779495aa2ca98c09414396c0fc97d53778f47632cbcb777bb4630e73b981fc",
     "client/index.html": "26165ce3e3b8d9e44e8aef3fb9709d2dec18951edbd2920dbd57879485c55d3c",
     "client/public/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -344,7 +344,7 @@
     "scripts/create-owner-hashes.py": "a666249622c70c0e6c37323ec4df2269813acec7fee17b730f6d60720e33ead6",
     "scripts/export-html.mjs": "a0eca17bc6e843926d3fc77c1a19a519f29ec18894b1483f31c06a1c6bb0e317",
     "scripts/install-local.sh": "51f944d201bf1f763abf2264dfffb4962ccb20cb5dbc6e242d411a8cdabc7374",
-    "scripts/migrate-production.mjs": "39cbda9b2c6842e7d6580fb60e2bb698bcde5bf5b0e4d961fb784554ef8d81e5",
+    "scripts/migrate-production.mjs": "1aa97aeff55c2850897ab7c533703492cdd793ffd2d94b39122a607b6836648c",
     "scripts/prepare-local-db.py": "29b9ed3ee166bcb610fe6509875e0b492f5346e8d7d180e75c0ee4899a0650dc",
     "scripts/render-product-docs.cjs": "e6411d795675468b9274f0c8e4e859a1eee1cf72ecba8ec4664b9becc5d33fac",
     "scripts/serve-demo.mjs": "27600c486eb87f14ac21745482777dcb8bd200fc323aa54b776d9e0b6f9daa0b",
@@ -375,7 +375,7 @@
     "server/accountDeletion.test.ts": "6d9aee184a21aa2a141d6948eae3e5087f4765195ab9ade3ff7b3f240930cc0e",
     "server/apiClient.test.ts": "2815f4225619de8b7e32acf7915da41d74eaa061cb035a286f4fc478e9a2267e",
     "server/auth.logout.test.ts": "253f4a050743093300aa70fc0072f5fbd46cfba96ecfd1d52d434fbe7dcfb54a",
-    "server/db.ts": "2fb0fab1b6f5ed492180fed6901abe9518ce6d86f2954461f7e8e2fcd7cf6ad7",
+    "server/db.ts": "222cd4676d28df85334d87747dc620590d2833cb315f21e25229e8728fa56313",
     "server/demoAvatar.test.ts": "229ea8b8afcdb935f98393647ea94a5ca5ddc5ad18ccd8bd360f8c83ca224ada",
     "server/demoJourney.test.ts": "c057d17bc5547ab3992addb149f7a23290e4f9912f3fdd2348d045a3d777f845",
     "server/demoStore.test.ts": "df61a261d3761d11e0b2024cf64245651555d5c476592a8a67b9555aa6f021a6",
@@ -393,6 +393,17 @@
     "shared/const.ts": "551e9fdceccab8baeff81a29886871b7b870ed0d2095cfdf4d6718742b0e0479",
     "shared/types.ts": "959aeb30b032e203677e278922e97988b7cbcb56485694458298859af5589974",
     "tsconfig.json": "d45d3c5a9d90eba9871d4221a3539ce36524f8e84094890389b2e690905bfa91",
-    "vite.config.ts": "2ed4a4347e5d877d134ce4a56c9fc0eaf83e68d91331f25939faf33a9de8448c"
+    "vite.config.ts": "2ed4a4347e5d877d134ce4a56c9fc0eaf83e68d91331f25939faf33a9de8448c",
+    "shared/database-options.mjs": "7fe095ef3b7d1f05a830f1855fd726ebfd0dc359b923585b16de80ed232859df",
+    "shared/database-options.d.mts": "30b3cf8edf6479317c3ebaecfa3653ab20d28b8d3e636556c7ffc5d0c79f198d",
+    "server/databaseTls.test.ts": "35c69760a4c0aeb12de05af926e37250d3ab595e4f0021ed35d79886d95a647f"
+  },
+  "latestUpdate": {
+    "change": "Verified MySQL TLS and Aiven ssl-mode URI support",
+    "focusedNodeTestsPassed": 22,
+    "typecheck": "passed",
+    "webBuild": "passed",
+    "liveAivenConnection": "not tested: owner URI not supplied",
+    "dockerRebuild": "required on Render for this update"
   }
 }
