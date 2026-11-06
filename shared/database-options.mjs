@@ -25,9 +25,15 @@ export function databaseOptions(env=process.env) {
  return {uri:url.toString(),connectTimeout:15000,...(tls?{ssl:{rejectUnauthorized:true,verifyIdentity:true,minVersion:'TLSv1.2',...(ca?{ca}:{})}}:{})};
 }
 export function databaseFailureHint(error){
- const code=error?.code;
- if(['HANDSHAKE_SSL_ERROR','SELF_SIGNED_CERT_IN_CHAIN','DEPTH_ZERO_SELF_SIGNED_CERT','UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','ERR_TLS_CERT_ALTNAME_INVALID','CERT_HAS_EXPIRED'].includes(code))return 'Database TLS verification failed. Check the hostname and set DATABASE_CA_CERT to the provider CA certificate if required.';
- if(code==='ER_ACCESS_DENIED_ERROR')return 'Database rejected credentials. Check the username and password in DATABASE_URL.';
- if(code==='ER_BAD_DB_ERROR')return 'Database name not found. Check the database path in DATABASE_URL.';
- return 'Cannot connect or migrate account database. Check DATABASE_URL, provider network access and TLS certificate settings.';
+ const queue=[error],codes=[],seen=new Set();
+ while(queue.length&&seen.size<12){const current=queue.shift();if(!current||typeof current!=='object'||seen.has(current))continue;seen.add(current);if(typeof current.code==='string'&&/^[A-Z][A-Z0-9_]{1,63}$/.test(current.code))codes.push(current.code);if(current.cause)queue.push(current.cause);if(Array.isArray(current.errors))queue.push(...current.errors.slice(0,10));}
+ const unique=[...new Set(codes)],prefix='[database:'+ (unique.join(',')||'UNKNOWN') +'] ';
+ if(unique.some(code=>['HANDSHAKE_SSL_ERROR','SELF_SIGNED_CERT_IN_CHAIN','DEPTH_ZERO_SELF_SIGNED_CERT','UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','ERR_TLS_CERT_ALTNAME_INVALID','CERT_HAS_EXPIRED'].includes(code)))return prefix+'Database TLS verification failed. Check the hostname and set DATABASE_CA_CERT to the provider CA certificate if required.';
+ if(unique.includes('ER_ACCESS_DENIED_ERROR'))return prefix+'Database rejected credentials. Copy the Service URI with the actual password, not CLICK_TO:REVEAL_PASSWORD or <redacted>.';
+ if(unique.includes('ER_BAD_DB_ERROR'))return prefix+'Database name not found. Check the database path in DATABASE_URL.';
+ if(unique.some(code=>['ETIMEDOUT','ESOCKETTIMEDOUT','PROTOCOL_SEQUENCE_TIMEOUT','CONNECT_TIMEOUT'].includes(code)))return prefix+'Database connection timed out. Check Aiven service is Running, host/port, and allowed inbound IP addresses for Render outbound traffic.';
+ if(unique.some(code=>['ENOTFOUND','EAI_AGAIN'].includes(code)))return prefix+'Database hostname could not be resolved. Copy the complete Aiven Service URI and check the host spelling.';
+ if(unique.includes('ECONNREFUSED'))return prefix+'Database port refused connection. Check Aiven service status and the Service URI port.';
+ if(unique.includes('ECONNRESET'))return prefix+'Database connection was reset. Check provider network access and TLS requirements.';
+ return prefix+'Cannot connect or migrate account database. Check DATABASE_URL, provider network access and TLS certificate settings.';
 }

@@ -2,6 +2,8 @@ import {describe,it,expect} from 'vitest';
 import {rootCertificates} from 'node:tls';
 import {databaseOptions,databaseFailureHint} from '../shared/database-options.mjs';
 describe('MySQL TLS policy shared by app and migrations',()=>{
+ it('diagnoses network failures through wrapped migration errors without exposing SQL',()=>{const error={message:'mysql://u:private@host/db',cause:{code:'ETIMEDOUT',sql:'secret SQL'}};const result=databaseFailureHint(error);expect(result).toContain('[database:ETIMEDOUT]');expect(result).toContain('timed out');expect(result).not.toContain('private');expect(result).not.toContain('secret SQL');});
+ it('handles cyclic and aggregate errors safely',()=>{const nested:any={code:'ENOTFOUND'};nested.cause=nested;expect(databaseFailureHint({errors:[nested]})).toContain('hostname could not be resolved');});
  it('accepts an Aiven URI and translates ssl-mode into verified TLS',()=>{const o=databaseOptions({DATABASE_URL:'mysql://user:p%40ss@mysql.example.aivencloud.com:12204/defaultdb?ssl-mode=REQUIRED'});expect(o.ssl).toMatchObject({rejectUnauthorized:true,verifyIdentity:true,minVersion:'TLSv1.2'});expect(o.uri).not.toContain('ssl-mode');expect(new URL(o.uri!).password).toBe('p%40ss');});
  it('verifies remote databases even without an ssl-mode parameter',()=>{expect(databaseOptions({DATABASE_URL:'mysql://u:p@db.example/db'}).ssl).toMatchObject({rejectUnauthorized:true,verifyIdentity:true});});
  it('preserves local development while allowing explicitly verified local TLS',()=>{expect(databaseOptions({DATABASE_URL:'mysql://u:p@127.0.0.1:13306/db'}).ssl).toBeUndefined();expect(databaseOptions({DATABASE_URL:'mysql://u:p@localhost/db?ssl-mode=VERIFY_IDENTITY'}).ssl).toMatchObject({verifyIdentity:true});});
