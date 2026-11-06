@@ -1,0 +1,51 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const source=path.join(root,'demo');
+await import('./build-legal.mjs');
+const scripts=['store.js','avatar.js','directory.js','billing.js','legal-config.js','legal.js','journey.js','app.js','account.js','patient-ai.js','navigation.js','pwa.js'];
+const extraStyles=['profile.css','directory.css','billing.css','navigation.css','legal.css','journey.css'];
+const files=['brand-logo-transparent.png','brand-logo.png','index.html','app.css',...extraStyles,...scripts,'sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+for(const lang of ['ru','en','kk'])for(const page of ['terms','privacy','copyright'])files.push(page+(lang==='ru'?'':'-'+lang)+'.html');
+if(fs.existsSync(path.join(source,'legacy-hero.jpg')))files.push('legacy-hero.jpg');
+for(const file of files)if(!fs.existsSync(path.join(source,file)))throw new Error('Missing demo source: '+file);
+const hash=crypto.createHash('sha256');
+for(const file of files)hash.update(fs.readFileSync(path.join(source,file)));
+const version=hash.digest('hex').slice(0,12);
+const publicDemo=path.join(root,'client/public/demo');
+const destinations=[publicDemo];
+for(const destination of destinations){
+ for(const file of files){
+  const out=path.join(destination,file);fs.mkdirSync(path.dirname(out),{recursive:true});
+  if(file==='sw.js')fs.writeFileSync(out,fs.readFileSync(path.join(source,file),'utf8').replaceAll('__DEMO_VERSION__',version));
+  else fs.copyFileSync(path.join(source,file),out);
+ }
+}
+let html=fs.readFileSync(path.join(source,'index.html'),'utf8');
+html=html.replace(/<link\b[^>]*rel=["']manifest["'][^>]*>/gi,'');
+let css=fs.readFileSync(path.join(source,'app.css'),'utf8').replace(/<\/style/gi,'<'+String.fromCharCode(92)+'/style');
+if(files.includes('legacy-hero.jpg')){const photo='data:image/jpeg;base64,'+fs.readFileSync(path.join(source,'legacy-hero.jpg')).toString('base64');css=':root{--dx-legacy-photo:url("'+photo+'")}'+css.replace(/url\(\s*["']?(?:\.\/)?legacy-hero\.jpg["']?\s*\)/g,'var(--dx-legacy-photo)');html=html.replace(/(?:\.\/)?legacy-hero\.jpg/g,photo);}
+html=html.replace(/<link\b[^>]*href=["']\.\/app\.css["'][^>]*>/i,()=>'<style>'+css+'</style>');
+for(const file of extraStyles){
+ const style=fs.readFileSync(path.join(source,file),'utf8').replace(/<\/style/gi,'<'+String.fromCharCode(92)+'/style');
+ const escaped=file.replaceAll('.','\\.');
+ html=html.replace(new RegExp('<link\\b[^>]*href=["\\\']\\./'+escaped+'["\\\'][^>]*>','i'),()=>'<style>'+style+'</style>');
+}
+for(const file of scripts){
+ const js=fs.readFileSync(path.join(source,file),'utf8').replace(/<\/script/gi,'<'+String.fromCharCode(92)+'/script');
+ const escaped=file.replaceAll('.','\\.');
+ html=html.replace(new RegExp('<script[^>]*src=["\\\']\\./'+escaped+'["\\\'][^>]*>\\s*</script>','i'),()=>'<script>'+js+'</script>');
+}
+html=html.replaceAll('./brand-logo-transparent.png','data:image/png;base64,'+fs.readFileSync(path.join(source,'brand-logo-transparent.png')).toString('base64'));
+html=html.replaceAll('./brand-logo.png','data:image/png;base64,'+fs.readFileSync(path.join(source,'brand-logo.png')).toString('base64'));
+html=html.replace('<head>','<head><script>window.DENTALX_DEMO_SINGLE_FILE=true;</script>');
+if(/<(?:script|link)\b[^>]*(?:src|href)=["'](?:\.\/)?(?:app\.(?:css|js)|(?:profile|navigation|legal|journey)\.css|(?:navigation|legal|legal-config|journey)\.js|(?:directory|billing)\.(?:css|js)|avatar\.js|store\.js|pwa\.js)["']/i.test(html))throw new Error('Unbundled demo dependency');
+const delivery=path.resolve(process.env.DELIVERY_DIR||path.join(root,'artifacts/delivery'));
+fs.mkdirSync(delivery,{recursive:true});
+fs.writeFileSync(path.join(delivery,'Dental-X-Demo.html'),html);
+fs.writeFileSync(path.join(delivery,'Dental-X-Demo-code.txt'),html);
+const drop=path.join(delivery,'Dental-X-Demo');fs.mkdirSync(drop,{recursive:true});fs.writeFileSync(path.join(drop,'index.html'),html);
+const downloads=path.join(root,'client/public/downloads');fs.mkdirSync(downloads,{recursive:true});fs.writeFileSync(path.join(downloads,'Dental-X-Demo.html'),html);
+console.log(JSON.stringify({demoVersion:version,singleHtmlBytes:Buffer.byteLength(html),nativeWebStaged:destinations.length>1}));

@@ -1,0 +1,100 @@
+import {
+  boolean,
+  index,
+  int,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  varchar,
+} from "drizzle-orm/mysql-core";
+
+/** Existing Manus-authenticated users table from the starter. Kept intact. */
+export const users = mysqlTable("users", {
+  id: int("id").autoincrement().primaryKey(),
+  openId: varchar("openId", { length: 64 }).notNull().unique(),
+  name: text("name"),
+  email: varchar("email", { length: 320 }),
+  loginMethod: varchar("loginMethod", { length: 64 }),
+  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
+});
+
+/** App-owned account namespace for Google/Telegram login; separate from Manus OAuth users. */
+export const socialUsers = mysqlTable("social_users", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  displayName: varchar("displayName", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const socialIdentities = mysqlTable(
+  "social_identities",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    userId: varchar("userId", { length: 36 })
+      .notNull()
+      .references(() => socialUsers.id, { onDelete: "cascade" }),
+    provider: mysqlEnum("provider", ["google", "telegram"]).notNull(),
+    providerSubject: varchar("providerSubject", { length: 255 }).notNull(),
+    email: varchar("email", { length: 320 }),
+    emailVerified: boolean("emailVerified").default(false).notNull(),
+    displayName: varchar("displayName", { length: 255 }),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
+  },
+  table => ({
+    providerSubjectUnique: uniqueIndex("social_identity_provider_subject_uq").on(
+      table.provider,
+      table.providerSubject
+    ),
+    userProviderUnique: uniqueIndex("social_identity_user_provider_uq").on(
+      table.userId,
+      table.provider
+    ),
+    userIndex: index("social_identity_user_idx").on(table.userId),
+  })
+);
+
+export const socialSessions = mysqlTable(
+  "social_sessions",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    userId: varchar("userId", { length: 36 })
+      .notNull()
+      .references(() => socialUsers.id, { onDelete: "cascade" }),
+    tokenHash: varchar("tokenHash", { length: 64 }).notNull().unique(),
+    authenticatedAt: timestamp("authenticatedAt").defaultNow().notNull(),
+    expiresAt: timestamp("expiresAt").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => ({ userIndex: index("social_session_user_idx").on(table.userId) })
+);
+
+export const oauthAttempts = mysqlTable(
+  "social_oauth_attempts",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    stateHash: varchar("stateHash", { length: 64 }).notNull().unique(),
+    provider: mysqlEnum("provider", ["google", "telegram"]).notNull(),
+    intent: mysqlEnum("intent", ["login", "link", "reauth"]).notNull(),
+    userId: varchar("userId", { length: 36 }),
+    sessionId: varchar("sessionId", { length: 36 }),
+    nonce: varchar("nonce", { length: 128 }).notNull(),
+    codeVerifier: varchar("codeVerifier", { length: 128 }).notNull(),
+    expiresAt: timestamp("expiresAt").notNull(),
+    consumedAt: timestamp("consumedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => ({ expiresIndex: index("social_oauth_attempt_expiry_idx").on(table.expiresAt) })
+);
+
+export type User = typeof users.$inferSelect;
+export type InsertUser = typeof users.$inferInsert;
+export type SocialUser = typeof socialUsers.$inferSelect;
+export type SocialIdentity = typeof socialIdentities.$inferSelect;
+export type SocialSession = typeof socialSessions.$inferSelect;
+export type OAuthAttempt = typeof oauthAttempts.$inferSelect;

@@ -1,0 +1,15 @@
+import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
+import express from 'express';
+import {createServer,type Server} from 'node:http';
+import {randomBytes,scryptSync} from 'node:crypto';
+import {registerOwnerRoutes} from './ownerAuth';
+const hash=(value:string)=>{const salt=randomBytes(16).toString('hex');return salt+':'+scryptSync(value,salt,32).toString('hex');};
+let server:Server,origin:string;
+beforeEach(async()=>{vi.stubEnv('OWNER_PASSWORD_HASH',hash('test-secret'));vi.stubEnv('OWNER_PIN_HASH',hash('1234'));vi.stubEnv('NODE_ENV','test');const app=express();app.use(express.json());registerOwnerRoutes(app);server=createServer(app);await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+((server.address() as {port:number}).port);vi.stubEnv('APP_PUBLIC_ORIGIN',origin);});
+afterEach(async()=>{await new Promise<void>((r,j)=>server.close(e=>e?j(e):r()));vi.unstubAllEnvs();});
+const login=(password='test-secret',pin='1234',source=origin)=>fetch(origin+'/api/owner/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:source},body:JSON.stringify({password,pin})});
+describe('Owner server authentication',()=>{
+ it('protects status, rejects foreign origins and needs both credentials',async()=>{expect((await fetch(origin+'/api/owner/status')).status).toBe(401);expect((await login(undefined,undefined,'https://foreign.test')).status).toBe(403);expect((await login('test-secret','9999')).status).toBe(401);expect((await login('wrong','1234')).status).toBe(401);});
+ it('issues an HttpOnly cookie and revokes it on logout',async()=>{const response=await login();expect(response.status).toBe(200);const cookie=response.headers.get('set-cookie')!;expect(cookie).toContain('HttpOnly');expect(cookie).toContain('SameSite=Strict');const headers={Cookie:cookie.split(';')[0],Origin:origin};const status=await fetch(origin+'/api/owner/status',{headers});expect(status.status).toBe(200);expect(await status.text()).not.toContain('HASH');expect((await fetch(origin+'/api/owner/logout',{method:'POST',headers})).status).toBe(200);expect((await fetch(origin+'/api/owner/status',{headers})).status).toBe(401);});
+ it('rate limits guesses and never accepts an unconfigured password',async()=>{for(let n=0;n<5;n++)expect((await login('wrong')).status).toBe(401);expect((await login()).status).toBe(429);vi.stubEnv('OWNER_PASSWORD_HASH','');expect((await login()).status).toBe(503);});
+});

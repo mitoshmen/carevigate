@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: dental-x-ai
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: off
+    envVars:
+      - key: APP_PUBLIC_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: TELEGRAM_CLIENT_ID
+        sync: false
+      - key: TELEGRAM_CLIENT_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: SOCIAL_AUTH_RETURN_PATH
+        value: /demo/
+      - key: DENTAL_HOME_PATH
+        value: /demo/
+      - key: OWNER_PASSWORD_HASH
+        sync: false
+      - key: OWNER_PIN_HASH
+        sync: false
+      - key: SITE_OPERATOR_NAME
+        sync: false
+      - key: SITE_CONTACT_EMAIL
+        sync: false

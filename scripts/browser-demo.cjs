@@ -1,0 +1,50 @@
+const nav=require('./browser-navigation.cjs');
+const {chromium}=require('/workspace/browser-tools/node_modules/playwright');
+const fs=require('node:fs');const path=require('node:path');const assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),KEY='dentalx_demo_v1',base=process.env.DEMO_URL||'http://127.0.0.1:4175/';
+const state=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),KEY);
+(async()=>{
+ const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+ const errors=[],external=[];
+ async function fresh(init){const context=await browser.newContext({viewport:{width:1440,height:1000},colorScheme:'dark',timezoneId:'Asia/Qyzylorda',serviceWorkers:'block'});if(init)await context.addInitScript(init);const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith('http://127.0.0.1'))external.push(r.url())});await p.goto(base,{waitUntil:'networkidle'});return p;}
+ const page=await fresh();
+ await page.locator('#profile-doctor').click();assert.equal((await state(page)).profile,'doctor');assert.equal((await state(page)).cases.length,3);
+ const note='Учебный вопрос: что уточнить? <img src=x onerror="window.__xss=1">';
+ await page.locator('#doctor-note').fill(note);await page.locator('#mark-reviewed').click();assert.equal((await state(page)).cases[0].reviewed,true);
+ await page.reload({waitUntil:'networkidle'});assert.equal(await page.locator('#doctor-note').inputValue(),note);assert.equal(await page.evaluate(()=>window.__xss),undefined);
+ await page.locator('#case-search').fill('DX-002');assert.equal(await page.locator('[data-case]').count(),1);await page.locator('[data-case="DX-002"]').click();assert.equal(await page.locator('#doctor-note').inputValue(),'');
+ await page.locator('#case-search').fill('no-case');assert.equal(await page.locator('[data-case]').count(),0);await page.locator('#case-search').fill('');
+ await page.locator('#doctor-note').fill('Демо-пояснение для пациента');await page.locator('#mark-reviewed').click();await page.locator('#patient-preview').click();
+ assert.equal((await state(page)).profile,'patient');assert.equal((await state(page)).patientCaseId,'DX-002');assert.equal(await page.locator('#nav-cases').count(),0);
+ const question='Что взять на приём?';await page.locator('#new-question').fill(question);await page.locator('#question-form').evaluate(form=>form.requestSubmit());
+ let c=(await state(page)).cases.find(c=>c.id==='DX-002');assert.deepEqual(c.questions,[question]);
+ await page.locator('#new-question').fill(question);await page.locator('#question-form').evaluate(form=>form.requestSubmit());assert.equal((await state(page)).cases.find(c=>c.id==='DX-002').questions.length,1);
+ await page.locator('[data-check="0"]').click();await page.locator('[data-teach="0"][data-answer="yes"]').click();await page.locator('[data-teach="1"][data-answer="no"]').click();await page.locator('[data-teach="2"][data-answer="yes"]').click();
+ await page.locator('#appointment').fill('2027-01-15');await page.locator('#date-form').evaluate(form=>form.requestSubmit());
+ c=(await state(page)).cases.find(c=>c.id==='DX-002');assert.equal(c.checklist[0],true);assert.deepEqual(c.answers,['yes','no','yes']);assert.equal(c.appointment,'2027-01-15');
+ await page.locator('#patient-note').fill('Учебная заметка пациента');
+ const downloadPromise=page.waitForEvent('download');await page.locator('#export-report').click();const download=await downloadPromise;await download.saveAs(path.join(root,'artifacts/demo-report-ru.txt'));
+ const report=fs.readFileSync(path.join(root,'artifacts/demo-report-ru.txt'),'utf8');assert.match(report,/Демо-пояснение для пациента/);assert.match(report,/Учебная заметка пациента/);assert.match(report,/не медицинский диагноз|не является диагнозом|не диагноз/i);assert.match(report,/DX-002/);
+ const calendarPromise=page.waitForEvent('download');await page.locator('#export-calendar').click();const calendar=await calendarPromise;await calendar.saveAs(path.join(root,'artifacts/demo-visit.ics'));assert.match(fs.readFileSync(path.join(root,'artifacts/demo-visit.ics'),'utf8'),/DTSTART;VALUE=DATE:20270115/);
+ await page.screenshot({path:path.join(root,'artifacts/demo-patient-desktop.png'),fullPage:true});
+ for(const [lang,profileLabel] of [['en','Patient'],['kk','Пациент'],['ru','Пациент']]){await page.locator('#language').selectOption(lang);assert.equal(await page.locator('html').getAttribute('lang'),lang);assert.match(await page.locator('body').innerText(),new RegExp(profileLabel));assert.ok((await state(page)).cases.find(c=>c.id==='DX-002').questions.includes(question));}
+ await nav(page,'help');await page.locator('#help-question').fill('Как подготовиться к приёму?');await page.locator('#help-form').evaluate(form=>form.requestSubmit());assert.match(await page.locator('#chat-log').innerText(),/подготовлен|Подготовлен/);
+ await nav(page,'product');assert.match(await page.locator('body').innerText(),/клиник|врач/);
+ await page.locator('#theme-toggle').click();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+ await nav(page,'plan');
+ for(const width of [320,360,390,768,1440,1920]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`horizontal overflow ${width}`);}
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(root,'artifacts/demo-patient-mobile-light.png'),fullPage:true});await page.locator('#theme-toggle').click();await page.screenshot({path:path.join(root,'artifacts/demo-patient-mobile-dark.png'),fullPage:true});
+ await page.locator('#logout').click();await page.locator('#profile-doctor').click();await page.setViewportSize({width:1440,height:1000});
+ await page.locator('[data-case="DX-001"]').click();assert.equal(await page.locator('#doctor-note').inputValue(),note);
+ await page.locator('#upload-image').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:fs.readFileSync(path.join(root,'artifacts/test-scan.png'))});
+ await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).cases[0].custom,KEY);
+ assert.match(await page.locator('body').innerText(),/без AI-анализа|автоматический анализ не выполняется/);await page.locator('#manual-note').click();await page.locator('#scan-viewer').click({position:{x:200,y:180}});
+ assert.ok((await state(page)).cases[0].annotations.length>=1);assert.doesNotMatch(JSON.stringify(await state(page)),/blob:|data:image/);
+ await page.reload({waitUntil:'networkidle'});assert.match(await page.locator('body').innerText(),/Файл не сохранялся/);
+ await page.locator('#new-case').click();assert.equal((await state(page)).cases.length,4);assert.equal((await state(page)).activeCaseId,'DX-004');
+ await nav(page,'settings');await page.locator('#delete-demo').click();await page.locator('#confirm-cancel').click();assert.equal((await state(page)).cases.length,4);await page.locator('#delete-demo').click();await page.locator('#confirm-accept').click();await page.locator('#profile-doctor').waitFor({state:'visible'});assert.equal(await page.locator('#profile-doctor').count(),1);assert.equal(await page.evaluate(key=>localStorage.getItem(key),KEY),null);
+ const corrupt=await fresh(()=>localStorage.setItem('dentalx_demo_v1','broken'));assert.equal(await corrupt.locator('[data-action="reset-corrupt"]').count(),1);assert.equal(await corrupt.evaluate(key=>localStorage.getItem(key),KEY),'broken');await corrupt.locator('[data-action="memory"]').click();await corrupt.locator('#profile-patient').click();assert.match(await corrupt.locator('#storage-notice').innerText(),/текущ|вкладк/);assert.equal(await corrupt.evaluate(key=>localStorage.getItem(key),KEY),'broken');
+ const denied=await fresh(()=>{Storage.prototype.getItem=()=>{throw new Error('denied')};Storage.prototype.setItem=()=>{throw new Error('denied')};Storage.prototype.removeItem=()=>{throw new Error('denied')};});await denied.locator('#profile-doctor').click();assert.match(await denied.locator('#storage-notice').innerText(),/вкладк|сохран/);
+ const native=await fresh(()=>{window.Capacitor={isNativePlatform:()=>true,registerPlugin:name=>({share:async data=>{window.__nativeShare={name,...data}}})};});await native.locator('#profile-patient').click();await native.locator('#export-report').click();assert.equal((await native.evaluate(()=>window.__nativeShare)).name,'Share');assert.match((await native.evaluate(()=>window.__nativeShare)).text,/DX-001/);await nav(native,'settings');await native.locator('#export-data').click();const ownData=JSON.parse((await native.evaluate(()=>window.__nativeShare)).text);assert.equal(ownData.cases.length,1);assert.equal(ownData.cases[0].id,'DX-001');assert.equal(ownData.activeCaseId,'DX-001');
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);console.log('PASS demo: roles, persistence, notes/XSS, case filters, review-to-patient plan, questions, teach-back, date/ICS, TXT, RU/EN/KK, light/dark, 320–1920px, local uploads/manual markers/no-image-storage, deletion, corrupt/denied storage, native Share contract, no JS errors/external traffic');await browser.close();
+})().catch(error=>{console.error(error);process.exit(1)});

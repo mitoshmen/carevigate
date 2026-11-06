@@ -1,0 +1,44 @@
+const {chromium}=require('/workspace/browser-tools/node_modules/playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+ const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>localStorage.setItem('dxIntro','1'));
+ await page.goto('http://127.0.0.1:3000',{waitUntil:'networkidle'});
+ await page.waitForURL('**/dental-x-original.html');
+ await page.waitForSelector('#btnGo');
+ assert.equal(await page.locator('#scanConsent').isChecked(),false);
+ assert.equal(await page.locator('iframe').count(),0);
+ await page.screenshot({path:'/workspace/dental-x/artifacts/restored-dark-desktop.png',fullPage:true});await page.screenshot({path:'/workspace/dental-x/artifacts/restored-hero-dark.png'});
+ await page.locator('#menuBtn').click();await page.locator('#themeMenuItem').click();await page.mouse.click(4,400);
+ assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+ await page.screenshot({path:'/workspace/dental-x/artifacts/restored-light-desktop.png',fullPage:true});await page.screenshot({path:'/workspace/dental-x/artifacts/restored-hero-light.png'});
+ await page.locator('#fileInput').setInputFiles('/workspace/dental-x/artifacts/test-scan.png');
+ await page.waitForTimeout(100);
+ assert.equal(await page.locator('#btnGo').isDisabled(),true);
+ await page.locator('#scanConsent').check();
+ await page.locator('#btnGo').click();
+ await page.locator('#statsCard').waitFor({state:'visible',timeout:120000});
+ assert.equal(await page.locator('#mainCanvas').evaluate(e=>e.width),640);
+ assert.equal(await page.locator('#sTotal').textContent(),'0');
+ await page.evaluate(()=>openAiPanel());
+ await page.locator('#aiInput').fill('Как подготовиться?');await page.locator('#aiSend').click();
+ await page.waitForTimeout(1600);
+ assert.match(await page.locator('#aiMsgs').textContent(),/подтвердите согласие/);
+ await page.locator('#aiConsent').check();
+ await page.locator('#aiSend').click();await page.waitForTimeout(1800);
+ assert.match(await page.locator('#aiMsgs').textContent(),/Gemini не подключён/);
+ await page.evaluate(()=>closeAiPanel());
+ for(const width of [360,390,768]){
+  await page.setViewportSize({width,height:844});
+  const dims=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
+  assert.ok(dims.scroll<=dims.width,JSON.stringify(dims));
+ }
+ await page.reload({waitUntil:'networkidle'});await page.setViewportSize({width:390,height:844});
+ await page.screenshot({path:'/workspace/dental-x/artifacts/restored-light-mobile.png',fullPage:true});
+ await page.locator('#menuBtn').click();await page.locator('#themeMenuItem').click();await page.mouse.click(4,400);
+ await page.screenshot({path:'/workspace/dental-x/artifacts/restored-dark-mobile.png',fullPage:true});
+ assert.deepEqual(errors,[]);
+ console.log('PASS restored theme + actual YOLO + chat consent/missing-key + 360/390/768 mobile + no JS errors');await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});

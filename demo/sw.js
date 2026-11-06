@@ -1,0 +1,16 @@
+const CACHE='dental-x-demo-__DEMO_VERSION__';
+const ASSETS=['./patient-ai.js','./account.js','./brand-logo-transparent.png','./brand-logo.png','./legacy-hero.jpg','./index.html','./app.css','./profile.css','./directory.css','./billing.css','./navigation.css','./navigation.js','./legal.js','./legal-config.js','./legal.css','./journey.js','./journey.css','./store.js','./avatar.js','./directory.js','./billing.js','./app.js','./pwa.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
+for(const lang of ['ru','en','kk'])for(const page of ['terms','privacy','copyright'])ASSETS.push('./'+page+(lang==='ru'?'':'-'+lang)+'.html');
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('dental-x-demo-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',event=>{
+ const request=event.request,url=new URL(request.url);
+ if(request.method!=='GET'||url.origin!==self.location.origin||!url.pathname.startsWith(self.registration.scope.replace(url.origin,'')))return;
+ if(request.mode==='navigate'){
+  const documentAsset=ASSETS.find(item=>item.endsWith('.html')&&new URL(item,self.registration.scope).pathname===url.pathname)||'./index.html';
+  event.respondWith(caches.open(CACHE).then(cache=>cache.match(documentAsset)).then(cached=>cached||fetch(request)));
+  return;
+ }
+ const allowed=ASSETS.some(item=>new URL(item,self.registration.scope).pathname===url.pathname);
+ if(allowed)event.respondWith(caches.open(CACHE).then(cache=>cache.match(request,{ignoreSearch:true})).then(cached=>cached||fetch(request)));
+});

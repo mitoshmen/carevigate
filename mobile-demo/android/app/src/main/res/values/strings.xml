@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Dental-X Demo</string>
+    <string name="title_activity_main">Dental-X Demo</string>
+    <string name="package_name">com.dentalx.demo</string>
+    <string name="custom_url_scheme">com.dentalx.demo</string>
+</resources>

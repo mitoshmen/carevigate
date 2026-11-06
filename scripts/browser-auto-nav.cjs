@@ -1,0 +1,24 @@
+const {chromium}=require('/workspace/browser-tools/node_modules/playwright');
+const assert=require('node:assert/strict');const fs=require('node:fs');
+(async()=>{
+ const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+ const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+ const base=process.env.DEMO_URL||'http://127.0.0.1:4175/';
+ if(process.env.DEMO_SINGLE_HTML)await context.route('**/*',r=>r.request().url()===base?r.fulfill({status:200,contentType:'text/html',body:fs.readFileSync(process.env.DEMO_SINGLE_HTML,'utf8')}):r.abort());
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);
+ await page.locator('#profile-patient').click();
+ const hidden=()=>page.locator('.mobile-quick-nav').getAttribute('aria-hidden');
+ await page.waitForFunction(()=>document.querySelector('.mobile-quick-nav').getAttribute('aria-hidden')==='false');
+ await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,450)});
+ await page.waitForFunction(()=>document.querySelector('.mobile-quick-nav').getAttribute('aria-hidden')==='true');
+ assert.equal(await page.locator('.mobile-quick-nav button[tabindex="-1"]').count(),4);
+ await page.evaluate(()=>scrollTo(0,300));await page.waitForFunction(()=>document.querySelector('.mobile-quick-nav').getAttribute('aria-hidden')==='false');
+ await page.locator('#patient-note').focus();await page.waitForFunction(()=>document.querySelector('.mobile-quick-nav').getAttribute('aria-hidden')==='true');
+ await page.evaluate(()=>scrollTo(0,0));await page.locator('#menu-toggle').waitFor({state:'visible'});await page.locator('#menu-toggle').click();assert.equal(await hidden(),'true');
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>document.querySelector('.mobile-quick-nav').getAttribute('aria-hidden')==='false');
+ await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0)});await page.locator('.mobile-quick-nav [data-menu-route="profile"]').click();
+ await page.waitForFunction(()=>document.querySelector('.mobile-quick-nav').getAttribute('aria-hidden')==='false');
+ await page.locator('#quick-menu').click();await page.keyboard.press('Escape');await page.waitForFunction(()=>document.activeElement.id==='quick-menu');await page.locator('#profile-name').fill('Draft');assert.equal(await hidden(),'true');await page.locator('#menu-toggle').click();await page.keyboard.press('Escape');assert.equal(await page.locator('#profile-name').inputValue(),'Draft');
+ await page.setViewportSize({width:1440,height:1000});assert.equal(await page.locator('.sidebar').isVisible(),true);assert.equal(await page.locator('.mobile-quick-nav').isVisible(),false);
+ assert.deepEqual(errors,[]);console.log('PASS auto navigation: down hides/up restores, hidden controls unfocusable, typing/menu hide, header menu available, route resets, drafts retained, desktop unchanged');await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});

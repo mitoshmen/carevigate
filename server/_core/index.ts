@@ -1,0 +1,74 @@
+import "dotenv/config";
+import { config as loadPrivateOwnerConfig } from "dotenv";
+loadPrivateOwnerConfig({path:".env.owner"});
+import { registerOwnerRoutes } from "../ownerAuth";
+import express from "express";
+import path from "node:path";
+import { createServer } from "http";
+import { dentalProxy } from "../dentalProxy";
+import { registerPrivacyRoutes } from "../privacyRoutes";
+import { createExpressMiddleware } from "@trpc/server/adapters/express";
+import { registerOAuthRoutes } from "./oauth";
+import { requireSameOrigin, requirePatientAI, registerSocialAuthRoutes } from "../socialAuth";
+import { publicPlatformScript } from "./publicConfig";
+import { appRouter } from "../routers";
+import { createContext } from "./context";
+import { serveStatic, setupVite } from "./vite";
+
+async function startServer() {
+  const app = express();
+  const server = createServer(app);
+  app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    next();
+  });
+  app.post("/api/dental/chat", requireSameOrigin, requirePatientAI);
+  app.use("/api/dental", dentalProxy);
+  app.use(express.json({ limit: "1mb" }));
+  app.use(express.urlencoded({ limit: "64kb", extended: true }));
+  app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  app.get("/api/platform/config.js", (_req, res) => {
+    res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
+  });
+  app.get('/download/dental-x.html', (_req, res) => {
+    res.download(path.resolve(process.cwd(), process.env.NODE_ENV === 'production' ? 'dist/public/downloads/Dental-X.html' : 'client/public/downloads/Dental-X.html'), 'Dental-X.html');
+  });
+  if (process.env.DENTAL_HOME_PATH === '/demo/') {
+    app.get('/', (req, res) => res.redirect(302, '/demo/' + (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '')));
+  }
+  registerOwnerRoutes(app);
+  registerPrivacyRoutes(app);
+  registerSocialAuthRoutes(app);
+  registerOAuthRoutes(app);
+  app.use(
+    "/api/trpc",
+    createExpressMiddleware({
+      router: appRouter,
+      createContext,
+    })
+  );
+  // Unknown API paths must never fall through to the HTML SPA shell.
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Маршрут API не найден. Проверьте адрес сервера Dental-X.' });
+  });
+  app.use('/api', (error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const status = (error as { status?: number })?.status;
+    res.status(status === 413 ? 413 : status === 400 ? 400 : 500).json({
+      error: status === 413 ? 'Запрос слишком большой.' : status === 400 ? 'Некорректный формат запроса.' : 'Сервер временно не смог обработать запрос.',
+    });
+  });
+  if (process.env.NODE_ENV === "development") {
+    await setupVite(app, server);
+  } else {
+    serveStatic(app);
+  }
+
+  const port = Number(process.env.PORT || "3000");
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT");
+  server.on("error", error => { console.error("Server failed:", error.message); process.exit(1); });
+  server.listen(port, "0.0.0.0", () => console.log(`Server listening on port ${port}`));
+}
+
+startServer().catch(error => { console.error(error); process.exit(1); });

@@ -1,0 +1,15 @@
+{
+  "appId": "com.dentalx.demo",
+  "appName": "Dental-X Demo",
+  "backgroundColor": "#0d172b",
+  "webDir": "web",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}
