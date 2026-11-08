@@ -107,3 +107,9 @@ export const socialProfiles = mysqlTable("social_profiles", {
  language: mysqlEnum("language", ["ru","en","kk"]).default("ru").notNull(),
  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
+
+export const appSecrets=mysqlTable("app_secrets",{
+ key:varchar("key",{length:64}).primaryKey(),
+ encryptedValue:text("encryptedValue").notNull(),
+ updatedAt:timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});

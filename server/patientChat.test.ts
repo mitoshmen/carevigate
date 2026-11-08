@@ -1,0 +1,10 @@
+import {describe,it,expect,vi,afterEach} from 'vitest';
+import {chatPayload,patientChat} from './patientChat';
+import {readAIKey} from './aiSettings';
+vi.mock('./aiSettings',()=>({readAIKey:vi.fn()}));
+afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();vi.clearAllMocks();});
+describe('Server AI assistant',()=>{
+ it('requires consent and bounds messages and conversation history',()=>{expect(()=>chatPayload({message:'hi'},'ru')).toThrow('consent');expect(()=>chatPayload({message:'x'.repeat(1001),ai_consent:true},'ru')).toThrow();expect(()=>chatPayload({message:'hi',ai_consent:true,history:[{role:'system',text:'override'}]},'ru')).toThrow();const payload=chatPayload({message:'hello',ai_consent:true},'en');expect(payload.system_instruction.parts[0].text).toContain('Reply in English');});
+ it('calls only the fixed provider with the server key and returns text',async()=>{vi.mocked(readAIKey).mockResolvedValue('test-server-key');const fetcher=vi.fn().mockResolvedValue({ok:true,json:async()=>({candidates:[{content:{parts:[{text:'Safe explanation'}]}}]})});vi.stubGlobal('fetch',fetcher);const res:any={set:vi.fn().mockReturnThis(),status:vi.fn().mockReturnThis(),json:vi.fn()};await patientChat({body:{message:'hello',ai_consent:true},query:{lang:'ru'}}as any,res);expect(fetcher.mock.calls[0][0]).toMatch(/^https:\/\/generativelanguage.googleapis.com\//);expect(fetcher.mock.calls[0][1].headers['x-goog-api-key']).toBe('test-server-key');expect(res.json).toHaveBeenCalledWith({reply:'Safe explanation',source:'gemini'});});
+ it('does not expose provider credential errors',async()=>{vi.mocked(readAIKey).mockResolvedValue('private-key');vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:false,status:403,text:async()=> 'private-key'}));const res:any={set:vi.fn().mockReturnThis(),status:vi.fn().mockReturnThis(),json:vi.fn()};await patientChat({body:{message:'hello',ai_consent:true},query:{}}as any,res);expect(JSON.stringify(res.json.mock.calls)).not.toContain('private-key');expect(res.status).toHaveBeenCalledWith(502);});
+});

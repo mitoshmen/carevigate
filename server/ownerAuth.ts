@@ -1,3 +1,4 @@
+import {aiConfigured,saveAIKey} from './aiSettings';
 import type { Express, Request, Response } from 'express';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
@@ -8,7 +9,7 @@ function matches(value:unknown, encoded:string|undefined){
 }
 export function registerOwnerRoutes(app:Express){
  const sessions=new Map<string,number>(), attempts=new Map<string,{count:number;until:number}>();
- const configured=()=>Boolean(process.env.OWNER_PASSWORD_HASH&&process.env.OWNER_PIN_HASH);
+ const configured=()=>Boolean(process.env.OWNER_EMAIL&&process.env.OWNER_PASSWORD_HASH&&process.env.OWNER_PIN_HASH);
  const cookie='dentalx_owner';
  const options=()=>({httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict' as const,path:'/api/owner',maxAge:30*60*1000});
  const token=(req:Request)=>req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'';
@@ -24,9 +25,11 @@ export function registerOwnerRoutes(app:Express){
   if(bucket.count>=5){res.set('Retry-After',String(Math.ceil((bucket.until-now)/1000))).status(429).json({error:'Слишком много попыток. Повторите через 15 минут.'});return;}
   bucket.count++;attempts.set(ip,bucket);
   const password=matches(req.body?.password,process.env.OWNER_PASSWORD_HASH),pin=matches(req.body?.pin,process.env.OWNER_PIN_HASH);
-  if(!password||!pin){res.status(401).json({error:'Неверный пароль или PIN.'});return;}
+  const email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';const expected=(process.env.OWNER_EMAIL||'').trim().toLowerCase();const emailOk=Boolean(expected)&&email.length<=254&&digest(email)===digest(expected);
+  if(!password||!pin||!emailOk){res.status(401).json({error:'Неверный email, пароль или PIN.'});return;}
   sessions.delete(digest(token(req)));attempts.delete(ip);const value=randomBytes(32).toString('base64url');sessions.set(digest(value),now+30*60*1000);res.cookie(cookie,value,options()).json({authenticated:true});
  });
- app.get('/api/owner/status',(req,res)=>{if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}res.json({databaseConfigured:Boolean(process.env.DATABASE_URL),geminiConfigured:Boolean(process.env.GEMINI_API_KEY),publicOriginConfigured:Boolean(process.env.APP_PUBLIC_ORIGIN),sessionMinutes:30});});
+ app.get('/api/owner/status',async(req,res)=>{if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}try{res.json({databaseConfigured:Boolean(process.env.DATABASE_URL),geminiConfigured:await aiConfigured(),publicOriginConfigured:Boolean(process.env.APP_PUBLIC_ORIGIN),sessionMinutes:30});}catch{res.status(503).json({error:'Не удалось проверить настройки ИИ.'});};});
+ app.put('/api/owner/ai-key',async(req,res)=>{if(!sameOrigin(req,res))return;if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}try{if(typeof req.body?.key!=='string')throw Error('invalid_api_key');await saveAIKey(req.body.key.trim());res.json({configured:true});}catch{res.status(400).json({error:'Не удалось сохранить ключ. Проверьте API-ключ и настройки шифрования сервера.'});}});
  app.post('/api/owner/logout',(req,res)=>{if(!sameOrigin(req,res))return;sessions.delete(digest(token(req)));res.clearCookie(cookie,{...options(),maxAge:undefined}).json({ok:true});});
 }

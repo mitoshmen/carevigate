@@ -5,6 +5,7 @@ import { registerOwnerRoutes } from "../ownerAuth";
 import express from "express";
 import path from "node:path";
 import { createServer } from "http";
+import { patientChat } from "../patientChat";
 import { dentalProxy } from "../dentalProxy";
 import { registerPrivacyRoutes } from "../privacyRoutes";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
@@ -24,7 +25,7 @@ async function startServer() {
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     next();
   });
-  app.post("/api/dental/chat", requireSameOrigin, requirePatientAI);
+  app.post("/api/dental/chat", requireSameOrigin, requirePatientAI, express.json({limit:"32kb"}), patientChat);
   app.use("/api/dental", dentalProxy);
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ limit: "64kb", extended: true }));

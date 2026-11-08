@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS `app_secrets` (`key` varchar(64) NOT NULL, `encryptedValue` text NOT NULL, `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (`key`));
