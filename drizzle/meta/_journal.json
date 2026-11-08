@@ -15,6 +15,13 @@
       "when": 1792257933330,
       "tag": "0001_odd_black_panther",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1794096000000,
+      "tag": "0002_social_profiles",
+      "breakpoints": true
     }
   ]
 }

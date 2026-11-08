@@ -98,3 +98,12 @@ export type SocialUser = typeof socialUsers.$inferSelect;
 export type SocialIdentity = typeof socialIdentities.$inferSelect;
 export type SocialSession = typeof socialSessions.$inferSelect;
 export type OAuthAttempt = typeof oauthAttempts.$inferSelect;
+
+/** Self-declared account preferences; role is not a clinical credential or admin grant. */
+export const socialProfiles = mysqlTable("social_profiles", {
+ userId: varchar("userId", {length:36}).primaryKey().references(()=>socialUsers.id,{onDelete:"cascade"}),
+ name: varchar("name", {length:80}).notNull(),
+ role: mysqlEnum("role", ["patient","doctor"]).notNull(),
+ language: mysqlEnum("language", ["ru","en","kk"]).default("ru").notNull(),
+ updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});

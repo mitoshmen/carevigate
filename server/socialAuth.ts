@@ -8,10 +8,12 @@ import {
   socialIdentities,
   socialSessions,
   socialUsers,
+  socialProfiles,
   type OAuthAttempt,
   type SocialIdentity,
 } from "../drizzle/schema";
 import { getDb } from "./db";
+import { verifyTelegramWidget, telegramWidgetPage } from "./telegramWidget";
 
 type Provider = "google" | "telegram";
 type Intent = "login" | "link" | "reauth";
@@ -73,6 +75,7 @@ function publicOrigin(): string {
   return parsed.origin;
 }
 
+function telegramWidgetReady(){return /^\d+:[A-Za-z0-9_-]+$/.test(process.env.TELEGRAM_BOT_TOKEN||'')&&/^[A-Za-z0-9_]{5,32}$/.test(process.env.TELEGRAM_BOT_USERNAME||'');}
 function providerReady(provider: Provider): boolean {
   if (!process.env.DATABASE_URL?.trim() || !process.env.APP_PUBLIC_ORIGIN?.trim()) return false;
   let origin: URL;
@@ -84,7 +87,7 @@ function providerReady(provider: Provider): boolean {
   if (provider === 'google') {
     return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(providerClientId(provider)) && Boolean(providerClientSecret(provider));
   }
-  return /^\d+$/.test(providerClientId(provider)) && Boolean(providerClientSecret(provider));
+  return telegramWidgetReady() || (/^\d+$/.test(providerClientId(provider)) && Boolean(providerClientSecret(provider)));
 }
 
 function providerClientId(provider: Provider): string {
@@ -297,6 +300,7 @@ async function readUser(userId: string) {
     id: user.id,
     displayName: user.displayName,
     createdAt: user.createdAt,
+    profile: (await db.select().from(socialProfiles).where(eq(socialProfiles.userId,userId)).limit(1))[0] ?? null,
     identities: identities.map(identity => ({
       provider: identity.provider,
       email: identity.email,
@@ -517,6 +521,19 @@ export function registerSocialAuthRoutes(app: Express): void {
     }
   });
 
+  app.put("/api/auth/profile", requireSameOrigin, async(req,res)=>{
+    try {
+      const session=await getSession(req);if(!session){res.status(401).json({error:"Сначала войдите через Google или Telegram."});return;}
+      const input=parseAccountProfile(req.body);if(!input){res.status(400).json({error:"Укажите имя (1–80 символов), роль пациента или врача и язык интерфейса."});return;}
+      const db=await getDb();if(!db){res.status(503).json({error:"База аккаунтов временно недоступна."});return;}
+      await db.transaction(async tx=>{
+        await tx.update(socialUsers).set({displayName:input.name}).where(eq(socialUsers.id,session.userId));
+        await tx.insert(socialProfiles).values({userId:session.userId,...input}).onDuplicateKeyUpdate({set:input});
+      });
+      res.set("Cache-Control","no-store").json({profile:input});
+    }catch{res.status(503).json({error:"Не удалось сохранить профиль. Повторите позже."});}
+  });
+
   app.post("/api/auth/logout", requireSameOrigin, async (req, res) => {
     try {
       const token = getCookie(req, SESSION_COOKIE);
@@ -729,6 +746,9 @@ export function registerSocialAuthRoutes(app: Express): void {
       }
       const attempt = await insertOAuthAttempt(provider, intent, userId, sessionId);
       setStateCookie(res, provider, attempt.state);
+      if(provider==='telegram'&&telegramWidgetReady()){
+        res.set('Cache-Control','no-store').type('html').send(telegramWidgetPage(process.env.TELEGRAM_BOT_USERNAME!,callbackUri(provider)+'?state='+encodeURIComponent(attempt.state)));return;
+      }
       res.redirect(302, beginLogin(provider, intent, attempt));
     } catch (error) {
       console.warn("[SocialAuth] Could not begin provider flow", provider, error instanceof Error ? error.name : "unknown");
@@ -750,7 +770,7 @@ export function registerSocialAuthRoutes(app: Express): void {
       redirectStatus(res, "cancelled", provider);
       return;
     }
-    if (!state || !browserState || !secureEqual(state, browserState) || !code) {
+    if (!state || !browserState || !secureEqual(state, browserState) || (!code&&!(provider==='telegram'&&telegramWidgetReady()))) {
       redirectStatus(res, "error", provider);
       return;
     }
@@ -768,8 +788,9 @@ export function registerSocialAuthRoutes(app: Express): void {
           return;
         }
       }
-      const idToken = await exchangeCode(provider, code, attempt.codeVerifier);
-      const profile = await verifyIdToken(provider, idToken, attempt.nonce);
+      const profile:UserClaims=provider==='telegram'&&telegramWidgetReady()
+        ? verifyTelegramWidget(req.query,process.env.TELEGRAM_BOT_TOKEN!)
+        : await verifyIdToken(provider,await exchangeCode(provider,code!,attempt.codeVerifier),attempt.nonce);
 
       if (attempt.intent === "login") {
         const userId = await finishLogin(profile, provider);
@@ -808,4 +829,13 @@ export async function requirePatientAI(req:Request,res:Response,next:NextFunctio
  const now=Date.now();for(const [id,b]of aiRequests)if(b.until<=now)aiRequests.delete(id);
  const b=aiRequests.get(session.userId)||{count:0,until:now+60000};if(b.count>=10){res.status(429).json({error:'Не больше 10 сообщений в минуту. Подождите немного.'});return;}b.count++;aiRequests.set(session.userId,b);next();
  }catch{res.status(503).json({error:'Не удалось проверить аккаунт. Попробуйте позже.'});}
+}
+
+export function parseAccountProfile(body:unknown):{name:string;role:"patient"|"doctor";language:"ru"|"en"|"kk"}|null{
+ if(!body||typeof body!=="object"||Array.isArray(body))return null;
+ const b=body as Record<string,unknown>;
+ if(Object.keys(b).some(k=>!["name","role","language"].includes(k))||typeof b.name!=="string")return null;
+ const name=b.name.normalize("NFKC").trim();
+ if(!name||name.length>80||/[\p{Cc}\p{Cf}]/u.test(name)||!(b.role==="patient"||b.role==="doctor")||!(b.language==="ru"||b.language==="en"||b.language==="kk"))return null;
+ return {name,role:b.role,language:b.language};
 }
