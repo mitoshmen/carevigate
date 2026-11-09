@@ -89,7 +89,8 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(response.json['code'],'provider_timeout')
     def test_real_inference(self):
         image=io.BytesIO();Image.new('RGB',(640,480),'white').save(image,format='PNG');image.seek(0)
-        response=self.client.post('/detect',data={'consent':'true','image_file':(image,'blank.png')})
+        with patch.dict(os.environ, {'XRAY_RESEARCH_ENABLED':'true','PAYMENTS_ENABLED':''}):
+            response=self.client.post('/detect',data={'consent':'true','image_kind':'panoramic','image_file':(image,'blank.png')})
         self.assertEqual(response.status_code,200,response.json)
         self.assertIsInstance(response.json['detections'],list)
         self.assertEqual(response.json['width'],640)

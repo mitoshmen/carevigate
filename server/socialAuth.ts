@@ -825,7 +825,7 @@ export function registerSocialAuthRoutes(app: Express): void {
 const aiRequests=new Map<string,{count:number;until:number}>();
 export async function requirePatientAI(req:Request,res:Response,next:NextFunction){
  res.set('Cache-Control','no-store');
- try{const session=await getSession(req);if(!session){res.status(401).json({error:'Войдите через Google или Telegram, чтобы открыть ИИ-чат.'});return;}
+ try{const session=await getSession(req);if(!session){res.status(401).json({error:'Войдите через Google или Telegram, чтобы пользоваться ИИ-помощником.'});return;}
  const now=Date.now();for(const [id,b]of aiRequests)if(b.until<=now)aiRequests.delete(id);
  const b=aiRequests.get(session.userId)||{count:0,until:now+60000};if(b.count>=10){res.status(429).json({error:'Не больше 10 сообщений в минуту. Подождите немного.'});return;}b.count++;aiRequests.set(session.userId,b);next();
  }catch{res.status(503).json({error:'Не удалось проверить аккаунт. Попробуйте позже.'});}

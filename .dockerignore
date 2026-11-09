@@ -19,3 +19,6 @@ __pycache__
 *.tar.gz
 client/public/downloads
 client/public/demo
+
+.venv
+.venv-*

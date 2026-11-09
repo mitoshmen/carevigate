@@ -1,0 +1,321 @@
+(() => {
+  "use strict";
+  const disclaimer =
+    "Это автоматические наблюдения, а не диагноз. ИИ может ошибаться и пропускать изменения. Отсутствие замечаний не означает, что зубы здоровы. Покажите изображение стоматологу.";
+  const esc = s =>
+    String(s ?? "").replace(
+      /[&<>"']/g,
+      c =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c]
+    );
+  let generation = 0,
+    controller = null,
+    previewUrl = null;
+  function clear() {
+    generation++;
+    controller?.abort();
+    controller = null;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+  async function prepare(file) {
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      file.size > 12 * 1024 * 1024
+    )
+      throw Error(
+        "Выберите JPG, PNG или WebP до 12 МБ. DICOM сначала экспортируйте в PNG."
+      );
+    const bitmap = await createImageBitmap(file);
+    try {
+      if (
+        bitmap.width < 64 ||
+        bitmap.height < 64 ||
+        bitmap.width * bitmap.height > 12000000
+      )
+        throw Error(
+          "Нужно изображение от 64×64 пикселей и не больше 12 Мп. Уменьшите копию снимка, сохранив оригинал для врача."
+        );
+      const ratio = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height)),
+        canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * ratio);
+      canvas.height = Math.round(bitmap.height * ratio);
+      canvas
+        .getContext("2d")
+        .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", 0.9));
+      if (!blob || blob.size > 3 * 1024 * 1024)
+        throw Error(
+          "После подготовки изображение всё ещё больше 3 МБ. Выберите уменьшенную копию."
+        );
+      const encoded = await new Promise((resolve, reject) => {
+        const f = new FileReader();
+        f.onload = () => resolve(String(f.result).split(",")[1]);
+        f.onerror = () => reject(Error("Не удалось подготовить файл."));
+        f.readAsDataURL(blob);
+      });
+      return { blob, encoded, width: canvas.width, height: canvas.height };
+    } finally {
+      bitmap.close();
+    }
+  }
+  function open(file) {
+    clear();
+    let dialog = document.getElementById("image-review-dialog");
+    if (!dialog) {
+      dialog = document.createElement("dialog");
+      dialog.id = "image-review-dialog";
+      dialog.setAttribute("aria-labelledby", "image-review-title");
+      dialog.addEventListener("close", () => {
+        clear();
+        dialog.replaceChildren();
+      });
+      document.body.append(dialog);
+    }
+    const current = generation;
+    dialog.innerHTML = `<header class="image-review-heading"><div><span class="eyebrow">Dental X AI</span><h2 id="image-review-title">Наблюдения по изображению</h2></div><button type="button" class="icon-button" data-image-close aria-label="Закрыть">×</button></header><p class="image-review-note">${esc(disclaimer)}</p><p>При сильном отёке, затруднении дыхания или глотания не ждите ответа ИИ — обратитесь за экстренной помощью.</p><form id="image-review-form"><label>Тип изображения<select class="input" name="kind"><option value="photo">Обычное фото зубов</option><option value="panoramic">Панорамный рентген зубов</option></select></label><label data-image-engine-wrap hidden>Метод<select class="input" name="engine"><option value="visual">Визуальное описание ИИ</option><option value="research_yolo">YOLO · исследовательская разметка</option></select></label><p class="small" data-image-method-note>Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов.</p><label>Изображение<input class="input" type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><p class="small">До 12 МБ и 12 Мп. Перед отправкой уберите ФИО, подписи и лицо — оставьте только нужную область. Метаданные файла удаляются при подготовке, но надписи внутри снимка остаются.</p><div class="image-review-preview" hidden><img alt="Предпросмотр выбранного изображения"><svg aria-label="Исследовательские метки модели" hidden></svg></div><label class="image-review-consent"><input type="checkbox" name="consent" required>Разрешаю обработать своё изображение на сервере Dental X AI. Изображение и результат не сохраняются в аккаунте.</label><label class="image-review-consent" data-image-cloud-wrap><input type="checkbox" name="cloudConsent" required>Согласен передать подготовленное изображение сервису Google AI для визуального описания. Не загружаю чужие данные без разрешения. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></label><button class="button full" type="submit" disabled>Получить наблюдения</button></form><p data-image-status role="status" aria-live="polite"></p><section data-image-result hidden></section>`;
+    if (!dialog.open) dialog.showModal();
+    const form = dialog.querySelector("form"),
+      kind = form.elements.kind,
+      engine = form.elements.engine,
+      submit = form.querySelector("[type=submit]"),
+      status = dialog.querySelector("[data-image-status]"),
+      result = dialog.querySelector("[data-image-result]"),
+      preview = dialog.querySelector(".image-review-preview"),
+      img = preview.querySelector("img"),
+      svg = preview.querySelector("svg");
+    let prepared = null,
+      selection = 0,
+      yoloEnabled = false,
+      lastText = "";
+    dialog.querySelector("[data-image-close]").onclick = () => dialog.close();
+    function update() {
+      const yolo =
+        kind.value === "panoramic" &&
+        engine.value === "research_yolo" &&
+        yoloEnabled;
+      dialog.querySelector("[data-image-engine-wrap]").hidden = !(
+        kind.value === "panoramic" && yoloEnabled
+      );
+      if (kind.value !== "panoramic") engine.value = "visual";
+      dialog.querySelector("[data-image-cloud-wrap]").hidden = yolo;
+      form.elements.cloudConsent.required = !yolo;
+      form.elements.consent.checked = false;
+      form.elements.cloudConsent.checked = false;
+      dialog.querySelector("[data-image-method-note]").textContent = yolo
+        ? "Исследовательская модель обучалась на панорамных рентгенах. Метки требуют проверки врачом. Показатель score — оценка модели, не вероятность заболевания. Коммерческие права на эти веса не подтверждены."
+        : "Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов. Рамки отдельных зубов этот метод не строит.";
+      result.hidden = true;
+      svg.setAttribute("hidden", "");
+      status.textContent = "";
+    }
+    kind.onchange = engine.onchange = update;
+    fetch("/api/dental/image-review/config", { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : {}))
+      .then(c => {
+        if (current !== generation) return;
+        yoloEnabled = c.yoloResearchEnabled === true;
+        update();
+      })
+      .catch(() => {});
+    async function choose(f) {
+      const epoch = ++selection;
+      prepared = null;
+      submit.disabled = true;
+      result.hidden = true;
+      svg.setAttribute("hidden", "");
+      status.textContent = "Подготавливаем изображение на вашем устройстве…";
+      try {
+        const p = await prepare(f);
+        if (current !== generation || epoch !== selection) return;
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = URL.createObjectURL(p.blob);
+        img.src = previewUrl;
+        preview.hidden = false;
+        prepared = p;
+        submit.disabled = false;
+        status.textContent =
+          "Изображение подготовлено. Оно ещё не отправлено на сервер.";
+      } catch (e) {
+        if (current === generation) {
+          status.textContent = e.message || "Не удалось открыть изображение.";
+          preview.hidden = true;
+        }
+      }
+    }
+    form.elements.image.onchange = () => {
+      if (form.elements.image.files[0]) choose(form.elements.image.files[0]);
+    };
+    if (file) {
+      form.elements.image.required = false;
+      choose(file);
+    }
+    form.onsubmit = async e => {
+      e.preventDefault();
+      if (!prepared || !form.reportValidity()) return;
+      if (window.DENTALX_DEMO_SINGLE_FILE) {
+        status.textContent =
+          "Для обработки откройте опубликованный сайт и войдите в аккаунт.";
+        return;
+      }
+      controller = new AbortController();
+      const active = controller;
+      submit.disabled = true;
+      kind.disabled = true;
+      engine.disabled = true;
+      form.elements.image.disabled = true;
+      result.hidden = true;
+      status.textContent =
+        engine.value === "research_yolo"
+          ? "Модель ищет участки для проверки. Это может занять несколько секунд…"
+          : "ИИ рассматривает изображение. Обычно это занимает до минуты…";
+      try {
+        const response = await fetch("/api/dental/image-review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: kind.value,
+            engine: engine.value,
+            imageBase64: prepared.encoded,
+            consent: form.elements.consent.checked,
+            cloudConsent: form.elements.cloudConsent.checked,
+            language: document.documentElement.lang || "ru",
+          }),
+          signal: active.signal,
+        });
+        const data = await response.json();
+        if (current !== generation) return;
+        if (!response.ok) {
+          status.textContent = data.error || "Не удалось получить результат.";
+          if (response.status === 401) {
+            const b = document.createElement("button");
+            b.className = "button secondary";
+            b.type = "button";
+            b.textContent = "Войти через Google или Telegram";
+            b.onclick = () => {
+              dialog.close();
+              window.DentalAccount.open();
+            };
+            status.append(document.createElement("br"), b);
+          }
+          return;
+        }
+        const list = (title, items) =>
+          items?.length
+            ? `<h3>${esc(title)}</h3><ul>${items.map(s => `<li>${esc(s)}</li>`).join("")}</ul>`
+            : "";
+        let body = "";
+        if (Array.isArray(data.detections)) {
+          const ds = data.detections.filter(b =>
+            [b.x1, b.y1, b.x2, b.y2, b.conf].every(Number.isFinite)
+          );
+          svg.setAttribute(
+            "viewBox",
+            `0 0 ${Number(data.width)} ${Number(data.height)}`
+          );
+          svg.innerHTML = ds
+            .map(
+              (b, i) =>
+                `<g><rect x="${b.x1}" y="${b.y1}" width="${Math.max(0, b.x2 - b.x1)}" height="${Math.max(0, b.y2 - b.y1)}"/><text x="${b.x1 + 4}" y="${b.y1 + 20}">${i + 1}</text></g>`
+            )
+            .join("");
+          svg.toggleAttribute("hidden", !ds.length);
+          body = ds.length
+            ? list(
+                "Участки для обсуждения с врачом",
+                ds.map(
+                  (_, i) =>
+                    `Область №${i + 1}: автоматическая метка, требующая проверки.`
+                )
+              )
+            : "<p>Модель не поставила меток выше выбранного порога. Это не исключает заболевания или другие изменения.</p>";
+          body += `<details><summary>Технические категории модели</summary>${list(
+            "Служебные метки — не клинический вывод",
+            ds.map(
+              (b, i) =>
+                `№${i + 1}: ${b.label}; score ${Number(b.conf).toFixed(3)} (не вероятность болезни)`
+            )
+          )}<p>Порог score 0.35, NMS IoU 0.45. Модель не прошла клиническую проверку на ваших снимках.</p></details>`;
+        } else {
+          svg.setAttribute("hidden", "");
+          body =
+            data.isDentalImage === false
+              ? "<p>Не удалось подтвердить подходящий тип изображения. Выберите крупный план зубов или панорамный рентген.</p>"
+              : data.quality === "unusable"
+                ? "<p>Качества недостаточно для содержательного описания. Попробуйте более чёткое изображение.</p>"
+                : `<p>Пригодность для описания: ${data.quality === "limited" ? "есть ограничения качества" : "изображение читается, но это не оценка здоровья"}.</p>`;
+          body +=
+            list("Видимые особенности", data.observations) +
+            list("Ограничения", data.limitations) +
+            list("Что спросить у стоматолога", data.questions);
+        }
+        result.innerHTML = `<h3>Результат</h3><p class="image-review-note">${esc(data.disclaimer || disclaimer)}</p><p class="small">Метод: ${esc(data.method)}</p>${body}<button class="button secondary" type="button" data-image-download>Скачать заметки</button>`;
+        result.hidden = false;
+        status.textContent =
+          "Наблюдения готовы. Изображение не добавлено в аккаунт.";
+        lastText =
+          "Dental X AI — автоматические наблюдения\n" +
+          new Date().toLocaleString("ru-RU") +
+          "\n" +
+          disclaimer +
+          "\n\n" +
+          result.innerText.replace("Скачать заметки", "");
+        result.querySelector("[data-image-download]").onclick = () => {
+          const url = URL.createObjectURL(
+            new Blob([lastText], { type: "text/plain;charset=utf-8" })
+          );
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "Dental-X-AI-observations.txt";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+      } catch (e) {
+        if (current === generation && e.name !== "AbortError")
+          status.textContent =
+            "Не удалось получить ответ. Проверьте соединение и повторите.";
+      } finally {
+        if (current === generation) {
+          submit.disabled = false;
+          kind.disabled = false;
+          engine.disabled = false;
+          form.elements.image.disabled = false;
+        }
+        if (controller === active) controller = null;
+      }
+    };
+  }
+  document.addEventListener("click", e => {
+    if (e.target.closest("[data-image-review]")) {
+      e.preventDefault();
+      open(window.DentalDemo?.getCurrentImageFile?.());
+    }
+  });
+  document.addEventListener("dental-account-logout", () => {
+    document.getElementById("image-review-dialog")?.close();
+    clear();
+  });
+  function mount() {
+    const main = document.getElementById("main");
+    if (main && !main.querySelector("[data-image-review]")) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "button secondary image-review-entry";
+      b.dataset.imageReview = "";
+      b.textContent = "Фото и рентген · ИИ-наблюдения";
+      main.prepend(b);
+    }
+  }
+  new MutationObserver(mount).observe(document.getElementById("app"), {
+    childList: true,
+    subtree: true,
+  });
+  mount();
+  window.DentalImageReview = { open };
+})();

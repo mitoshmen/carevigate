@@ -17,7 +17,7 @@ export function chatPayload(body:unknown,lang:unknown){
 export async function patientChat(req:Request,res:Response){
  res.set('Cache-Control','no-store');let payload;
  try{payload=chatPayload(req.body,req.query.lang);}catch(error){res.status(400).json({error:error instanceof Error&&error.message==='consent_required'?'Подтвердите согласие на отправку вопроса ИИ-сервису.':'Введите вопрос до 1000 символов. Проверьте формат истории.'});return;}
- try{const key=await readAIKey();if(!key){res.status(503).json({error:'ИИ-помощник пока не подключён. Владелец может добавить API-ключ в своей панели.'});return;}
+ try{const key=await readAIKey();if(!key){res.status(503).json({error:'ИИ-помощник временно недоступен. Сообщите администратору сайта.'});return;}
  const model=process.env.GEMINI_MODEL||'gemini-3.1-flash-lite';if(!/^[A-Za-z0-9._-]{1,80}$/.test(model))throw Error('invalid_model');
  const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(payload),signal:AbortSignal.timeout(60000)});
  if(!response.ok){res.status(response.status===429?503:502).json({error:response.status===429?'Достигнут лимит ИИ-сервиса. Попробуйте позже.':'Не удалось получить ответ ИИ. Владельцу нужно проверить ключ, доступ к модели и квоту.'});return;}
