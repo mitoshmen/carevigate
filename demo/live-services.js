@@ -317,7 +317,7 @@
       main.prepend(b);
     }
     const ownerHost = document.querySelector(
-      "#account-content #owner-ai-key"
+      "#account-content [data-owner-panel]"
     )?.parentElement;
     if (ownerHost && !ownerHost.querySelector("[data-real-owner]")) {
       const b = document.createElement("button");
