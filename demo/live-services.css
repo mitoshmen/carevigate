@@ -1,0 +1,24 @@
+#live-services-dialog { box-sizing:border-box; overflow-wrap:anywhere; }
+#live-services-dialog::backdrop { background:rgba(4,10,24,.75); backdrop-filter:blur(6px); }
+#live-services-dialog [data-service-content], #live-services-dialog form, #live-services-dialog label { min-width:0; max-width:100%; }
+#live-services-dialog label { display:block; margin:14px 0; line-height:1.5; }
+#live-services-dialog input:not([type=checkbox]), #live-services-dialog select { display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%; margin-top:6px; }
+#live-services-dialog label:has(input[type=checkbox]) { display:block; }
+#live-services-dialog input[type=checkbox] { width:20px; height:20px; vertical-align:middle; margin-right:6px; }
+#live-services-dialog .panel { min-width:0; overflow-wrap:anywhere; }
+#live-services-dialog .actions { display:flex; flex-wrap:wrap; gap:10px; }
+#live-services-dialog .button { white-space:normal; }
+#live-services-dialog .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.live-services-page { overflow-wrap:anywhere; }
+.live-services-page .profile-cards { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
+@media(max-width:360px) { #live-services-dialog .form-grid { grid-template-columns:minmax(0,1fr); } }
+#live-services-dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:22px; box-shadow:var(--shadow); font-size:14px; }
+#live-services-dialog .card-head { margin-bottom:20px; }
+#live-services-dialog p { margin:10px 0; }
+#live-services-dialog h3 { margin-top:20px; font-size:17px; }
+#live-services-dialog input:not([type=checkbox]), #live-services-dialog select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:11px 12px; font-size:16px; min-height:46px; }
+#live-services-dialog input[type=checkbox] { accent-color:var(--accent); }
+#live-services-dialog .button { font-size:14px; min-height:44px; }
+#live-services-dialog [data-service-status] { color:var(--accent); }
+#live-services-dialog { background:#142037; }
+html[data-theme=light] #live-services-dialog { background:#f6f9ff; }

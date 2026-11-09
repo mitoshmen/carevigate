@@ -260,7 +260,7 @@ async function consumeOAuthAttempt(provider: Provider, state: string): Promise<O
   });
 }
 
-async function getSession(req: Request) {
+export async function getSession(req: Request) {
   const db = await getDb();
   const token = getCookie(req, SESSION_COOKIE);
   if (!db || !token) return null;

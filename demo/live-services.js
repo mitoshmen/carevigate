@@ -1,0 +1,342 @@
+(() => {
+  "use strict";
+  const esc = s =>
+    String(s ?? "").replace(
+      /[&<>"']/g,
+      c =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c]
+    );
+  const labels = {
+    requested: "Ожидает согласования",
+    confirmed: "Подтверждено клиникой",
+    cancelled: "Отменено",
+    completed: "Визит завершён",
+  };
+  async function api(path, options = {}) {
+    if (window.DENTALX_DEMO_SINGLE_FILE)
+      throw Error("Откройте опубликованный сайт для записи.");
+    const r = await fetch(path, {
+      ...options,
+      headers: { "Content-Type": "application/json", ...options.headers },
+    });
+    const d = await r.json();
+    if (!r.ok)
+      throw Object.assign(Error(d.error || "Не удалось выполнить запрос."), {
+        status: r.status,
+      });
+    return d;
+  }
+  const post = (url, body, method = "POST") =>
+    api(url, { method, body: JSON.stringify(body) });
+  const dateToday = () =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Almaty",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  function message(host, text) {
+    const p = host.querySelector("[data-service-status]");
+    if (p) p.textContent = text;
+  }
+  function formData(f) {
+    return Object.fromEntries(new FormData(f));
+  }
+  function shell(title) {
+    let d = document.getElementById("live-services-dialog");
+    if (!d) {
+      d = document.createElement("dialog");
+      d.id = "live-services-dialog";
+      d.setAttribute("aria-labelledby", "live-services-title");
+      d.style.cssText =
+        "width:min(760px,calc(100% - 24px));max-height:90dvh;overflow:auto;padding:24px";
+      d.addEventListener("close", () => d.replaceChildren());
+      document.body.append(d);
+    }
+    d.innerHTML = `<div class="card-head"><h2 id="live-services-title">${esc(title)}</h2><button type="button" class="icon-button" aria-label="Закрыть" data-service-close style="display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px">×</button></div><div data-service-content></div>`;
+    d.querySelector("[data-service-close]").onclick = () => d.close();
+    if (!d.open) d.showModal();
+    return d.querySelector("[data-service-content]");
+  }
+  function visitCard(a, owner) {
+    return `<article class="panel" style="margin-top:12px"><strong>${esc(a.clinicName)}</strong><p>${esc(labels[a.status])}</p><p>Пожелание: ${esc(a.requestedDate)} · ${esc(a.requestedTime)} (Алматы)</p>${a.confirmedDate ? `<p>Согласовано: ${esc(a.confirmedDate)} · ${esc(a.confirmedTime)} (Алматы)</p>` : ""}${owner ? `<p>${esc(a.name)} · ${esc(a.phone)}</p>` : ""}<small>Заявка № ${esc(a.id)}</small><div class="actions" style="margin-top:12px">${owner && a.status === "requested" ? `<button class="button" data-confirm="${esc(a.id)}" data-date="${esc(a.requestedDate)}" data-time="${esc(a.requestedTime)}">Согласовать и подтвердить</button>` : ""}${["requested", "confirmed"].includes(a.status) ? `<button class="button secondary" data-cancel="${esc(a.id)}">Отменить</button>` : ""}${owner && a.status === "confirmed" ? `<button class="button secondary" data-complete="${esc(a.id)}">Завершить визит</button>` : ""}</div></article>`;
+  }
+  let accountGeneration = 0;
+  async function patient(host) {
+    const generation = accountGeneration;
+    host.innerHTML = '<p role="status">Загружаем ваши записи…</p>';
+    try {
+      const [{ clinics }, { appointments }] = await Promise.all([
+        api("/api/booking/clinics"),
+        api("/api/booking/appointments"),
+      ]);
+      if (!host.isConnected || generation !== accountGeneration) return;
+      host.innerHTML = `<p>Отправьте заявку администратору Dental X AI. Он свяжется с клиникой для согласования. До подтверждения дата и время — ваши пожелания, а не свободный слот.</p><p class="small">Время указано по Алматы (UTC+5). При острой боли не ждите ответа на заявку: обратитесь в клинику напрямую.</p>${clinics.length ? `<form data-request-form><label>Клиника<select name="clinicId" required>${clinics.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(c.address)}</option>`).join("")}</select></label><label>Имя<input name="name" maxlength="80" autocomplete="name" required></label><label>Телефон для связи<input name="phone" type="tel" maxlength="25" autocomplete="tel" required></label><div class="form-grid"><label>Желаемая дата<input name="date" type="date" min="${dateToday()}" required></label><label>Желаемое время<input name="time" type="time" required></label></div><label class="check-row"><input type="checkbox" name="consent" required>Согласен на обработку имени и телефона администратором Dental X AI и передачу выбранной клинике для организации визита. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></label><button class="button full" type="submit">Отправить заявку</button></form>` : '<div class="notice">Клиники для записи ещё не подключены. Выберите реальную клинику на карте и свяжитесь с ней напрямую. Здесь появятся только клиники, согласившиеся принимать заявки.</div>'}<p role="status" data-service-status></p><h3>Мои заявки</h3>${appointments.length ? appointments.map(a => visitCard(a, false)).join("") : "<p>У вас пока нет заявок.</p>"}<button class="button secondary" data-refresh>Обновить статусы</button>`;
+      const f = host.querySelector("form");
+      if (f) {
+        let requestId = crypto.randomUUID();
+        f.onsubmit = async e => {
+          e.preventDefault();
+          if (!f.reportValidity()) return;
+          const b = f.querySelector("button[type=submit]");
+          b.disabled = true;
+          try {
+            const p = formData(f);
+            await post("/api/booking/appointments", {
+              clinicId: p.clinicId,
+              name: p.name,
+              phone: p.phone,
+              date: p.date,
+              time: p.time,
+              consent: p.consent === "on",
+              requestId,
+            });
+            await patient(host);
+            message(
+              host,
+              "Заявка сохранена. Дождитесь согласования; оплату за приём здесь не принимаем."
+            );
+          } catch (e) {
+            message(host, e.message);
+            b.disabled = false;
+          }
+        };
+      }
+      host.querySelector("[data-refresh]").onclick = () => patient(host);
+      host.querySelectorAll("[data-cancel]").forEach(
+        b =>
+          (b.onclick = async () => {
+            if (!confirm("Отменить заявку?")) return;
+            b.disabled = true;
+            try {
+              await post(
+                "/api/booking/appointments/" +
+                  encodeURIComponent(b.dataset.cancel) +
+                  "/cancel",
+                {}
+              );
+              await patient(host);
+            } catch (e) {
+              message(host, e.message);
+              b.disabled = false;
+            }
+          })
+      );
+    } catch (e) {
+      if (generation !== accountGeneration || !host.isConnected) return;
+      host.innerHTML = `<p role="status">${esc(e.message)}</p>${e.status === 401 ? '<button class="button" data-service-login>Войти через Google или Telegram</button>' : ""}<button class="button secondary" data-retry>Повторить</button>`;
+      const login = host.querySelector("[data-service-login]");
+      if (login)
+        login.onclick = () => {
+          document.getElementById("live-services-dialog")?.close();
+          window.DentalAccount.open();
+        };
+      host.querySelector("[data-retry]").onclick = () => patient(host);
+    }
+  }
+  async function owner() {
+    const host = shell("Клиники и заявки");
+    host.innerHTML = "<p>Загрузка…</p>";
+    try {
+      const d = await api("/api/owner/booking");
+      if (!host.isConnected) return;
+      host.innerHTML = `<p>Заявки поступают вам. Перед подтверждением свяжитесь с пациентом и клиникой, согласуйте время. Автоматической отправки в клинику и напоминаний пока нет.</p><h3>Подключить клинику</h3><form data-clinic-form><label>Название<input name="name" maxlength="120" required></label><label>Адрес<input name="address" maxlength="240" required></label><label>Телефон клиники<input name="phone" type="tel" maxlength="25" required></label><label><input type="checkbox" name="agreementConfirmed" required>Я договорился с клиникой о приёме заявок и проверил её контакты.</label><label><input type="checkbox" name="active">Открыть приём заявок</label><button class="button" type="submit">Добавить клинику</button></form><p role="status" data-service-status></p><h3>Подключённые клиники</h3>${d.clinics.map(c => `<article class="panel"><strong>${esc(c.name)}</strong><p>${esc(c.address)} · ${esc(c.phone)}</p><button class="button secondary" data-clinic="${esc(c.id)}" data-active="${c.active}">${c.active ? "Приостановить заявки" : "Открыть приём заявок"}</button></article>`).join("") || "<p>Клиник ещё нет.</p>"}<h3>Последние заявки (до 200)</h3>${d.appointments.map(a => visitCard(a, true)).join("") || "<p>Заявок пока нет.</p>"}<h3>Интерес к тарифам</h3><p>${d.subscriptionRequests.length} сохранённых выборов. Это не платежи и не активные подписки.</p><button class="button secondary" data-refresh>Обновить</button>`;
+      const f = host.querySelector("form");
+      f.onsubmit = async e => {
+        e.preventDefault();
+        if (!f.reportValidity()) return;
+        const p = formData(f),
+          b = f.querySelector("button");
+        b.disabled = true;
+        try {
+          await post("/api/owner/booking/clinics", {
+            name: p.name,
+            address: p.address,
+            phone: p.phone,
+            agreementConfirmed: p.agreementConfirmed === "on",
+            active: p.active === "on",
+          });
+          await owner();
+        } catch (e) {
+          message(host, e.message);
+          b.disabled = false;
+        }
+      };
+      host.querySelector("[data-refresh]").onclick = owner;
+      host.querySelectorAll("[data-clinic]").forEach(
+        b =>
+          (b.onclick = async () => {
+            b.disabled = true;
+            try {
+              await post(
+                "/api/owner/booking/clinics/" + b.dataset.clinic,
+                { active: b.dataset.active !== "true" },
+                "PATCH"
+              );
+              await owner();
+            } catch (e) {
+              message(host, e.message);
+              b.disabled = false;
+            }
+          })
+      );
+      for (const action of ["confirm", "cancel", "complete"])
+        host.querySelectorAll("[data-" + action + "]").forEach(
+          b =>
+            (b.onclick = async () => {
+              let payload = {
+                status: {
+                  confirm: "confirmed",
+                  cancel: "cancelled",
+                  complete: "completed",
+                }[action],
+              };
+              if (action === "confirm") {
+                const date = prompt(
+                  "Дата, согласованная с клиникой (ГГГГ-ММ-ДД, Алматы)",
+                  b.dataset.date
+                );
+                if (!date) return;
+                const time = prompt(
+                  "Согласованное время (ЧЧ:ММ, Алматы)",
+                  b.dataset.time
+                );
+                if (
+                  !time ||
+                  !confirm("Пациент и клиника подтвердили это время?")
+                )
+                  return;
+                payload = { ...payload, date, time };
+              } else if (!confirm("Подтвердить изменение статуса?")) return;
+              b.disabled = true;
+              try {
+                await post(
+                  "/api/owner/booking/appointments/" + b.dataset[action],
+                  payload,
+                  "PATCH"
+                );
+                await owner();
+              } catch (e) {
+                message(host, e.message);
+                b.disabled = false;
+              }
+            })
+        );
+    } catch (e) {
+      host.textContent = e.message;
+    }
+  }
+  const billing = {
+    render: () =>
+      `<section class="panel live-services-page"><span class="eyebrow">Тарифы Dental X AI</span><h1>Выберите подходящий тариф</h1><p>Онлайн-оплата готовится к подключению. Сейчас можно сохранить выбор в аккаунте: это не покупка, деньги не списываются и платная подписка не активируется.</p><div class="profile-cards">${[
+        ["patient", "Пациент", "Бесплатно"],
+        ["doctor", "Врач Pro", "9 900 ₸ / месяц"],
+        ["clinic", "Клиника", "29 900 ₸ / месяц"],
+      ]
+        .map(
+          ([id, name, price]) =>
+            `<article class="panel"><h2>${name}</h2><strong>${price}</strong><p>${id === "patient" ? "Поиск клиники, заявки на визит и подготовка к приёму." : "Планируемый тариф. Итоговые функции и цена будут подтверждены перед покупкой."}</p><button class="button ${id === "patient" ? "secondary" : ""}" data-live-plan="${id}">${id === "patient" ? "Записаться в клинику" : "Сохранить выбор"}</button></article>`
+        )
+        .join(
+          ""
+        )}</div><p data-service-status role="status"></p><p class="small">Платёжная карта не требуется. После подключения банка оплата будет проходить на защищённой странице провайдера с отдельным подтверждением суммы.</p></section>`,
+    bind: () => {
+      document.querySelectorAll("[data-live-plan]").forEach(
+        b =>
+          (b.onclick = async () => {
+            if (b.dataset.livePlan === "patient") {
+              open();
+              return;
+            }
+            b.disabled = true;
+            const host = b.closest("section");
+            try {
+              await post("/api/subscriptions/requests", {
+                plan: b.dataset.livePlan,
+              });
+              message(
+                host,
+                "Выбор сохранён в аккаунте. Подписка не активирована, деньги не списаны."
+              );
+            } catch (e) {
+              message(host, e.message);
+            } finally {
+              b.disabled = false;
+            }
+          })
+      );
+    },
+    reset: () => {},
+    sync: () => {},
+  };
+  function open() {
+    patient(shell("Запись в клинику"));
+  }
+  document.addEventListener("dental-account-logout", () => {
+    accountGeneration++;
+    document.getElementById("live-services-dialog")?.close();
+    document.querySelectorAll("[data-live-appointments]").forEach(h => {
+      h.textContent = "Войдите в аккаунт, чтобы увидеть заявки.";
+    });
+  });
+  window.DentalLiveServices = {
+    open,
+    owner,
+    render: () =>
+      '<section class="panel live-services-page"><h1>Запись в клинику</h1><div data-live-appointments></div></section>',
+  };
+  window.DentalDemoBilling = billing;
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-real-booking],[data-real-owner]");
+    if (b) {
+      e.preventDefault();
+      b.hasAttribute("data-real-owner") ? owner() : open();
+    }
+  });
+  function mount() {
+    document
+      .querySelectorAll("[data-live-appointments]:not([data-loaded])")
+      .forEach(h => {
+        h.dataset.loaded = "true";
+        patient(h);
+      });
+    const main = document.querySelector("#main");
+    if (main && !main.querySelector("[data-real-booking]")) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "button secondary";
+      b.dataset.realBooking = "";
+      b.textContent = "Запись в клинику · Мои заявки";
+      b.style.marginBottom = "16px";
+      main.prepend(b);
+    }
+    const ownerHost = document.querySelector(
+      "#account-content #owner-ai-key"
+    )?.parentElement;
+    if (ownerHost && !ownerHost.querySelector("[data-real-owner]")) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "button full";
+      b.dataset.realOwner = "";
+      b.textContent = "Клиники и заявки пациентов";
+      b.style.margin = "16px 0";
+      ownerHost.prepend(b);
+    }
+  }
+  new MutationObserver(mount).observe(document.getElementById("app"), {
+    childList: true,
+    subtree: true,
+  });
+  new MutationObserver(mount).observe(document.body, {
+    childList: true,
+    subtree: true,
+  });
+  document.addEventListener("click", () => setTimeout(mount, 50));
+  mount();
+})();

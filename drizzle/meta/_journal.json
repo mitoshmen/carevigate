@@ -29,6 +29,13 @@
       "when": 1794182400000,
       "tag": "0003_app_secrets",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1794268800000,
+      "tag": "0004_booking_requests",
+      "breakpoints": true
     }
   ]
 }

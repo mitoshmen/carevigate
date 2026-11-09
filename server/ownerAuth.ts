@@ -1,3 +1,4 @@
+import {registerAppointmentOwnerRoutes} from './appointments';
 import {aiConfigured,saveAIKey} from './aiSettings';
 import type { Express, Request, Response } from 'express';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
@@ -16,6 +17,7 @@ export function registerOwnerRoutes(app:Express){
  const authorized=(req:Request)=>{const key=digest(token(req)),expiry=sessions.get(key)||0;if(expiry<=Date.now()){sessions.delete(key);return false;}return true;};
  function sameOrigin(req:Request,res:Response){let expected='';try{expected=new URL(process.env.APP_PUBLIC_ORIGIN||'').origin;}catch{}if(!expected||req.headers.origin!==expected){res.status(403).json({error:'Запрос должен поступить с адреса сайта.'});return false;}return true;}
  app.use('/api/owner',(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
+ registerAppointmentOwnerRoutes(app,authorized,sameOrigin);
  app.get('/api/owner/session',(req,res)=>res.json({configured:configured(),authenticated:authorized(req)}));
  app.post('/api/owner/login',(req,res)=>{
   if(!sameOrigin(req,res))return;

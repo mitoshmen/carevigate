@@ -113,3 +113,14 @@ export const appSecrets=mysqlTable("app_secrets",{
  encryptedValue:text("encryptedValue").notNull(),
  updatedAt:timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
+
+/** Only clinics explicitly connected by the owner are offered for real requests. */
+export const bookingClinics=mysqlTable('booking_clinics',{
+ id:varchar('id',{length:36}).primaryKey(),name:varchar('name',{length:120}).notNull(),address:varchar('address',{length:240}).notNull(),phone:varchar('phone',{length:25}).notNull(),agreementConfirmed:boolean('agreementConfirmed').notNull(),active:boolean('active').default(false).notNull(),createdAt:timestamp('createdAt').defaultNow().notNull(),
+});
+export const appointmentRequests=mysqlTable('appointment_requests',{
+ id:varchar('id',{length:36}).primaryKey(),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),clinicId:varchar('clinicId',{length:36}).notNull().references(()=>bookingClinics.id),clinicName:varchar('clinicName',{length:120}).notNull(),name:varchar('name',{length:80}).notNull(),phone:varchar('phone',{length:25}).notNull(),requestedDate:varchar('requestedDate',{length:10}).notNull(),requestedTime:varchar('requestedTime',{length:5}).notNull(),confirmedDate:varchar('confirmedDate',{length:10}),confirmedTime:varchar('confirmedTime',{length:5}),status:mysqlEnum('status',['requested','confirmed','cancelled','completed']).default('requested').notNull(),slotKey:varchar('slotKey',{length:64}).unique(),consentAt:timestamp('consentAt').notNull(),createdAt:timestamp('createdAt').defaultNow().notNull(),updatedAt:timestamp('updatedAt').defaultNow().onUpdateNow().notNull(),
+},t=>({userIndex:index('appointment_user_idx').on(t.userId)}));
+export const subscriptionRequests=mysqlTable('subscription_requests',{
+ id:varchar('id',{length:36}).primaryKey(),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),plan:mysqlEnum('plan',['doctor','clinic']).notNull(),amount:int('amount').notNull(),status:mysqlEnum('status',['awaiting_provider']).default('awaiting_provider').notNull(),createdAt:timestamp('createdAt').defaultNow().notNull(),
+},t=>({userPlanUnique:uniqueIndex('subscription_request_user_plan').on(t.userId,t.plan)}));

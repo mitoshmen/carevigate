@@ -1,3 +1,4 @@
+import {registerAppointmentRoutes} from '../appointments';
 import "dotenv/config";
 import { config as loadPrivateOwnerConfig } from "dotenv";
 loadPrivateOwnerConfig({path:".env.owner"});
@@ -39,6 +40,7 @@ async function startServer() {
   if (process.env.DENTAL_HOME_PATH === '/demo/') {
     app.get('/', (req, res) => res.redirect(302, '/demo/' + (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '')));
   }
+  registerAppointmentRoutes(app);
   registerOwnerRoutes(app);
   registerPrivacyRoutes(app);
   registerSocialAuthRoutes(app);

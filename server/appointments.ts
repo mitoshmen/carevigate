@@ -1,0 +1,450 @@
+import type { Express, Request, Response, NextFunction } from "express";
+import { randomUUID } from "node:crypto";
+import { and, eq, desc, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "./db";
+import { getSession, requireSameOrigin } from "./socialAuth";
+import {
+  bookingClinics,
+  appointmentRequests,
+  subscriptionRequests,
+} from "../drizzle/schema";
+export const plans = [
+  { id: "patient", name: "Пациент", amount: 0, currency: "KZT" },
+  { id: "doctor", name: "Врач Pro", amount: 9900, currency: "KZT" },
+  { id: "clinic", name: "Клиника", amount: 29900, currency: "KZT" },
+] as const;
+const clean = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine(s => !/[\p{Cc}\p{Cf}]/u.test(s));
+const phone = clean(25).refine(
+  s => /^\+?[\d ()-]{7,25}$/.test(s) && s.replace(/\D/g, "").length >= 7
+);
+export const clinicInput = z
+  .object({
+    name: clean(120),
+    address: clean(240),
+    phone,
+    agreementConfirmed: z.literal(true),
+    active: z.boolean(),
+  })
+  .strict();
+export function validVisitDate(s: string, now = new Date()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s + "T00:00:00+05:00");
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Almaty",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  return (
+    Number.isFinite(+d) &&
+    new Date(s + "T00:00:00Z").toISOString().slice(0, 10) === s &&
+    s >= today &&
+    +d <= +now + 90 * 86400000
+  );
+}
+export const bookingInput = z
+  .object({
+    clinicId: z.string().uuid(),
+    name: clean(80),
+    phone,
+    date: z.string().refine(s => validVisitDate(s)),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    consent: z.literal(true),
+    requestId: z.string().uuid(),
+  })
+  .strict()
+  .refine(p => +new Date(p.date + "T" + p.time + ":00+05:00") > Date.now());
+export const transitionInput = z
+  .object({
+    status: z.enum(["confirmed", "cancelled", "completed"]),
+    date: z.string().optional(),
+    time: z.string().optional(),
+  })
+  .strict();
+const guard =
+  (fn: (req: Request, res: Response) => Promise<unknown>) =>
+  async (req: Request, res: Response) => {
+    try {
+      await fn(req, res);
+    } catch (e) {
+      if (
+        [e, (e as { cause?: unknown })?.cause].some(
+          x => (x as { code?: string })?.code === "ER_DUP_ENTRY"
+        )
+      ) {
+        res.status(409).json({
+          error:
+            "Это время уже занято или заявка уже сохранена. Обновите список.",
+        });
+        return;
+      }
+      console.warn("[Appointments] operation_failed");
+      res
+        .status(503)
+        .json({ error: "Не удалось сохранить данные. Повторите позже." });
+    }
+  };
+async function db() {
+  const d = await getDb();
+  if (!d) throw Error("database_unavailable");
+  return d;
+}
+const mutationRequests = new Map<string, { count: number; until: number }>();
+async function authenticated(req: Request, res: Response, next: NextFunction) {
+  res.set("Cache-Control", "no-store");
+  try {
+    const s = await getSession(req);
+    if (!s) {
+      res.status(401).json({ error: "Войдите через Google или Telegram." });
+      return;
+    }
+    if (req.method !== "GET") {
+      const now = Date.now();
+      for (const [key, b] of mutationRequests)
+        if (b.until <= now) mutationRequests.delete(key);
+      const bucket = mutationRequests.get(s.userId) || {
+        count: 0,
+        until: now + 60000,
+      };
+      if (bucket.count >= 30) {
+        res
+          .set("Retry-After", String(Math.ceil((bucket.until - now) / 1000)))
+          .status(429)
+          .json({ error: "Слишком много запросов. Подождите минуту." });
+        return;
+      }
+      bucket.count++;
+      mutationRequests.set(s.userId, bucket);
+    }
+    res.locals.userId = s.userId;
+    next();
+  } catch {
+    res.status(503).json({ error: "Не удалось проверить аккаунт." });
+  }
+}
+export function registerAppointmentRoutes(app: Express) {
+  app.use(["/api/booking", "/api/subscriptions"], (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
+  app.get(
+    "/api/booking/clinics",
+    guard(async (_req, res) =>
+      res.json({
+        clinics: await (
+          await db()
+        )
+          .select({
+            id: bookingClinics.id,
+            name: bookingClinics.name,
+            address: bookingClinics.address,
+            phone: bookingClinics.phone,
+          })
+          .from(bookingClinics)
+          .where(eq(bookingClinics.active, true)),
+      })
+    )
+  );
+  app.get(
+    "/api/booking/appointments",
+    authenticated,
+    guard(async (_req, res) =>
+      res.json({
+        appointments: await (await db())
+          .select()
+          .from(appointmentRequests)
+          .where(eq(appointmentRequests.userId, res.locals.userId))
+          .orderBy(desc(appointmentRequests.createdAt))
+          .limit(100),
+      })
+    )
+  );
+  app.post(
+    "/api/booking/appointments",
+    requireSameOrigin,
+    authenticated,
+    guard(async (req, res) => {
+      const parsed = bookingInput.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "Проверьте имя, телефон, дату (до 90 дней), время и согласие.",
+        });
+        return;
+      }
+      const p = parsed.data,
+        d = await db();
+      const [existing] = await d
+        .select()
+        .from(appointmentRequests)
+        .where(
+          and(
+            eq(appointmentRequests.id, p.requestId),
+            eq(appointmentRequests.userId, res.locals.userId)
+          )
+        )
+        .limit(1);
+      if (existing) {
+        res.json({ appointment: existing });
+        return;
+      }
+      const [clinic] = await d
+        .select()
+        .from(bookingClinics)
+        .where(
+          and(
+            eq(bookingClinics.id, p.clinicId),
+            eq(bookingClinics.active, true)
+          )
+        )
+        .limit(1);
+      if (!clinic) {
+        res.status(409).json({ error: "Клиника сейчас не принимает заявки." });
+        return;
+      }
+      const pending = await d
+        .select({ id: appointmentRequests.id })
+        .from(appointmentRequests)
+        .where(
+          and(
+            eq(appointmentRequests.userId, res.locals.userId),
+            inArray(appointmentRequests.status, ["requested", "confirmed"])
+          )
+        )
+        .limit(10);
+      if (pending.length >= 10) {
+        res
+          .status(429)
+          .json({ error: "У вас уже 10 открытых заявок. Отмените лишние." });
+        return;
+      }
+      await d.insert(appointmentRequests).values({
+        id: p.requestId,
+        userId: res.locals.userId,
+        clinicId: clinic.id,
+        clinicName: clinic.name,
+        name: p.name,
+        phone: p.phone,
+        requestedDate: p.date,
+        requestedTime: p.time,
+        consentAt: new Date(),
+      });
+      res.status(201).json({ id: p.requestId, status: "requested" });
+    })
+  );
+  app.post(
+    "/api/booking/appointments/:id/cancel",
+    requireSameOrigin,
+    authenticated,
+    guard(async (req, res) => {
+      const d = await db();
+      const result = await d
+        .update(appointmentRequests)
+        .set({ status: "cancelled", slotKey: null })
+        .where(
+          and(
+            eq(appointmentRequests.id, req.params.id),
+            eq(appointmentRequests.userId, res.locals.userId),
+            inArray(appointmentRequests.status, ["requested", "confirmed"])
+          )
+        );
+      res.json({
+        updated: (result[0] as { affectedRows: number }).affectedRows === 1,
+      });
+    })
+  );
+  app.get("/api/subscriptions/plans", (_req, res) =>
+    res.json({
+      plans,
+      checkoutEnabled: false,
+      reason:
+        "Онлайн-оплата ещё не подключена. Платная подписка не активируется.",
+    })
+  );
+  app.post(
+    "/api/subscriptions/requests",
+    requireSameOrigin,
+    authenticated,
+    guard(async (req, res) => {
+      const p = z
+        .object({ plan: z.enum(["doctor", "clinic"]) })
+        .strict()
+        .safeParse(req.body);
+      if (!p.success) {
+        res.status(400).json({ error: "Выберите доступный тариф." });
+        return;
+      }
+      const plan = plans.find(x => x.id === p.data.plan)!;
+      await (
+        await db()
+      )
+        .insert(subscriptionRequests)
+        .values({
+          id: randomUUID(),
+          userId: res.locals.userId,
+          plan: p.data.plan,
+          amount: plan.amount,
+        })
+        .onDuplicateKeyUpdate({ set: { amount: plan.amount } });
+      res.json({
+        status: "awaiting_provider",
+        charged: false,
+        subscriptionActive: false,
+      });
+    })
+  );
+  app.post(
+    "/api/subscriptions/checkout",
+    requireSameOrigin,
+    authenticated,
+    (_req, res) =>
+      res.status(503).json({
+        code: "PAYMENTS_NOT_CONFIGURED",
+        error: "Оплата пока не подключена. Деньги не списаны.",
+      })
+  );
+}
+export function registerAppointmentOwnerRoutes(
+  app: Express,
+  authorized: (r: Request) => boolean,
+  sameOrigin: (r: Request, s: Response) => boolean
+) {
+  const owner = (req: Request, res: Response, next: NextFunction) => {
+    if (!authorized(req)) {
+      res.status(401).json({ error: "Войдите в панель владельца." });
+      return;
+    }
+    next();
+  };
+  app.get(
+    "/api/owner/booking",
+    owner,
+    guard(async (_req, res) => {
+      const d = await db();
+      res.json({
+        clinics: await d.select().from(bookingClinics),
+        appointments: await d
+          .select()
+          .from(appointmentRequests)
+          .orderBy(desc(appointmentRequests.createdAt))
+          .limit(200),
+        subscriptionRequests: await d
+          .select()
+          .from(subscriptionRequests)
+          .orderBy(desc(subscriptionRequests.createdAt))
+          .limit(200),
+      });
+    })
+  );
+  app.post(
+    "/api/owner/booking/clinics",
+    owner,
+    guard(async (req, res) => {
+      if (!sameOrigin(req, res)) return;
+      const p = clinicInput.safeParse(req.body);
+      if (!p.success) {
+        res.status(400).json({
+          error:
+            "Заполните данные клиники и подтвердите договорённость о приёме заявок.",
+        });
+        return;
+      }
+      const id = randomUUID();
+      await (await db()).insert(bookingClinics).values({ id, ...p.data });
+      res.status(201).json({ id });
+    })
+  );
+  app.patch(
+    "/api/owner/booking/clinics/:id",
+    owner,
+    guard(async (req, res) => {
+      if (!sameOrigin(req, res)) return;
+      const p = z.object({ active: z.boolean() }).strict().safeParse(req.body);
+      if (!p.success) {
+        res.status(400).json({ error: "Неверный статус." });
+        return;
+      }
+      await (await db())
+        .update(bookingClinics)
+        .set(p.data)
+        .where(eq(bookingClinics.id, req.params.id));
+      res.json({ ok: true });
+    })
+  );
+  app.patch(
+    "/api/owner/booking/appointments/:id",
+    owner,
+    guard(async (req, res) => {
+      if (!sameOrigin(req, res)) return;
+      const p = transitionInput.safeParse(req.body);
+      if (!p.success) {
+        res.status(400).json({ error: "Неверный статус." });
+        return;
+      }
+      const d = await db(),
+        [a] = await d
+          .select()
+          .from(appointmentRequests)
+          .where(eq(appointmentRequests.id, req.params.id))
+          .limit(1);
+      if (!a) {
+        res.status(404).json({ error: "Заявка не найдена." });
+        return;
+      }
+      const status = p.data.status;
+      if (
+        (status === "completed" && a.status !== "confirmed") ||
+        (status === "confirmed" && a.status !== "requested") ||
+        (status === "cancelled" &&
+          !["requested", "confirmed"].includes(a.status))
+      ) {
+        res
+          .status(409)
+          .json({ error: "Статус уже изменился. Обновите список." });
+        return;
+      }
+      const date = p.data.date || a.requestedDate,
+        time = p.data.time || a.requestedTime;
+      if (
+        status === "confirmed" &&
+        (!validVisitDate(date) ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) ||
+          +new Date(date + "T" + time + ":00+05:00") <= Date.now())
+      ) {
+        res
+          .status(400)
+          .json({ error: "Укажите согласованную будущую дату и время." });
+        return;
+      }
+      const result = await d
+        .update(appointmentRequests)
+        .set({
+          status,
+          slotKey:
+            status === "confirmed" ? `${a.clinicId}:${date}:${time}` : null,
+          ...(status === "confirmed"
+            ? { confirmedDate: date, confirmedTime: time }
+            : {}),
+        })
+        .where(
+          and(
+            eq(appointmentRequests.id, a.id),
+            eq(appointmentRequests.status, a.status)
+          )
+        );
+      if ((result[0] as { affectedRows: number }).affectedRows !== 1) {
+        res
+          .status(409)
+          .json({ error: "Статус уже изменился. Обновите список." });
+        return;
+      }
+      res.json({ ok: true });
+    })
+  );
+}
