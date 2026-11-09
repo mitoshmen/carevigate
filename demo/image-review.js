@@ -95,7 +95,7 @@
       yoloEnabled = false,
       lastText = "";
     dialog.querySelector("[data-image-close]").onclick = () => dialog.close();
-    function update() {
+    function update(resetSelection = true) {
       const yolo =
         kind.value === "panoramic" &&
         engine.value === "research_yolo" &&
@@ -106,22 +106,26 @@
       if (kind.value !== "panoramic") engine.value = "visual";
       dialog.querySelector("[data-image-cloud-wrap]").hidden = yolo;
       form.elements.cloudConsent.required = !yolo;
-      form.elements.consent.checked = false;
-      form.elements.cloudConsent.checked = false;
+      if (resetSelection) {
+        form.elements.consent.checked = false;
+        form.elements.cloudConsent.checked = false;
+      }
       dialog.querySelector("[data-image-method-note]").textContent = yolo
         ? "Исследовательская модель обучалась на панорамных рентгенах. Метки требуют проверки врачом. Показатель score — оценка модели, не вероятность заболевания. Коммерческие права на эти веса не подтверждены."
         : "Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов. Рамки отдельных зубов этот метод не строит.";
-      result.hidden = true;
-      svg.setAttribute("hidden", "");
-      status.textContent = "";
+      if (resetSelection) {
+        result.hidden = true;
+        svg.setAttribute("hidden", "");
+        status.textContent = "";
+      }
     }
-    kind.onchange = engine.onchange = update;
+    kind.onchange = engine.onchange = () => update(true);
     fetch("/api/dental/image-review/config", { cache: "no-store" })
       .then(r => (r.ok ? r.json() : {}))
       .then(c => {
         if (current !== generation) return;
         yoloEnabled = c.yoloResearchEnabled === true;
-        update();
+        update(false);
       })
       .catch(() => {});
     async function choose(f) {
