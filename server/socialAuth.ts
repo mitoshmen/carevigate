@@ -296,11 +296,19 @@ async function readUser(userId: string) {
   const user = users[0];
   if (!user) return null;
   const identities = await db.select().from(socialIdentities).where(eq(socialIdentities.userId, userId));
+  let accountProfile = (await db.select().from(socialProfiles).where(eq(socialProfiles.userId,userId)).limit(1))[0] ?? null;
+  if (!accountProfile) {
+    const initial = parseAccountProfile({name:user.displayName || "",role:"patient",language:"ru"});
+    if(initial){
+      await db.insert(socialProfiles).values({userId,...initial}).onDuplicateKeyUpdate({set:{userId}});
+      accountProfile = (await db.select().from(socialProfiles).where(eq(socialProfiles.userId,userId)).limit(1))[0] ?? null;
+    }
+  }
   return {
     id: user.id,
     displayName: user.displayName,
     createdAt: user.createdAt,
-    profile: (await db.select().from(socialProfiles).where(eq(socialProfiles.userId,userId)).limit(1))[0] ?? null,
+    profile: accountProfile,
     identities: identities.map(identity => ({
       provider: identity.provider,
       email: identity.email,

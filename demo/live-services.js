@@ -1,16 +1,6 @@
 (() => {
   "use strict";
-  window.DentalWorkspaceTools = main => {
-    if (!main.classList.contains("legacy-entry") && !["cases", "plan", "visits"].includes(main.dataset.route)) return null;
-    let tools = main.querySelector(":scope > .workspace-tools");
-    if (!tools) {
-      tools = document.createElement("div");
-      tools.className = "workspace-tools";
-      const anchor = main.querySelector(":scope > .legacy-onboarding, :scope > .page-head");
-      if (anchor) anchor.after(tools); else main.append(tools);
-    }
-    return tools;
-  };
+  window.DentalWorkspaceTools = main => main.dataset.route === "services" ? main.querySelector(":scope > .workspace-tools") : null;
   const esc = s =>
     String(s ?? "").replace(
       /[&<>"']/g,
@@ -91,6 +81,7 @@
       host.innerHTML = `<p>Отправьте заявку администратору Dental X AI. Он свяжется с клиникой для согласования. До подтверждения дата и время — ваши пожелания, а не свободный слот.</p><p class="small">Время указано по Алматы (UTC+5). При острой боли не ждите ответа на заявку: обратитесь в клинику напрямую.</p>${clinics.length ? `<form data-request-form><label>Клиника<select name="clinicId" required>${clinics.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(c.address)}</option>`).join("")}</select></label><label>Имя<input name="name" maxlength="80" autocomplete="name" required></label><label>Телефон для связи<input name="phone" type="tel" maxlength="25" autocomplete="tel" required></label><div class="form-grid"><label>Желаемая дата<input name="date" type="date" min="${dateToday()}" required></label><label>Желаемое время<input name="time" type="time" required></label></div><label class="check-row"><input type="checkbox" name="consent" required>Согласен на обработку имени и телефона администратором Dental X AI и передачу выбранной клинике для организации визита. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></label><button class="button full" type="submit">Отправить заявку</button></form>` : '<div class="notice">Клиники для записи ещё не подключены. Выберите реальную клинику на карте и свяжитесь с ней напрямую. Здесь появятся только клиники, согласившиеся принимать заявки.</div>'}<p role="status" data-service-status></p><h3>Мои заявки</h3>${appointments.length ? appointments.map(a => visitCard(a, false)).join("") : "<p>У вас пока нет заявок.</p>"}<button class="button secondary" data-refresh>Обновить статусы</button>`;
       const f = host.querySelector("form");
       if (f) {
+        f.elements.name.value=window.DentalAccount?.current()?.profile?.name||"";
         let requestId = crypto.randomUUID();
         f.onsubmit = async e => {
           e.preventDefault();
@@ -326,7 +317,7 @@
       b.dataset.realBooking = "";
       b.textContent = "Запись в клинику · Мои заявки";
       b.style.marginBottom = "16px";
-      tools.append(b);
+      const ai=tools.querySelector("[data-patient-ai]");if(ai)ai.before(b);else tools.append(b);
     }
     const ownerHost = document.querySelector(
       "#account-content [data-owner-panel]"

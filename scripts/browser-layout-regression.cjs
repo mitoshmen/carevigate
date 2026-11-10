@@ -6,15 +6,13 @@ const assert=require('node:assert/strict');const nav=require('./browser-navigati
  p.on('pageerror',e=>errors.push(e.message));
  await p.route('**/api/auth/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({user:null,google:true,telegram:true})}));
  await p.goto('http://127.0.0.1:4175/');
- assert.ok(await p.locator('.legacy-onboarding').evaluate(e=>e.nextElementSibling?.classList.contains('workspace-tools')));
- assert.deepEqual(await p.locator('.workspace-tools>.button').evaluateAll(es=>es.map(e=>e.hasAttribute('data-image-review')?'image':e.hasAttribute('data-symptom-diary')?'diary':'booking')),['image','diary','booking']);
+ assert.equal(await p.locator('.workspace-tools').count(),0);
  await p.locator('#profile-patient').click();
  for(const theme of ['dark','light']){
   if(await p.evaluate(()=>document.documentElement.dataset.theme)!==theme){await p.evaluate(()=>{document.activeElement.blur();scrollTo(0,0)});await p.waitForFunction(()=>!document.querySelector('.app-header').inert);await p.locator('#theme-toggle').click();}
   for(const route of ['profile','settings','dentists','help','product','billing','plan']){
    await nav(p,route);
-   if(!['plan'].includes(route))assert.equal(await p.locator('.workspace-tools').count(),0,'unexpected tools '+route);
-   else assert.ok(await p.locator('.page-head').evaluate(e=>e.nextElementSibling?.classList.contains('workspace-tools')));
+   assert.equal(await p.locator('.workspace-tools').count(),0,'unexpected tools '+route);
    for(const width of [320,390,768,1440]){
     await p.setViewportSize({width,height:844});
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+route+' '+width);

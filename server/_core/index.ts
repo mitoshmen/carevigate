@@ -1,3 +1,4 @@
+import {registerClinicFinderRoutes} from '../clinicFinder';
 import {imageReview,researchXrayEnabled,imageAdmission,toothMaskEnabled} from '../imageReview';
 import {registerAppointmentRoutes} from '../appointments';
 import "dotenv/config";
@@ -44,6 +45,7 @@ async function startServer() {
   if (process.env.DENTAL_HOME_PATH === '/demo/') {
     app.get('/', (req, res) => res.redirect(302, '/demo/' + (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '')));
   }
+  registerClinicFinderRoutes(app);
   registerAppointmentRoutes(app);
   registerOwnerRoutes(app);
   registerPrivacyRoutes(app);

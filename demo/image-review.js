@@ -359,7 +359,7 @@
             list("Ограничения", data.limitations) +
             list("Что спросить у стоматолога", data.questions);
         }
-        result.innerHTML = `<h3>Результат</h3><p class="image-review-note">${esc(data.disclaimer || disclaimer)}</p><p class="small">Метод: ${esc(data.method)}</p>${body}<button class="button secondary" type="button" data-image-download>Скачать заметки</button>`;
+        result.innerHTML = `<h3>Результат</h3><p class="image-review-note">${esc(data.disclaimer || disclaimer)}</p><p class="small">Метод: ${esc(data.method)}</p>${body}<button class="button secondary" type="button" data-image-download>Скачать заметки</button><button class="button secondary" type="button" data-clinic-finder>Найти стоматолога и маршрут</button>`;
         result.hidden = false;
         status.textContent =
           "Наблюдения готовы. Изображение не добавлено в аккаунт.";

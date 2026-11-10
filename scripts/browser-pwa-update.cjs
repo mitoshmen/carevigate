@@ -14,7 +14,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
  const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});const context=await b.newContext(),p=await context.newPage();
  try{
   await p.goto('http://127.0.0.1:4180/');await p.evaluate(()=>navigator.serviceWorker.ready);await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
-  await p.reload();await p.locator('[data-symptom-diary]').click();await p.locator('#symptom-diary-dialog [name=note]').fill('Несохранённая заметка');
+  await p.reload();await p.evaluate(()=>window.DentalDemo.navigate('services'));await p.locator('[data-symptom-diary]').click();await p.locator('#symptom-diary-dialog [name=note]').fill('Несохранённая заметка');
   current=version;await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
   await p.locator('.app-update-notice').waitFor();assert.equal(await p.locator('#symptom-diary-dialog [name=note]').inputValue(),'Несохранённая заметка');
   await p.locator('#symptom-diary-dialog [data-diary-close]').click();await p.locator('.app-update-notice button').click();await p.waitForLoadState('load');
