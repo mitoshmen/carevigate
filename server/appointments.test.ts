@@ -40,6 +40,7 @@ function database() {
       const rows = queue.shift() || [];
       const chain: any = {
         from: () => chain,
+        leftJoin: () => chain,
         where: (x: any) => {
           conditions.push(x);
           return chain;

@@ -1,6 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { randomUUID } from "node:crypto";
-import { and, eq, desc, inArray } from "drizzle-orm";
+import { and, eq, desc, inArray, getTableColumns } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "./db";
 import { getSession, requireSameOrigin } from "./socialAuth";
@@ -158,8 +158,9 @@ export function registerAppointmentRoutes(app: Express) {
     guard(async (_req, res) =>
       res.json({
         appointments: await (await db())
-          .select()
+          .select({...getTableColumns(appointmentRequests),clinicAddress:bookingClinics.address,clinicPhone:bookingClinics.phone})
           .from(appointmentRequests)
+          .leftJoin(bookingClinics,eq(appointmentRequests.clinicId,bookingClinics.id))
           .where(eq(appointmentRequests.userId, res.locals.userId))
           .orderBy(desc(appointmentRequests.createdAt))
           .limit(100),

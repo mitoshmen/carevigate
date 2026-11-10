@@ -177,3 +177,6 @@ html[data-theme=light] .mobile-quick-nav{background:#fff}
 .owner-overview,.owner-metrics article{min-width:0;overflow-wrap:anywhere}
 
 @media(max-width:900px){.app-header .header-actions .account-header-login:has(.account-avatar){padding:5px}}
+
+.patient-services-tools>[data-visit-planner]{order:4}#visit-planner-dialog{width:min(620px,calc(100% - 24px))}#visit-planner-dialog pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0}#visit-planner-dialog .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}#visit-planner-dialog .check-row{display:flex;gap:8px;align-items:flex-start}#visit-planner-dialog .check-row input{width:20px;height:20px;flex-shrink:0}#visit-planner-dialog .input{width:100%;font-size:16px}#visit-planner-dialog [role=status]{color:var(--accent);margin-top:16px}.appointment-contact{margin:12px 0;padding:12px;background:var(--soft);border-radius:10px}.appointment-calendar-note{margin-top:10px;font-size:12px}@media(max-width:480px){#visit-planner-dialog .form-grid{grid-template-columns:1fr}}
+.patient-services-tools>[data-visit-planner]{grid-column:1/-1;min-height:64px}
