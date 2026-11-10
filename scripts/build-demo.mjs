@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const source=path.join(root,'demo');
 await import('./build-legal.mjs');
-const scripts=['store.js','avatar.js','directory.js','clinic-finder.js','billing.js','legal-config.js','legal.js','journey.js','live-services.js','visit-planner.js','image-review.js','symptom-diary.js','app.js','account.js','owner-dashboard.js','patient-ai.js','navigation.js','pwa.js'];
+const scripts=['store.js','avatar.js','directory.js','clinic-finder.js','billing.js','legal-config.js','legal.js','journey.js','live-services.js','visit-planner.js','image-review.js','symptom-diary.js','app.js','account.js','owner-dashboard.js','voice-input.js','patient-ai.js','navigation.js','pwa.js'];
 const extraStyles=['profile.css','directory.css','billing.css','navigation.css','legal.css','journey.css','live-services.css','image-review.css','symptom-diary.css','minimal.css'];
 const files=['brand-logo-transparent.png','brand-logo.png','index.html','app.css',...extraStyles,...scripts,'sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 for(const lang of ['ru','en','kk'])for(const page of ['terms','privacy','copyright'])files.push(page+(lang==='ru'?'':'-'+lang)+'.html');

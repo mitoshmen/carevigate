@@ -6,6 +6,10 @@ vm.runInNewContext(readFileSync('demo/visit-planner.js','utf8'),{window,TextEnco
 const api=window.DentalVisitCalendar;
 const visit={id:'confirmed-visit-1',status:'confirmed',clinicName:'Клиника',clinicAddress:'Алматы, улица 1',confirmedDate:'2026-11-20',confirmedTime:'10:30'};
 describe('Patient calendar export',()=>{
+ it('exports only selected supported relative reminder alarms',()=>{
+  const text=api.create({...visit,reminderMinutes:api.reminders('both')});expect(text.match(/BEGIN:VALARM/g)).toHaveLength(2);expect(text).toContain('TRIGGER:-PT60M');expect(text).toContain('TRIGGER:-PT1440M');expect(text).toContain('ACTION:DISPLAY');expect(api.create({...visit,reminderMinutes:api.reminders('none')})).not.toContain('VALARM');expect(()=>api.create({...visit,reminderMinutes:[1]})).toThrow();
+ });
+
  it('uses the confirmed Almaty time, without inventing duration or reminders',()=>{
   const text=api.create(visit);expect(text).toContain('DTSTART:20261120T053000Z');expect(text).toContain('UID:visit-confirmed-visit-1@dentalx-ai');expect(text).not.toContain('DTEND:');expect(text).not.toContain('BEGIN:VALARM');expect(text.endsWith('\r\n')).toBe(true);
  });
