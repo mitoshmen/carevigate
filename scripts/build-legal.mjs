@@ -9,8 +9,9 @@ const config={operator:name.length>1&&name.length<=120&&!/[\r\n<>]/.test(name)?n
 const configScript='window.DentalLegalPublicConfig=Object.freeze('+JSON.stringify(config).replace(/</g,'\\u003c')+');\n';
 fs.writeFileSync(path.join(demo,'legal-config.js'),configScript);
 const window={DentalLegalPublicConfig:config};vm.runInNewContext(fs.readFileSync(path.join(demo,'legal.js'),'utf8'),{window});
-const appStyle=fs.readFileSync(path.join(demo,'app.css'),'utf8');
-const light=appStyle.match(/html\[data-theme=light\]\{([^}]+)\}/)?.[1]||'';
+const minimalStyle=fs.readFileSync(path.join(demo,'minimal.css'),'utf8');
+const appStyle=fs.readFileSync(path.join(demo,'app.css'),'utf8')+'\n'+minimalStyle;
+const light=minimalStyle.match(/html\[data-theme=light\]\s*\{([^}]+)\}/)?.[1]||'';
 const style=appStyle+'\n'+fs.readFileSync(path.join(demo,'legal.css'),'utf8')+'\n@media(prefers-color-scheme:light){:root{'+light+'}}';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 for(const lang of ['ru','en','kk'])for(const page of ['terms','privacy','copyright']){

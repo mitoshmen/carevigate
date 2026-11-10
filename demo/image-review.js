@@ -413,7 +413,7 @@
       b.className = "button secondary image-review-entry";
       b.dataset.imageReview = "";
       b.textContent = "Фото и рентген · ИИ-наблюдения";
-      main.prepend(b);
+      (window.DentalWorkspaceTools?.(main) || main).prepend(b);
     }
   }
   new MutationObserver(mount).observe(document.getElementById("app"), {

@@ -1,5 +1,14 @@
 (() => {
   "use strict";
+  window.DentalWorkspaceTools = main => {
+    let tools = main.querySelector(":scope > .workspace-tools");
+    if (!tools) {
+      tools = document.createElement("div");
+      tools.className = "workspace-tools";
+      main.prepend(tools);
+    }
+    return tools;
+  };
   const esc = s =>
     String(s ?? "").replace(
       /[&<>"']/g,
@@ -314,7 +323,7 @@
       b.dataset.realBooking = "";
       b.textContent = "Запись в клинику · Мои заявки";
       b.style.marginBottom = "16px";
-      main.prepend(b);
+      window.DentalWorkspaceTools(main).append(b);
     }
     const ownerHost = document.querySelector(
       "#account-content [data-owner-panel]"
