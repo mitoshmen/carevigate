@@ -28,6 +28,10 @@ Ultralytics also publishes AGPL-3.0 / enterprise licensing terms. Its license te
 
 **Research YOLO is off by default.** Both the Node and Python APIs require `XRAY_RESEARCH_ENABLED=true`. The Node and Python code additionally disable that mode when `PAYMENTS_ENABLED=true`; this is a safeguard, not a determination of what counts as commercial use. There is no public UI switch that grants model rights. Use the research switch only for an authorized noncommercial research setting. There is no claim that these weights may be deployed in a paid product.
 
-## Default public method
+## Optional cloud description method
 
-The default website mode describes either dental photos or panoramic X-rays through the already configured Google AI service, with separate explicit image consent. It does not use YOLO weights or pretend to produce YOLO boxes. The UI labels its output as visual observations, limitations and questions to ask a dentist. It is not a validated dental diagnostic classifier, does not estimate disease risk, and cannot exclude pathology. The two methods are labelled separately.
+The optional cloud method describes either dental photos or panoramic X-rays through the already configured Google AI service, with separate explicit image consent. It does not use YOLO weights or pretend to produce YOLO boxes. The UI labels its output as visual observations, limitations and questions to ask a dentist. It is not a validated dental diagnostic classifier, does not estimate disease risk, and cannot exclude pathology. The two methods are labelled separately.
+
+## Active replacement: own ToothMask v1
+
+The production panoramic tooth-region mode now uses the project's own from-scratch U-Net, documented in [TOOTH-MASK-MODEL.md](../docs/TOOTH-MASK-MODEL.md). It uses CC BY 4.0 source radiographs and GPL-3.0 tooth annotations; its own code and weights are published under GPL-3.0-only. Commercial use is permitted subject to those licenses. It produces binary tooth-region masks, not disease labels or tooth counts. The original DENTEX `.pt`, `.onnx` and manifest are excluded from the Docker context. Disabling research YOLO does not disable ToothMask.

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import type { Request, Response, NextFunction } from "express";
 import { request as httpRequest } from "node:http";
 import { z } from "zod";
@@ -6,7 +8,7 @@ import { readAIKey } from "./aiSettings";
 export const imageReviewInput = z
   .object({
     kind: z.enum(["panoramic", "photo"]),
-    engine: z.enum(["visual", "research_yolo"]).default("visual"),
+    engine: z.enum(["visual", "research_yolo", "tooth_mask"]).default("visual"),
     imageBase64: z
       .string()
       .min(64)
@@ -19,7 +21,8 @@ export const imageReviewInput = z
   .strict()
   .refine(
     x =>
-      (x.engine === "research_yolo" && x.kind === "panoramic") ||
+      (["research_yolo", "tooth_mask"].includes(x.engine) &&
+        x.kind === "panoramic") ||
       x.cloudConsent === true,
     { message: "cloud_consent_required" }
   );
@@ -104,7 +107,7 @@ export function photoPayload(
 
 /** Fixed loopback target, no client-selected hosts or paths. */
 export function inferenceReview(
-  path: "/review/xray" | "/review/prepare-photo",
+  path: "/review/xray" | "/review/prepare-photo" | "/review/teeth",
   body: unknown
 ): Promise<{ status: number; data: any }> {
   return new Promise((resolve, reject) => {
@@ -153,11 +156,13 @@ type Dependencies = {
   local: typeof inferenceReview;
   key: typeof readAIKey;
   fetch: typeof fetch;
+  toothReady: () => boolean;
 };
 export function createImageReviewer(deps: Partial<Dependencies> = {}) {
   const local = deps.local || inferenceReview,
     keyReader = deps.key || readAIKey,
-    providerFetch = deps.fetch || fetch;
+    providerFetch = deps.fetch || fetch,
+    toothReady = deps.toothReady || toothMaskEnabled;
   let busy = false;
   return async (req: Request, res: Response) => {
     res.set("Cache-Control", "no-store");
@@ -170,6 +175,19 @@ export function createImageReviewer(deps: Partial<Dependencies> = {}) {
       return;
     }
     const b = p.data;
+    if (
+      b.engine === "tooth_mask" &&
+      (b.kind !== "panoramic" || !toothReady())
+    ) {
+      res
+        .status(403)
+        .json({
+          error:
+            "Автоматическая маска доступна только для панорамного рентгена при подключённой модели.",
+        });
+      return;
+    }
+
     if (
       b.engine === "research_yolo" &&
       (b.kind !== "panoramic" || !researchXrayEnabled())
@@ -204,7 +222,11 @@ export function createImageReviewer(deps: Partial<Dependencies> = {}) {
     res.on("close", disconnected);
     try {
       const prepared = await local(
-        b.engine === "research_yolo" ? "/review/xray" : "/review/prepare-photo",
+        b.engine === "research_yolo"
+          ? "/review/xray"
+          : b.engine === "tooth_mask"
+            ? "/review/teeth"
+            : "/review/prepare-photo",
         { imageBase64: b.imageBase64, consent: true, kind: b.kind }
       );
       if (res.destroyed) return;
@@ -221,6 +243,32 @@ export function createImageReviewer(deps: Partial<Dependencies> = {}) {
       }
       const disclaimer =
         "Автоматические наблюдения, не диагноз. Результат может содержать ошибки. Отсутствие меток не означает отсутствие проблемы; снимок должен оценить стоматолог.";
+      if (b.engine === "tooth_mask") {
+        const mask = z
+          .object({
+            maskBase64: z
+              .string()
+              .min(1)
+              .max(1024 * 1024)
+              .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+            maskAvailable: z.boolean(),
+            maskWidth: z.number().int().positive().max(1024),
+            maskHeight: z.number().int().positive().max(1024),
+            width: z.number().int().positive().max(2048),
+            height: z.number().int().positive().max(2048),
+          })
+          .parse(prepared.data);
+        res.json({
+          ...mask,
+          engine: "tooth_mask",
+          kind: "panoramic",
+          method: "ToothMask v1 · автоматическая маска зубных областей",
+          disclaimer,
+          limitations:
+            "Модель экспериментальная: выделяет похожие на зубы области и может ошибаться. Это не подсчёт зубов и не распознавание заболеваний. Маску должен проверить стоматолог.",
+        });
+        return;
+      }
       if (b.engine === "research_yolo") {
         res.json({
           ...prepared.data,
@@ -307,7 +355,15 @@ export function createImageReviewer(deps: Partial<Dependencies> = {}) {
 export function researchXrayEnabled() {
   return (
     process.env.XRAY_RESEARCH_ENABLED === "true" &&
-    process.env.PAYMENTS_ENABLED !== "true"
+    process.env.PAYMENTS_ENABLED !== "true" &&
+    existsSync(path.resolve("inference/best.onnx"))
+  );
+}
+export function toothMaskEnabled() {
+  return (
+    process.env.TOOTH_MASK_ENABLED !== "false" &&
+    existsSync(path.resolve("inference/tooth-mask.onnx")) &&
+    existsSync(path.resolve("inference/tooth-mask.json"))
   );
 }
 export const imageReview = createImageReviewer();
@@ -317,13 +373,10 @@ export function createImageAdmission() {
   let active = false;
   return (_req: Request, res: Response, next: NextFunction) => {
     if (active) {
-      res
-        .set("Retry-After", "10")
-        .status(429)
-        .json({
-          error:
-            "Сервис сейчас занят. Повторите загрузку через несколько секунд.",
-        });
+      res.set("Retry-After", "10").status(429).json({
+        error:
+          "Сервис сейчас занят. Повторите загрузку через несколько секунд.",
+      });
       return;
     }
     active = true;

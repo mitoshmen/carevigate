@@ -13,6 +13,7 @@ from pathlib import Path
 from flask import Flask, jsonify, request
 from PIL import Image, ImageOps, UnidentifiedImageError
 import onnx_detector
+import tooth_mask_runtime
 from waitress import serve
 
 ROOT = Path(__file__).resolve().parent
@@ -26,8 +27,8 @@ SYSTEM = '''Ты помощник по подготовке к стоматол�
 
 @app.get('/health')
 def health():
-    return jsonify(status='ok', model_available=onnx_detector.available(),
-                   model_loaded=onnx_detector.loaded(), research_xray_enabled=os.environ.get('XRAY_RESEARCH_ENABLED') == 'true' and os.environ.get('PAYMENTS_ENABLED') != 'true', gemini=bool(os.environ.get('GEMINI_API_KEY')),
+    return jsonify(status='ok', model_available=tooth_mask_runtime.available(), yolo_available=onnx_detector.available(),
+                   model_loaded=tooth_mask_runtime.loaded(), research_xray_enabled=onnx_detector.available() and os.environ.get('XRAY_RESEARCH_ENABLED') == 'true' and os.environ.get('PAYMENTS_ENABLED') != 'true', gemini=bool(os.environ.get('GEMINI_API_KEY')),
                    gemini_model=GEMINI_MODEL)
 
 
@@ -150,6 +151,24 @@ def prepare_photo():
         return jsonify(imageBase64=base64.b64encode(output.getvalue()).decode('ascii'), mimeType='image/jpeg', width=image.width, height=image.height)
     except (ValueError, OSError, UnidentifiedImageError, Image.DecompressionBombError):
         return jsonify(error='Не удалось прочитать фото. Поддерживаются JPG, PNG и WebP до 3 МБ и 12 Мп.'), 400
+
+
+@app.post('/review/teeth')
+def review_teeth():
+    body=request.get_json(silent=True)
+    try:
+        if not isinstance(body,dict) or body.get('kind')!='panoramic':
+            return jsonify(error='Модель предназначена только для панорамных рентгенов.'),400
+        image=review_image(body)
+    except (ValueError,OSError,UnidentifiedImageError,Image.DecompressionBombError):
+        return jsonify(error='Не удалось прочитать изображение или не подтверждено согласие.'),400
+    if os.environ.get('TOOTH_MASK_ENABLED')=='false' or not tooth_mask_runtime.available():
+        return jsonify(error='Модель маски временно недоступна.'),503
+    try:
+        return jsonify(**tooth_mask_runtime.predict(image))
+    except Exception as error:
+        app.logger.warning('Tooth mask unavailable: %s',type(error).__name__)
+        return jsonify(error='Не удалось построить маску. Попробуйте позже.'),503
 
 
 @app.post('/chat')

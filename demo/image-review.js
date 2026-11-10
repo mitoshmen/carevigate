@@ -79,7 +79,7 @@
       document.body.append(dialog);
     }
     const current = generation;
-    dialog.innerHTML = `<header class="image-review-heading"><div><span class="eyebrow">Dental X AI</span><h2 id="image-review-title">Наблюдения по изображению</h2></div><button type="button" class="icon-button" data-image-close aria-label="Закрыть">×</button></header><p class="image-review-note">${esc(disclaimer)}</p><p>При сильном отёке, затруднении дыхания или глотания не ждите ответа ИИ — обратитесь за экстренной помощью.</p><form id="image-review-form"><label>Тип изображения<select class="input" name="kind"><option value="photo">Обычное фото зубов</option><option value="panoramic">Панорамный рентген зубов</option></select></label><label data-image-engine-wrap hidden>Метод<select class="input" name="engine"><option value="visual">Визуальное описание ИИ</option><option value="research_yolo">YOLO · исследовательская разметка</option></select></label><p class="small" data-image-method-note>Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов.</p><label>Изображение<input class="input" type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><p class="small">До 12 МБ и 12 Мп. Перед отправкой уберите ФИО, подписи и лицо — оставьте только нужную область. Метаданные файла удаляются при подготовке, но надписи внутри снимка остаются.</p><div class="image-review-preview" hidden><img alt="Предпросмотр выбранного изображения"><svg aria-label="Исследовательские метки модели" hidden></svg></div><label class="image-review-consent"><input type="checkbox" name="consent" required>Разрешаю обработать своё изображение на сервере Dental X AI. Изображение и результат не сохраняются в аккаунте.</label><label class="image-review-consent" data-image-cloud-wrap><input type="checkbox" name="cloudConsent" required>Согласен передать подготовленное изображение сервису Google AI для визуального описания. Не загружаю чужие данные без разрешения. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></label><button class="button full" type="submit" disabled>Получить наблюдения</button></form><p data-image-status role="status" aria-live="polite"></p><section data-image-result hidden></section>`;
+    dialog.innerHTML = `<header class="image-review-heading"><div><span class="eyebrow">Dental X AI</span><h2 id="image-review-title">Наблюдения по изображению</h2></div><button type="button" class="icon-button" data-image-close aria-label="Закрыть">×</button></header><p class="image-review-note">${esc(disclaimer)}</p><p>При сильном отёке, затруднении дыхания или глотания не ждите ответа ИИ — обратитесь за экстренной помощью.</p><form id="image-review-form"><label>Тип изображения<select class="input" name="kind"><option value="photo">Обычное фото зубов</option><option value="panoramic">Панорамный рентген зубов</option></select></label><label data-image-engine-wrap hidden>Метод<select class="input" name="engine"><option value="visual">Визуальное описание ИИ</option><option value="tooth_mask">Авторазметка зубных областей · локально</option><option value="research_yolo">YOLO · исследовательская разметка</option></select></label><p class="small" data-image-method-note>Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов.</p><label>Изображение<input class="input" type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><p class="small">До 12 МБ и 12 Мп. Перед отправкой уберите ФИО, подписи и лицо — оставьте только нужную область. Метаданные файла удаляются при подготовке, но надписи внутри снимка остаются.</p><div class="image-review-preview" hidden><img alt="Предпросмотр выбранного изображения"><img class="image-review-mask" alt="Автоматическая маска предполагаемых зубных областей" hidden><svg aria-label="Исследовательские метки модели" hidden></svg></div><label class="image-review-consent"><input type="checkbox" name="consent" required>Разрешаю обработать своё изображение на сервере Dental X AI. Изображение и результат не сохраняются в аккаунте.</label><label class="image-review-consent" data-image-cloud-wrap><input type="checkbox" name="cloudConsent" required>Согласен передать подготовленное изображение сервису Google AI для визуального описания. Не загружаю чужие данные без разрешения. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></label><button class="button full" type="submit" disabled>Получить наблюдения</button></form><p data-image-status role="status" aria-live="polite"></p><section data-image-result hidden></section>`;
     if (!dialog.open) dialog.showModal();
     const form = dialog.querySelector("form"),
       kind = form.elements.kind,
@@ -89,10 +89,13 @@
       result = dialog.querySelector("[data-image-result]"),
       preview = dialog.querySelector(".image-review-preview"),
       img = preview.querySelector("img"),
-      svg = preview.querySelector("svg");
+      svg = preview.querySelector("svg"),
+      maskOverlay = preview.querySelector(".image-review-mask");
     let prepared = null,
       selection = 0,
       yoloEnabled = false,
+      toothEnabled = false,
+      engineChosen = false,
       lastText = "";
     dialog.querySelector("[data-image-close]").onclick = () => dialog.close();
     function update(resetSelection = true) {
@@ -101,30 +104,65 @@
         engine.value === "research_yolo" &&
         yoloEnabled;
       dialog.querySelector("[data-image-engine-wrap]").hidden = !(
-        kind.value === "panoramic" && yoloEnabled
+        kind.value === "panoramic" &&
+        (yoloEnabled || toothEnabled)
       );
       if (kind.value !== "panoramic") engine.value = "visual";
-      dialog.querySelector("[data-image-cloud-wrap]").hidden = yolo;
-      form.elements.cloudConsent.required = !yolo;
+      const tooth =
+        kind.value === "panoramic" &&
+        engine.value === "tooth_mask" &&
+        toothEnabled;
+      const local = yolo || tooth;
+      const toothOption = engine.querySelector('[value="tooth_mask"]');
+      toothOption.disabled = !toothEnabled;
+      toothOption.hidden = !toothEnabled;
+      const researchOption = engine.querySelector('[value="research_yolo"]');
+      researchOption.disabled = !yoloEnabled;
+      researchOption.hidden = !yoloEnabled;
+      dialog.querySelector("[data-image-cloud-wrap]").hidden = local;
+      form.elements.cloudConsent.required = !local;
       if (resetSelection) {
         form.elements.consent.checked = false;
         form.elements.cloudConsent.checked = false;
       }
-      dialog.querySelector("[data-image-method-note]").textContent = yolo
-        ? "Исследовательская модель обучалась на панорамных рентгенах. Метки требуют проверки врачом. Показатель score — оценка модели, не вероятность заболевания. Коммерческие права на эти веса не подтверждены."
-        : "Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов. Рамки отдельных зубов этот метод не строит.";
+      dialog.querySelector("[data-image-method-note]").textContent = tooth
+        ? "Модель выделит предполагаемые зубные области на панорамном рентгене. Обработка проходит на сервере Dental X AI без отправки снимка в Google. Это не поиск заболеваний и не диагноз."
+        : yolo
+          ? "Исследовательская модель обучалась на панорамных рентгенах. Метки требуют проверки врачом. Показатель score — оценка модели, не вероятность заболевания. Коммерческие права на эти веса не подтверждены."
+          : "Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов. Рамки отдельных зубов этот метод не строит.";
       if (resetSelection) {
         result.hidden = true;
+        maskOverlay.hidden = true;
+        maskOverlay.removeAttribute("src");
         svg.setAttribute("hidden", "");
         status.textContent = "";
       }
     }
-    kind.onchange = engine.onchange = () => update(true);
+    kind.onchange = () => {
+      engineChosen = false;
+      engine.value =
+        kind.value === "panoramic" && toothEnabled ? "tooth_mask" : "visual";
+      update(true);
+    };
+    engine.onchange = () => {
+      engineChosen = true;
+      update(true);
+    };
     fetch("/api/dental/image-review/config", { cache: "no-store" })
       .then(r => (r.ok ? r.json() : {}))
       .then(c => {
         if (current !== generation) return;
         yoloEnabled = c.yoloResearchEnabled === true;
+        toothEnabled = c.toothMaskEnabled === true;
+        if (
+          kind.value === "panoramic" &&
+          toothEnabled &&
+          !engineChosen &&
+          !form.elements.consent.checked &&
+          !form.elements.cloudConsent.checked
+        ) {
+          engine.value = "tooth_mask";
+        }
         update(false);
       })
       .catch(() => {});
@@ -133,6 +171,8 @@
       prepared = null;
       submit.disabled = true;
       result.hidden = true;
+      maskOverlay.hidden = true;
+      maskOverlay.removeAttribute("src");
       svg.setAttribute("hidden", "");
       status.textContent = "Подготавливаем изображение на вашем устройстве…";
       try {
@@ -175,10 +215,11 @@
       engine.disabled = true;
       form.elements.image.disabled = true;
       result.hidden = true;
-      status.textContent =
-        engine.value === "research_yolo"
-          ? "Модель ищет участки для проверки. Это может занять несколько секунд…"
-          : "ИИ рассматривает изображение. Обычно это занимает до минуты…";
+      status.textContent = ["research_yolo", "tooth_mask"].includes(
+        engine.value
+      )
+        ? "Модель ищет участки для проверки. Это может занять несколько секунд…"
+        : "ИИ рассматривает изображение. Обычно это занимает до минуты…";
       try {
         const response = await fetch("/api/dental/image-review", {
           method: "POST",
@@ -215,7 +256,27 @@
             ? `<h3>${esc(title)}</h3><ul>${items.map(s => `<li>${esc(s)}</li>`).join("")}</ul>`
             : "";
         let body = "";
-        if (Array.isArray(data.detections)) {
+        maskOverlay.hidden = true;
+        maskOverlay.removeAttribute("src");
+        if (data.engine === "tooth_mask") {
+          svg.setAttribute("hidden", "");
+          if (
+            data.maskAvailable &&
+            typeof data.maskBase64 === "string" &&
+            /^[A-Za-z0-9+/]+={0,2}$/.test(data.maskBase64)
+          ) {
+            maskOverlay.src = "data:image/png;base64," + data.maskBase64;
+            maskOverlay.hidden = false;
+            body =
+              "<h3>Автоматическая маска</h3><p>Голубым подсвечены области, которые модель отнесла к зубным структурам. Часть зубов может быть пропущена, а фон — выделен ошибочно. Это не подсчёт зубов.</p>";
+          } else
+            body =
+              "<h3>Маска не получилась</h3><p>Модель не выделила пригодные зубные области. Это ничего не говорит о здоровье зубов; покажите исходный снимок врачу.</p>";
+          body +=
+            "<p>" +
+            esc(data.limitations) +
+            '</p><details><summary>Модель и открытые лицензии</summary><p>ToothMask v1 обучена в проекте с нуля на открытых панорамных снимках Abdi и Kasaei (CC BY 4.0) и разметке Helli и Hamamcı (GPL-3.0). Код обучения и собственные веса опубликованы с GPL-3.0.</p><a href="https://github.com/mitoshmen/dentalx-ai-update/blob/main/docs/TOOTH-MASK-MODEL.md" target="_blank" rel="noopener noreferrer">Источники, условия и результаты проверки модели</a></details>';
+        } else if (Array.isArray(data.detections)) {
           const ds = data.detections.filter(b =>
             [b.x1, b.y1, b.x2, b.y2, b.conf].every(Number.isFinite)
           );

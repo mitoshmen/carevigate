@@ -22,3 +22,8 @@ client/public/demo
 
 .venv
 .venv-*
+
+# Legacy DENTEX research weights are not part of the commercial-capable runtime.
+inference/best.pt
+inference/best.onnx
+inference/best-onnx.json

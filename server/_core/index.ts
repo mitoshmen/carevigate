@@ -1,4 +1,4 @@
-import {imageReview,researchXrayEnabled,imageAdmission} from '../imageReview';
+import {imageReview,researchXrayEnabled,imageAdmission,toothMaskEnabled} from '../imageReview';
 import {registerAppointmentRoutes} from '../appointments';
 import "dotenv/config";
 import { config as loadPrivateOwnerConfig } from "dotenv";
@@ -28,7 +28,7 @@ async function startServer() {
     next();
   });
   app.post("/api/dental/chat", requireSameOrigin, requirePatientAI, express.json({limit:"192kb"}), patientChat);
-  app.get("/api/dental/image-review/config", (_req,res)=>res.set("Cache-Control","no-store").json({yoloResearchEnabled:researchXrayEnabled(),defaultEngine:"visual"}));
+  app.get("/api/dental/image-review/config", (_req,res)=>res.set("Cache-Control","no-store").json({yoloResearchEnabled:researchXrayEnabled(),defaultEngine:"visual",toothMaskEnabled:toothMaskEnabled(),panoramicDefaultEngine:toothMaskEnabled()?"tooth_mask":"visual"}));
   app.post("/api/dental/image-review", requireSameOrigin, requirePatientAI, imageAdmission, express.json({limit:"5mb"}), imageReview);
   app.post("/api/dental/detect", requireSameOrigin, requirePatientAI, dentalProxy);
   app.use("/api/dental", dentalProxy);

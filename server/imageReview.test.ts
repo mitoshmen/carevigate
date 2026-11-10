@@ -223,3 +223,67 @@ describe("Image admission before large-body parsing", () => {
     expect(next).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("Own tooth-region segmentation", () => {
+  it("accepts local panoramic processing without cloud consent", () => {
+    expect(
+      imageReviewInput.safeParse(
+        body({ kind: "panoramic", engine: "tooth_mask", cloudConsent: false })
+      ).success
+    ).toBe(true);
+    expect(
+      imageReviewInput.safeParse(
+        body({ kind: "photo", engine: "tooth_mask", cloudConsent: false })
+      ).success
+    ).toBe(false);
+  });
+  it("returns a mask without reading the Google key or calling a cloud provider", async () => {
+    await new Promise<void>(r => server.close(() => r()));
+    local.mockResolvedValue({
+      status: 200,
+      data: {
+        maskBase64: encoded,
+        maskAvailable: true,
+        maskWidth: 512,
+        maskHeight: 256,
+        width: 640,
+        height: 360,
+      },
+    });
+    const app = express();
+    app.use(express.json());
+    app.post(
+      "/review",
+      createImageReviewer({
+        local,
+        key,
+        fetch: upstream,
+        toothReady: () => true,
+      })
+    );
+    server = createServer(app);
+    await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
+    origin = "http://127.0.0.1:" + (server.address() as any).port;
+    const r = await send(
+      body({ kind: "panoramic", engine: "tooth_mask", cloudConsent: false })
+    );
+    expect(r.status).toBe(200);
+    const d = await r.json();
+    expect(d.engine).toBe("tooth_mask");
+    expect(d.maskAvailable).toBe(true);
+    expect(local.mock.calls[0][0]).toBe("/review/teeth");
+    expect(key).not.toHaveBeenCalled();
+    expect(upstream).not.toHaveBeenCalled();
+  });
+  it("blocks the local method when the operator disabled the model", async () => {
+    vi.stubEnv("TOOTH_MASK_ENABLED", "false");
+    expect(
+      (
+        await send(
+          body({ kind: "panoramic", engine: "tooth_mask", cloudConsent: false })
+        )
+      ).status
+    ).toBe(403);
+    expect(local).not.toHaveBeenCalled();
+  });
+});
