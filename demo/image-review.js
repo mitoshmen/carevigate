@@ -79,7 +79,7 @@
       document.body.append(dialog);
     }
     const current = generation;
-    dialog.innerHTML = `<header class="image-review-heading"><div><span class="eyebrow">Dental X AI</span><h2 id="image-review-title">Наблюдения по изображению</h2></div><button type="button" class="icon-button" data-image-close aria-label="Закрыть">×</button></header><p class="image-review-note">${esc(disclaimer)}</p><p>При сильном отёке, затруднении дыхания или глотания не ждите ответа ИИ — обратитесь за экстренной помощью.</p><form id="image-review-form"><label>Тип изображения<select class="input" name="kind"><option value="photo">Обычное фото зубов</option><option value="panoramic">Панорамный рентген зубов</option></select></label><label data-image-engine-wrap hidden>Метод<select class="input" name="engine"><option value="visual">Визуальное описание ИИ</option><option value="tooth_mask">Авторазметка зубных областей · локально</option><option value="research_yolo">YOLO · исследовательская разметка</option></select></label><p class="small" data-image-method-note>Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов.</p><label>Изображение<input class="input" type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><p class="small">До 12 МБ и 12 Мп. Перед отправкой уберите ФИО, подписи и лицо — оставьте только нужную область. Метаданные файла удаляются при подготовке, но надписи внутри снимка остаются.</p><div class="image-review-preview" hidden><img alt="Предпросмотр выбранного изображения"><img class="image-review-mask" alt="Автоматическая маска предполагаемых зубных областей" hidden><svg aria-label="Исследовательские метки модели" hidden></svg></div><label class="image-review-consent"><input type="checkbox" name="consent" required>Разрешаю обработать своё изображение на сервере Dental X AI. Изображение и результат не сохраняются в аккаунте.</label><label class="image-review-consent" data-image-cloud-wrap><input type="checkbox" name="cloudConsent" required>Согласен передать подготовленное изображение сервису Google AI для визуального описания. Не загружаю чужие данные без разрешения. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></label><button class="button full" type="submit" disabled>Получить наблюдения</button></form><p data-image-status role="status" aria-live="polite"></p><section data-image-result hidden></section>`;
+    dialog.innerHTML = `<header class="image-review-heading"><div><span class="eyebrow">Dental X AI</span><h2 id="image-review-title">Наблюдения по изображению</h2></div><button type="button" class="icon-button" data-image-close aria-label="Закрыть">×</button></header><p class="image-review-note">${esc(disclaimer)}</p><p>При сильном отёке, затруднении дыхания или глотания не ждите ответа ИИ — обратитесь за экстренной помощью.</p><form id="image-review-form"><label>Тип изображения<select class="input" name="kind"><option value="photo">Обычное фото зубов</option><option value="panoramic">Панорамный рентген зубов</option></select></label><label data-image-engine-wrap hidden>Метод<select class="input" name="engine"><option value="visual">Визуальное описание ИИ</option><option value="tooth_mask">Авторазметка зубных областей · локально</option><option value="research_yolo">YOLO · исследовательская разметка</option></select></label><p class="small" data-image-method-note>Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов.</p><label>Изображение<input class="input" type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><p class="small">До 12 МБ и 12 Мп. Перед отправкой уберите ФИО, подписи и лицо — оставьте только нужную область. Метаданные файла удаляются при подготовке, но надписи внутри снимка остаются.</p><div class="image-review-preview" hidden><img alt="Предпросмотр выбранного изображения"><img class="image-review-mask" alt="Автоматическая маска предполагаемых зубных областей" hidden><svg aria-label="Исследовательские метки модели" hidden></svg><div class="image-pain-points"></div></div><fieldset class="image-pain-controls" hidden><legend>Где беспокоит — ваши отметки</legend><label><input type="checkbox" data-pain-mode>Отмечать место боли на изображении</label><p class="small">Включите и нажмите на нужное место. Эти оранжевые отметки сделаны вами, а не ИИ. По снимку нельзя определить, где болит. Можно поставить до 10 отметок.</p><button type="button" class="button secondary" data-pain-clear>Очистить отметки</button><label>Что беспокоит<textarea class="input" data-pain-note maxlength="600" placeholder="Например: болит при жевании второй день"></textarea></label><button type="button" class="button secondary" data-pain-download>Скачать мои жалобы</button><p data-pain-status role="status"></p><p class="small">Жалобы остаются в этом окне и не отправляются ИИ или врачу. При закрытии окна они удаляются.</p></fieldset><label class="image-review-consent"><input type="checkbox" name="consent" required>Разрешаю обработать своё изображение на сервере Dental X AI. Изображение и результат не сохраняются в аккаунте.</label><label class="image-review-consent" data-image-cloud-wrap><input type="checkbox" name="cloudConsent" required>Согласен передать подготовленное изображение сервису Google AI для визуального описания. Не загружаю чужие данные без разрешения. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></label><button class="button full" type="submit" disabled>Получить наблюдения</button></form><p data-image-status role="status" aria-live="polite"></p><section data-image-result hidden></section>`;
     if (!dialog.open) dialog.showModal();
     const form = dialog.querySelector("form"),
       kind = form.elements.kind,
@@ -91,6 +91,38 @@
       img = preview.querySelector("img"),
       svg = preview.querySelector("svg"),
       maskOverlay = preview.querySelector(".image-review-mask");
+    const painControls = dialog.querySelector(".image-pain-controls"),
+      painLayer = dialog.querySelector(".image-pain-points"),
+      painMode = dialog.querySelector("[data-pain-mode]"),
+      painStatus = dialog.querySelector("[data-pain-status]");
+    let painPoints = [];
+    function paintPain() {
+      painLayer.replaceChildren();
+      painPoints.forEach((point, i) => {
+        const mark = document.createElement("span");
+        mark.className = "image-pain-point";
+        mark.style.left = `${point.x * 100}%`;
+        mark.style.top = `${point.y * 100}%`;
+        mark.textContent = String(i + 1);
+        painLayer.append(mark);
+      });
+      painStatus.textContent = painPoints.length ? `Ваших отметок: ${painPoints.length}. Ориентир на изображении, не номер зуба.` : "Отметок пока нет.";
+    }
+    dialog.querySelector("[data-pain-download]").onclick = () => {
+      const text = "Dental X AI — жалобы со слов пользователя, не результат ИИ\n" + dialog.querySelector("[data-pain-note]").value + "\n" + painPoints.map((point,i) => `Отметка ${i+1}: ${Math.round(point.x*100)}% слева, ${Math.round(point.y*100)}% сверху изображения. Не номер зуба.`).join("\n");
+      const url = URL.createObjectURL(new Blob([text], {type:"text/plain;charset=utf-8"}));
+      const a = document.createElement("a"); a.href = url; a.download = "Dental-X-AI-my-complaints.txt"; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    painMode.onchange = () => preview.classList.toggle("pain-marking", painMode.checked);
+    dialog.querySelector("[data-pain-clear]").onclick = () => { painPoints = []; paintPain(); };
+    preview.addEventListener("click", e => {
+      if (!painMode.checked || !prepared || painPoints.length >= 10) return;
+      const box = img.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      painPoints.push({x: Math.max(0, Math.min(1, (e.clientX-box.left)/box.width)), y: Math.max(0, Math.min(1, (e.clientY-box.top)/box.height))});
+      paintPain();
+    });
     let prepared = null,
       selection = 0,
       yoloEnabled = false,
@@ -126,7 +158,7 @@
         form.elements.cloudConsent.checked = false;
       }
       dialog.querySelector("[data-image-method-note]").textContent = tooth
-        ? "Модель выделит предполагаемые зубные области на панорамном рентгене. Обработка проходит на сервере Dental X AI без отправки снимка в Google. Это не поиск заболеваний и не диагноз."
+        ? "Модель выделит предполагаемые зубные области на панорамном рентгене. Обработка проходит на сервере Dental X AI без отправки снимка в Google. Это не поиск заболеваний и не диагноз. Подсветка кариеса, имплантов и других отдельных находок пока не подключена."
         : yolo
           ? "Исследовательская модель обучалась на панорамных рентгенах. Метки требуют проверки врачом. Показатель score — оценка модели, не вероятность заболевания. Коммерческие права на эти веса не подтверждены."
           : "Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов. Рамки отдельных зубов этот метод не строит.";
@@ -168,6 +200,12 @@
       .catch(() => {});
     async function choose(f) {
       const epoch = ++selection;
+      painPoints = [];
+      paintPain();
+      painControls.hidden = true;
+      painMode.checked = false;
+      preview.classList.remove("pain-marking");
+      dialog.querySelector("[data-pain-note]").value = "";
       prepared = null;
       submit.disabled = true;
       result.hidden = true;
@@ -182,6 +220,7 @@
         previewUrl = URL.createObjectURL(p.blob);
         img.src = previewUrl;
         preview.hidden = false;
+        painControls.hidden = false;
         prepared = p;
         submit.disabled = false;
         status.textContent =
@@ -333,7 +372,7 @@
           result.innerText.replace("Скачать заметки", "");
         result.querySelector("[data-image-download]").onclick = () => {
           const url = URL.createObjectURL(
-            new Blob([lastText], { type: "text/plain;charset=utf-8" })
+            new Blob([lastText + "\n\nЖалобы со слов пользователя (не результат ИИ):\n" + dialog.querySelector("[data-pain-note]").value + "\n" + painPoints.map((p,i)=>`Отметка ${i+1}: ${Math.round(p.x*100)}% слева, ${Math.round(p.y*100)}% сверху изображения (не номер зуба)`).join("\n")], { type: "text/plain;charset=utf-8" })
           );
           const a = document.createElement("a");
           a.href = url;
