@@ -27,7 +27,7 @@
  }
  document.addEventListener('click',e=>{if(e.target.closest('[data-visit-planner]')){e.preventDefault();open();}});
  document.addEventListener('dental-account-logout',()=>dialog?.close());
- function mount(){const main=document.querySelector('#main'),tools=main&&window.DentalWorkspaceTools?.(main);if(!tools||tools.querySelector('[data-visit-planner]'))return;const b=document.createElement('button');b.type='button';b.className='button secondary';b.dataset.visitPlanner='';b.textContent=({ru:'Визит в календарь',en:'Visit calendar',kk:'Қабылдау күнтізбесі'})[document.documentElement.lang]||'Visit calendar';tools.append(b);}
+ function mount(){const main=document.querySelector('#main'),tools=main&&window.DentalWorkspaceTools?.(main, "patient");if(!tools||tools.querySelector('[data-visit-planner]'))return;const b=document.createElement('button');b.type='button';b.className='button secondary';b.dataset.visitPlanner='';b.textContent=({ru:'Визит в календарь',en:'Visit calendar',kk:'Қабылдау күнтізбесі'})[document.documentElement.lang]||'Visit calendar';tools.append(b);}
  new MutationObserver(mount).observe(document.getElementById('app'),{childList:true,subtree:true});mount();
  window.DentalVisitCalendar={create,download,questions,copy};
 })();

@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  window.DentalWorkspaceTools = main => main.dataset.route === "services" ? main.querySelector(":scope > .workspace-tools") : null;
+  window.DentalWorkspaceTools = (main, audience = "all") => { const tools = ["services", "home"].includes(main.dataset.route) ? main.querySelector(":scope > .workspace-tools") : null; return tools && (audience === "all" || tools.dataset.workspaceRole === audience) ? tools : null; };
   const esc = s =>
     String(s ?? "").replace(
       /[&<>"']/g,
@@ -314,7 +314,7 @@
         patient(h);
       });
     const main = document.querySelector("#main");
-    const tools = main && window.DentalWorkspaceTools(main);
+    const tools = main && window.DentalWorkspaceTools(main, "patient");
     if (tools && !main.querySelector("[data-real-booking]")) {
       const b = document.createElement("button");
       b.type = "button";
