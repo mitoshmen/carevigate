@@ -76,3 +76,7 @@ html[data-theme=light] .project-logo-full img{filter:drop-shadow(0 1px 2px #2635
 #owner-ai-key{margin:24px 0;padding-top:20px;border-top:1px solid var(--line)}
 
 @media(max-width:360px){.app-header.with-profile .header-actions #language{width:72px;max-width:72px}.app-header.with-profile .header-inner{gap:4px}}
+
+/* An opaque navigation surface is required even before theme overrides load. */
+.mobile-quick-nav{background:#181f29;backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-theme=light] .mobile-quick-nav{background:#fff}

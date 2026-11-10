@@ -20,7 +20,10 @@ for(const destination of destinations){
  for(const file of files){
   const out=path.join(destination,file);fs.mkdirSync(path.dirname(out),{recursive:true});
   if(file==='sw.js')fs.writeFileSync(out,fs.readFileSync(path.join(source,file),'utf8').replaceAll('__DEMO_VERSION__',version));
-  else fs.copyFileSync(path.join(source,file),out);
+  else if(file==='index.html'){
+   const document=fs.readFileSync(path.join(source,file),'utf8').replace('<head>','<head><meta name="dental-build" content="'+version+'">').replace(/((?:src|href)="\.\/[^"?]+\.(?:js|css))"/g,'$1?v='+version+'"');
+   fs.writeFileSync(out,document);
+  } else fs.copyFileSync(path.join(source,file),out);
  }
 }
 let html=fs.readFileSync(path.join(source,'index.html'),'utf8');

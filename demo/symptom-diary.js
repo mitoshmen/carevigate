@@ -72,8 +72,9 @@
   function mount() {
     const main = document.getElementById('main');
     if (!main || main.querySelector('[data-symptom-diary]')) return;
+    const tools = window.DentalWorkspaceTools?.(main); if (!tools) return;
     const b = document.createElement('button'); b.type='button'; b.className='button secondary symptom-diary-entry'; b.dataset.symptomDiary=''; b.textContent='Дневник самочувствия';
-    const image = main.querySelector('[data-image-review]'); if (image) image.after(b); else (window.DentalWorkspaceTools?.(main) || main).prepend(b);
+    const image = main.querySelector('[data-image-review]'); if (image) image.after(b); else tools.prepend(b);
   }
   new MutationObserver(mount).observe(document.getElementById('app'), {childList:true,subtree:true}); mount();
 })();

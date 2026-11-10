@@ -407,13 +407,14 @@
   });
   function mount() {
     const main = document.getElementById("main");
-    if (main && !main.querySelector("[data-image-review]")) {
+    const tools = main && window.DentalWorkspaceTools?.(main);
+    if (tools && !main.querySelector("[data-image-review]")) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "button secondary image-review-entry";
       b.dataset.imageReview = "";
       b.textContent = "Фото и рентген · ИИ-наблюдения";
-      (window.DentalWorkspaceTools?.(main) || main).prepend(b);
+      tools.prepend(b);
     }
   }
   new MutationObserver(mount).observe(document.getElementById("app"), {

@@ -1,11 +1,13 @@
 (() => {
   "use strict";
   window.DentalWorkspaceTools = main => {
+    if (!main.classList.contains("legacy-entry") && !["cases", "plan", "visits"].includes(main.dataset.route)) return null;
     let tools = main.querySelector(":scope > .workspace-tools");
     if (!tools) {
       tools = document.createElement("div");
       tools.className = "workspace-tools";
-      main.prepend(tools);
+      const anchor = main.querySelector(":scope > .legacy-onboarding, :scope > .page-head");
+      if (anchor) anchor.after(tools); else main.append(tools);
     }
     return tools;
   };
@@ -316,14 +318,15 @@
         patient(h);
       });
     const main = document.querySelector("#main");
-    if (main && !main.querySelector("[data-real-booking]")) {
+    const tools = main && window.DentalWorkspaceTools(main);
+    if (tools && !main.querySelector("[data-real-booking]")) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "button secondary";
       b.dataset.realBooking = "";
       b.textContent = "Запись в клинику · Мои заявки";
       b.style.marginBottom = "16px";
-      window.DentalWorkspaceTools(main).append(b);
+      tools.append(b);
     }
     const ownerHost = document.querySelector(
       "#account-content [data-owner-panel]"

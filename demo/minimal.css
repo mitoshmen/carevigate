@@ -142,3 +142,23 @@ html[data-theme=light] :is(#image-review-dialog,#symptom-diary-dialog) { backgro
 .workspace-tools>.button{width:100%;margin:0!important;font-size:12px;background:var(--panel);min-width:0}
 @media(max-width:1240px){.legacy-entry>.workspace-tools{margin-left:24px;margin-right:24px}}
 @media(max-width:600px){.workspace-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.workspace-tools>.image-review-entry{grid-column:1/-1}.workspace-tools>.button{font-size:11px;padding:10px}.legacy-entry>.workspace-tools{margin:16px 16px 0}}
+
+/* Keep page headings first, and reserve space for the fixed phone navigation. */
+.workspace-tools{clear:both}
+.legacy-entry>.workspace-tools{margin-top:0;margin-bottom:24px}
+.mobile-quick-nav{background:#181f29;backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-theme=light] .mobile-quick-nav{background:#fff}
+@media(max-width:900px){
+ .has-workspace{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+ .app-header.with-profile .header-actions #profile-open{display:none}
+ .app-header.with-profile .brand>span:last-child{display:none}
+ .app-header.with-profile .header-actions{gap:4px;min-width:0}
+ .app-header.with-profile .header-actions #language{width:72px;max-width:72px;padding-left:6px;padding-right:4px}
+ .app-header.with-profile .header-actions .control{min-width:36px;min-height:44px;padding:8px}
+ .app-header.with-profile .header-actions .theme-button{width:36px}
+ .app-header.with-profile .brand .brand-mark{width:32px;height:36px}
+ .app-header.with-profile .header-inner{padding-left:10px;padding-right:10px;gap:4px}
+ .header-actions .logout-label{display:none}
+}
+.app-update-notice{position:fixed;z-index:55;bottom:100px;left:16px;right:16px;max-width:680px;margin:auto;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px #0003;display:flex;align-items:center;gap:16px}.app-update-notice p{font-size:13px}.app-update-notice .button{flex-shrink:0}@media(max-width:600px){.app-update-notice{display:grid;gap:10px;bottom:calc(96px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:900px){.app-header.with-profile .header-actions .theme-button span,.app-header.with-profile .header-actions .account-header-login span{display:none}.app-header.with-profile .header-actions .account-header-login{width:40px;padding:8px}}
