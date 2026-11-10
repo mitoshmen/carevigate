@@ -133,3 +133,5 @@ client/public/__manus__/version.json
 .venv/
 *.pem
 *.key
+
+!mobile-store/Dental-X-AI-mobile-source.zip

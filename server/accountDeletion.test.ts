@@ -53,10 +53,9 @@ describe('account deletion safeguards',()=>{
  });
  it('offers public deletion instructions without exposing operator values as executable HTML',async()=>{
   vi.stubEnv('SITE_OPERATOR_NAME','<script>unsafe</script>');vi.stubEnv('SITE_CONTACT_EMAIL','');
-  const privacy=await (await fetch(origin+'/privacy')).text();
-  expect(privacy).toContain('&lt;script&gt;unsafe&lt;/script&gt;');expect(privacy).toContain('Публикация для пациентов');
+  const privacy=await fetch(origin+'/privacy',{redirect:'manual'});expect(privacy.status).toBe(302);expect(privacy.headers.get('location')).toBe('/demo/privacy.html');
   const deletion=await (await fetch(origin+'/delete-account')).text();
-  expect(deletion).toContain('confirmation');expect(deletion).toContain('/api/auth/account');
+  expect(deletion).toContain('&lt;script&gt;unsafe&lt;/script&gt;');expect(deletion).toContain('confirmation');expect(deletion).toContain('/api/auth/account');
   expect(deletion).toContain('intent=');
  });
 });

@@ -1,0 +1,10 @@
+{
+ "status":"NOT_READY_FOR_STORE_SUBMISSION",
+ "native_auth_tested":false,
+ "apple_signin_ready_or_exception_confirmed":false,
+ "account_deletion_tested_on_device":false,
+ "privacy_forms_reviewed":false,
+ "medical_claims_reviewed":false,
+ "release_signing_configured":false,
+ "device_tests_passed":false
+}

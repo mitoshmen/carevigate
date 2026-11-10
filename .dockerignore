@@ -27,3 +27,5 @@ client/public/demo
 inference/best.pt
 inference/best.onnx
 inference/best-onnx.json
+
+!mobile-store/Dental-X-AI-mobile-source.zip

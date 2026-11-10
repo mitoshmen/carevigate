@@ -5,6 +5,7 @@ import {
   mysqlEnum,
   mysqlTable,
   text,
+  mediumtext,
   timestamp,
   uniqueIndex,
   varchar,
@@ -124,3 +125,5 @@ export const appointmentRequests=mysqlTable('appointment_requests',{
 export const subscriptionRequests=mysqlTable('subscription_requests',{
  id:varchar('id',{length:36}).primaryKey(),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),plan:mysqlEnum('plan',['doctor','clinic']).notNull(),amount:int('amount').notNull(),status:mysqlEnum('status',['awaiting_provider']).default('awaiting_provider').notNull(),createdAt:timestamp('createdAt').defaultNow().notNull(),
 },t=>({userPlanUnique:uniqueIndex('subscription_request_user_plan').on(t.userId,t.plan)}));
+
+export const socialAvatars=mysqlTable("social_avatars",{userId:varchar("userId",{length:36}).primaryKey().references(()=>socialUsers.id,{onDelete:"cascade"}),image:mediumtext("image").notNull(),updatedAt:timestamp("updatedAt").defaultNow().onUpdateNow().notNull()});

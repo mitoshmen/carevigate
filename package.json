@@ -16,7 +16,9 @@
     "build:static": "vite build",
     "export:html": "node scripts/export-html.mjs",
     "demo:build": "node scripts/build-demo.mjs",
-    "demo:serve": "node scripts/serve-demo.mjs"
+    "demo:serve": "node scripts/serve-demo.mjs",
+    "mobile:prepare": "node scripts/prepare-mobile-release.mjs",
+    "presentation:build": "python scripts/build-presentation.py"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.693.0",

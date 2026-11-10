@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const source=path.join(root,'demo');
 await import('./build-legal.mjs');
-const scripts=['store.js','avatar.js','directory.js','clinic-finder.js','billing.js','legal-config.js','legal.js','journey.js','live-services.js','image-review.js','symptom-diary.js','app.js','account.js','patient-ai.js','navigation.js','pwa.js'];
+const scripts=['store.js','avatar.js','directory.js','clinic-finder.js','billing.js','legal-config.js','legal.js','journey.js','live-services.js','image-review.js','symptom-diary.js','app.js','account.js','owner-dashboard.js','patient-ai.js','navigation.js','pwa.js'];
 const extraStyles=['profile.css','directory.css','billing.css','navigation.css','legal.css','journey.css','live-services.css','image-review.css','symptom-diary.css','minimal.css'];
 const files=['brand-logo-transparent.png','brand-logo.png','index.html','app.css',...extraStyles,...scripts,'sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 for(const lang of ['ru','en','kk'])for(const page of ['terms','privacy','copyright'])files.push(page+(lang==='ru'?'':'-'+lang)+'.html');
@@ -51,4 +51,10 @@ fs.writeFileSync(path.join(delivery,'Dental-X-Demo.html'),html);
 fs.writeFileSync(path.join(delivery,'Dental-X-Demo-code.txt'),html);
 const drop=path.join(delivery,'Dental-X-Demo');fs.mkdirSync(drop,{recursive:true});fs.writeFileSync(path.join(drop,'index.html'),html);
 const downloads=path.join(root,'client/public/downloads');fs.mkdirSync(downloads,{recursive:true});fs.writeFileSync(path.join(downloads,'Dental-X-Demo.html'),html);
+for(const file of ['Dental-X-AI-presentation.pdf','Dental-X-AI-presentation.pptx']){
+ const source=path.join(root,'docs/presentation',file);if(fs.existsSync(source))fs.copyFileSync(source,path.join(downloads,file));
+}
+const analysis=path.join(root,'docs/PROJECT-ANALYSIS-RU.md');if(fs.existsSync(analysis))fs.copyFileSync(analysis,path.join(downloads,'Dental-X-AI-analysis.md'));
+const guide=path.join(root,'mobile-store/README-RU.md');if(fs.existsSync(guide)){const text=fs.readFileSync(guide,'utf8').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));fs.writeFileSync(path.join(downloads,'Dental-X-AI-store-guide.html'),'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dental X AI — мобильный выпуск</title><style>body{max-width:820px;margin:auto;padding:24px;font:16px/1.7 system-ui;background:#f5f6f8;color:#18212f}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}</style><a href="/demo/">← Dental X AI</a><pre>'+text+'</pre></html>');}
+const mobileArchive=path.join(root,'mobile-store/Dental-X-AI-mobile-source.zip');if(fs.existsSync(mobileArchive))fs.copyFileSync(mobileArchive,path.join(downloads,'Dental-X-AI-mobile-source.zip'));
 console.log(JSON.stringify({demoVersion:version,singleHtmlBytes:Buffer.byteLength(html),nativeWebStaged:destinations.length>1}));

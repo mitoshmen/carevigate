@@ -39,6 +39,7 @@ async function startServer() {
   app.get("/api/platform/config.js", (_req, res) => {
     res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
   });
+  app.get('/download/mobile-source',(_req,res)=>res.download(path.resolve(process.cwd(),process.env.NODE_ENV==='production'?'dist/public/downloads/Dental-X-AI-mobile-source.zip':'client/public/downloads/Dental-X-AI-mobile-source.zip'),'Dental-X-AI-mobile-source.zip'));
   app.get('/download/dental-x.html', (_req, res) => {
     res.download(path.resolve(process.cwd(), process.env.NODE_ENV === 'production' ? 'dist/public/downloads/Dental-X.html' : 'client/public/downloads/Dental-X.html'), 'Dental-X.html');
   });

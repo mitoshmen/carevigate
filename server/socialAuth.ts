@@ -1,3 +1,4 @@
+import {cleanAvatar} from './profileAvatar';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Express, NextFunction, Request, Response } from "express";
 import { parse as parseCookieHeader } from "cookie";
@@ -9,6 +10,7 @@ import {
   socialSessions,
   socialUsers,
   socialProfiles,
+  socialAvatars,
   type OAuthAttempt,
   type SocialIdentity,
 } from "../drizzle/schema";
@@ -306,6 +308,7 @@ async function readUser(userId: string) {
   }
   return {
     id: user.id,
+    avatar:(await db.select().from(socialAvatars).where(eq(socialAvatars.userId,userId)).limit(1))[0]?.image || null,
     displayName: user.displayName,
     createdAt: user.createdAt,
     profile: accountProfile,
@@ -527,6 +530,18 @@ export function registerSocialAuthRoutes(app: Express): void {
     } catch {
       res.status(503).set("Cache-Control", "no-store").json({ error: "Не удалось проверить сессию." });
     }
+  });
+
+  app.put('/api/auth/avatar',requireSameOrigin,async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    try{
+      const session=await getSession(req);if(!session){res.status(401).json({error:'Сначала войдите в аккаунт.'});return;}
+      let image;try{if(!req.body||Object.keys(req.body).some(k=>k!=='image'))throw Error();image=cleanAvatar(req.body.image);}catch{res.status(400).json({error:'Выберите JPG, PNG или WebP. Фото будет подготовлено до 256×256 пикселей.'});return;}
+      const db=await getDb();if(!db)throw Error();
+      if(image===null)await db.delete(socialAvatars).where(eq(socialAvatars.userId,session.userId));
+      else await db.insert(socialAvatars).values({userId:session.userId,image}).onDuplicateKeyUpdate({set:{image}});
+      res.json({avatar:image});
+    }catch{res.status(503).json({error:'Не удалось сохранить аватар. Повторите позже.'});}
   });
 
   app.put("/api/auth/profile", requireSameOrigin, async(req,res)=>{

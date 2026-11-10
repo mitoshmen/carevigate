@@ -14,7 +14,8 @@
   const headerHidden=mobile.matches&&(menuOpen||(scrollHidden&&!headerHasKeyboardFocus));
   if(header){header.classList.toggle('navigation-header-hidden',headerHidden);header.setAttribute('aria-hidden',String(headerHidden));header.inert=headerHidden;header.querySelectorAll('button,a,select').forEach(el=>{if(headerHidden)el.setAttribute('tabindex','-1');else el.removeAttribute('tabindex');});}
   if(!bar)return;
-  const hidden=mobile.matches&&(menuOpen||editing());
+  const barHasKeyboardFocus=bar?.contains(document.activeElement)&&document.activeElement?.matches(":focus-visible");
+  const hidden=mobile.matches&&(menuOpen||editing()||(scrollHidden&&!barHasKeyboardFocus));
   bar.classList.toggle('quick-nav-hidden',hidden);
   bar.setAttribute('aria-hidden',String(hidden));bar.inert=hidden;
   bar.querySelectorAll('button').forEach(button=>{if(hidden)button.setAttribute('tabindex','-1');else button.removeAttribute('tabindex');});
