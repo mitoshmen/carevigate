@@ -50,6 +50,20 @@
       "when": 1794412800000,
       "tag": "0006_patient_care",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1794420000000,
+      "tag": "0007_clinical_workflow",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1794420000001,
+      "tag": "0008_notifications",
+      "breakpoints": true
     }
   ]
 }

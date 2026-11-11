@@ -1,3 +1,5 @@
+import {registerClinicalRoutes} from '../clinicalWorkflow';
+import {registerNotificationRoutes,startNotificationWorker} from '../notifications';
 import {registerClinicFinderRoutes} from '../clinicFinder';
 import {imageReview,researchXrayEnabled,imageAdmission,toothMaskEnabled} from '../imageReview';
 import {registerCareRoutes} from '../patientCare';
@@ -50,6 +52,8 @@ async function startServer() {
   registerClinicFinderRoutes(app);
   registerAppointmentRoutes(app);
   registerCareRoutes(app);
+  registerClinicalRoutes(app);
+  registerNotificationRoutes(app);
   registerOwnerRoutes(app);
   registerPrivacyRoutes(app);
   registerSocialAuthRoutes(app);
@@ -80,7 +84,7 @@ async function startServer() {
   const port = Number(process.env.PORT || "3000");
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT");
   server.on("error", error => { console.error("Server failed:", error.message); process.exit(1); });
-  server.listen(port, "0.0.0.0", () => console.log(`Server listening on port ${port}`));
+  server.listen(port, "0.0.0.0", () => { console.log(`Server listening on port ${port}`); startNotificationWorker(); });
 }
 
 startServer().catch(error => { console.error(error); process.exit(1); });

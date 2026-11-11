@@ -1,0 +1,184 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import express from "express";
+import { createServer, type Server } from "node:http";
+const mocks = vi.hoisted(() => ({ session: vi.fn(), db: vi.fn() }));
+vi.mock("./db", () => ({ getDb: mocks.db }));
+vi.mock("./socialAuth", () => ({
+  getSession: mocks.session,
+  requireSameOrigin: (r: any, s: any, n: any) =>
+    r.headers.origin === r.app.locals.origin ? n() : s.status(403).end(),
+}));
+import {
+  notificationConfigured,
+  dueReminderMinutes,
+  registerNotificationRoutes,
+  notificationEventValid,
+} from "./notifications";
+let server: Server, origin: string, queue: any[][], writes: any[];
+function database() {
+  return {
+    select: () => {
+      const rows = queue.shift() || [];
+      const c: any = {
+        from: () => c,
+        where: () => c,
+        orderBy: () => c,
+        limit: () => c,
+        innerJoin: () => c,
+        then: (y: any, n: any) => Promise.resolve(rows).then(y, n),
+      };
+      return c;
+    },
+    insert: () => ({
+      values: (v: any) => {
+        writes.push(v);
+        return { onDuplicateKeyUpdate: () => Promise.resolve() };
+      },
+    }),
+  };
+}
+beforeEach(async () => {
+  vi.stubEnv("TELEGRAM_NOTIFICATION_BOT_TOKEN", "");
+  vi.stubEnv("RESEND_API_KEY", "");
+  vi.stubEnv("RESEND_FROM", "");
+  queue = [];
+  writes = [];
+  mocks.session.mockResolvedValue({ userId: "account-A" });
+  mocks.db.mockResolvedValue(database());
+  const app = express();
+  app.use(express.json());
+  registerNotificationRoutes(app);
+  server = createServer(app);
+  await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
+  origin = "http://127.0.0.1:" + (server.address() as any).port;
+  app.locals.origin = origin;
+});
+afterEach(async () => {
+  await new Promise<void>(r => server.close(() => r()));
+  vi.unstubAllEnvs();
+  vi.clearAllMocks();
+});
+const req = (path: string, body?: unknown, method = body ? "POST" : "GET") =>
+  fetch(origin + path, {
+    method,
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+describe("Opt-in reminders and delivery channels", () => {
+  it("keeps login bot credentials separate from notification credentials", () => {
+    vi.stubEnv(
+      "TELEGRAM_BOT_TOKEN",
+      "123456789:" + "login_fixture_only".padEnd(40, "_")
+    );
+    expect(notificationConfigured().telegram).toBe(false);
+  });
+  it("reports channels unavailable without provider configuration", () =>
+    expect(notificationConfigured()).toEqual({
+      telegram: false,
+      email: false,
+    }));
+  it("never enables an unconfigured channel or a forged recipient", async () => {
+    expect(
+      (
+        await req(
+          "/api/notifications",
+          {
+            emailEnabled: true,
+            telegramEnabled: false,
+            hourBefore: true,
+            dayBefore: false,
+            consent: true,
+          },
+          "PUT"
+        )
+      ).status
+    ).toBe(409);
+    expect(
+      (
+        await req(
+          "/api/notifications",
+          {
+            emailEnabled: false,
+            telegramEnabled: false,
+            hourBefore: true,
+            dayBefore: false,
+            consent: true,
+            telegramChatId: "victim",
+          },
+          "PUT"
+        )
+      ).status
+    ).toBe(400);
+    expect(writes).toHaveLength(0);
+  });
+  it("does not create links or test deliveries without setup and opt-in", async () => {
+    expect((await req("/api/notifications/telegram/link", {})).status).toBe(
+      503
+    );
+    expect(
+      (
+        await req("/api/notifications/test", {
+          channel: "telegram",
+          consent: true,
+        })
+      ).status
+    ).toBe(409);
+    expect(writes).toHaveLength(0);
+  });
+  it("does not reveal settings to anonymous callers", async () => {
+    mocks.session.mockResolvedValue(null);
+    expect((await req("/api/notifications")).status).toBe(401);
+  });
+  it("calculates hour/day windows without delayed or past-visit spam", () => {
+    const visit = Date.parse("2026-11-20T10:00:00Z");
+    expect(dueReminderMinutes(visit, visit - 3600000, true, false)).toEqual([
+      60,
+    ]);
+    expect(dueReminderMinutes(visit, visit - 86400000, false, true)).toEqual([
+      1440,
+    ]);
+    expect(
+      dueReminderMinutes(visit, visit - 3600000 + 11 * 60000, true, true)
+    ).toEqual([]);
+    expect(dueReminderMinutes(visit, visit + 1, true, true)).toEqual([]);
+    expect(dueReminderMinutes(visit, visit - 3600000, false, false)).toEqual(
+      []
+    );
+  });
+  it("skips a queued old-time reminder after cancellation or rescheduling", async () => {
+    queue = [
+      [
+        {
+          status: "cancelled",
+          confirmedDate: "2026-11-20",
+          confirmedTime: "10:00",
+        },
+      ],
+    ];
+    expect(
+      await notificationEventValid({
+        kind: "hour",
+        referenceId: "a",
+        userId: "account-A",
+        snapshot: "2026-11-20T10:00",
+      } as any)
+    ).toBe(false);
+    queue = [
+      [
+        {
+          status: "confirmed",
+          confirmedDate: "2026-11-21",
+          confirmedTime: "11:00",
+        },
+      ],
+    ];
+    expect(
+      await notificationEventValid({
+        kind: "hour",
+        referenceId: "a",
+        userId: "account-A",
+        snapshot: "2026-11-20T10:00",
+      } as any)
+    ).toBe(false);
+  });
+});

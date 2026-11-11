@@ -1,0 +1,623 @@
+import { verifiedStaff } from "./clinicalWorkflow";
+import type { Express, Request, Response } from "express";
+import { randomUUID, randomBytes, createHash } from "node:crypto";
+import { and, eq, desc, inArray, gt, lt, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { db, authenticated, guard } from "./appointments";
+import { requireSameOrigin } from "./socialAuth";
+import {
+  notificationSettings as settings,
+  notificationEvents as events,
+  socialIdentities,
+  appointmentRequests,
+  clinicalPlans,
+  clinicalMessages,
+  clinicalGrants,
+} from "../drizzle/schema";
+const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+export const notificationConfigured = () => ({
+  telegram: /^\d{5,20}:[A-Za-z0-9_-]{20,}$/.test(
+    process.env.TELEGRAM_NOTIFICATION_BOT_TOKEN || ""
+  ),
+  email: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM),
+});
+const safe = (fn: (r: Request, s: Response) => Promise<unknown>) => guard(fn);
+export async function verifiedEmail(userId: string) {
+  const rows = await (
+    await db()
+  )
+    .select({ email: socialIdentities.email })
+    .from(socialIdentities)
+    .where(
+      and(
+        eq(socialIdentities.userId, userId),
+        eq(socialIdentities.emailVerified, true),
+        eq(socialIdentities.provider, "google")
+      )
+    )
+    .limit(1);
+  return rows[0]?.email || null;
+}
+const message = (kind: string) =>
+  ({
+    hour: "Напоминание: до вашего визита осталось около часа.",
+    day: "Напоминание: до вашего визита осталось около суток.",
+    appointment:
+      "Статус или время записи изменились. Проверьте актуальную запись в аккаунте.",
+    plan: "В вашем аккаунте появился план от врача. Откройте Dental X AI.",
+    reply: "В обсуждении плана появилось новое сообщение.",
+    test: "Это проверка уведомлений Dental X AI.",
+  })[kind] || "В аккаунте есть обновления.";
+let botName = "",
+  botUntil = 0,
+  telegramOffset = 0,
+  workerRunning = false;
+async function telegram(method: string, data: Record<string, unknown>) {
+  const token = process.env.TELEGRAM_NOTIFICATION_BOT_TOKEN;
+  if (!notificationConfigured().telegram) throw Error("not_configured");
+  const r = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(10000),
+  });
+  const value = await r.json();
+  if (!r.ok || !value.ok) throw Error("telegram_failed");
+  return value.result;
+}
+async function enqueue(
+  userId: string,
+  kind: typeof events.$inferInsert.kind,
+  referenceId: string | null,
+  snapshot: string | null,
+  key: string,
+  onlyChannel?: "email" | "telegram"
+) {
+  const d = await db(),
+    [p] = await d
+      .select()
+      .from(settings)
+      .where(eq(settings.userId, userId))
+      .limit(1);
+  if (!p) return;
+  const ready = notificationConfigured();
+  for (const channel of ["email", "telegram"] as const)
+    if (
+      (!onlyChannel || onlyChannel === channel) &&
+      ready[channel] &&
+      (channel === "email"
+        ? p.emailEnabled
+        : p.telegramEnabled && p.telegramChatId)
+    ) {
+      await d
+        .insert(events)
+        .values({
+          id: randomUUID(),
+          eventKey: key + ":" + channel,
+          userId,
+          kind,
+          referenceId,
+          snapshot,
+          channel,
+        })
+        .onDuplicateKeyUpdate({ set: { eventKey: key + ":" + channel } });
+    }
+}
+export async function notificationEventValid(
+  event: typeof events.$inferSelect
+) {
+  const d = await db();
+  if (event.kind === "test") return true;
+  if (["hour", "day", "appointment"].includes(event.kind)) {
+    const [a] = await d
+      .select()
+      .from(appointmentRequests)
+      .where(
+        and(
+          eq(appointmentRequests.id, event.referenceId!),
+          eq(appointmentRequests.userId, event.userId)
+        )
+      )
+      .limit(1);
+    if (!a) return false;
+    if (event.kind === "appointment")
+      return a.updatedAt.toISOString() === event.snapshot;
+    return (
+      a.status === "confirmed" &&
+      a.confirmedDate + "T" + a.confirmedTime === event.snapshot &&
+      +new Date(event.snapshot + ":00+05:00") > Date.now()
+    );
+  }
+  if (event.kind === "plan") {
+    const [p] = await d
+      .select()
+      .from(clinicalPlans)
+      .where(
+        and(
+          eq(clinicalPlans.id, event.referenceId!),
+          eq(clinicalPlans.userId, event.userId),
+          eq(clinicalPlans.status, "published")
+        )
+      )
+      .limit(1);
+    return !!p;
+  }
+  const [m] = await d
+    .select()
+    .from(clinicalMessages)
+    .where(eq(clinicalMessages.id, event.referenceId!))
+    .limit(1);
+  if (!m) return false;
+  const [p] = await d
+    .select()
+    .from(clinicalPlans)
+    .where(eq(clinicalPlans.id, m.planId))
+    .limit(1);
+  if (!p || p.status !== "published") return false;
+  const [g] = await d
+    .select()
+    .from(clinicalGrants)
+    .where(
+      and(
+        eq(clinicalGrants.appointmentId, p.appointmentId),
+        isNull(clinicalGrants.revokedAt)
+      )
+    )
+    .limit(1);
+  return (
+    !!g &&
+    (event.userId === p.userId ||
+      (event.userId === p.authorId &&
+        (await verifiedStaff(event.userId, p.clinicId, d))))
+  );
+}
+export async function dispatchNotification(event: typeof events.$inferSelect) {
+  const d = await db();
+  const claim = await d
+    .update(events)
+    .set({ state: "sending" })
+    .where(and(eq(events.id, event.id), eq(events.state, "pending")));
+  if ((claim[0] as any).affectedRows !== 1) return;
+  try {
+    const [p] = await d
+      .select()
+      .from(settings)
+      .where(eq(settings.userId, event.userId))
+      .limit(1);
+    const ready = notificationConfigured();
+    if (
+      !p ||
+      !ready[event.channel] ||
+      !(event.channel === "email" ? p.emailEnabled : p.telegramEnabled) ||
+      !(await notificationEventValid(event))
+    ) {
+      await d
+        .update(events)
+        .set({ state: "skipped" })
+        .where(eq(events.id, event.id));
+      return;
+    }
+    const origin = process.env.APP_PUBLIC_ORIGIN || "",
+      url = new URL("/demo/", origin);
+    if (url.protocol !== "https:") throw Error("invalid_origin");
+    url.hash = "clinical";
+    const text =
+      message(event.kind) +
+      "\n" +
+      url.href +
+      "\nИзменения: войдите в аккаунт → Сервисы → История и связь с клиникой.\nУправление подпиской: Сервисы → Уведомления.";
+    if (event.channel === "telegram") {
+      if (!p.telegramChatId) throw Error("not_linked");
+      await telegram("sendMessage", {
+        chat_id: p.telegramChatId,
+        text,
+        disable_web_page_preview: true,
+        protect_content: true,
+      });
+    } else {
+      const email = await verifiedEmail(event.userId);
+      if (!email) throw Error("not_verified");
+      const r = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + process.env.RESEND_API_KEY,
+          "Content-Type": "application/json",
+          "Idempotency-Key": event.id,
+        },
+        body: JSON.stringify({
+          from: process.env.RESEND_FROM,
+          to: [email],
+          subject: "Dental X AI — уведомление",
+          text,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!r.ok) throw Error("email_failed");
+    }
+    await d
+      .update(events)
+      .set({ state: "sent", sentAt: new Date() })
+      .where(eq(events.id, event.id));
+  } catch {
+    console.warn("[Notifications] delivery_failed");
+    await d
+      .update(events)
+      .set({ state: "failed" })
+      .where(eq(events.id, event.id));
+  }
+}
+async function readTelegramLinks() {
+  if (!notificationConfigured().telegram) return;
+  const updates = await telegram("getUpdates", {
+    offset: telegramOffset,
+    timeout: 0,
+    allowed_updates: ["message"],
+    limit: 100,
+  });
+  for (const u of updates) {
+    telegramOffset = Math.max(telegramOffset, u.update_id + 1);
+    const m = u.message;
+    if (
+      m?.chat?.type !== "private" ||
+      m.from?.id !== m.chat.id ||
+      typeof m.text !== "string"
+    )
+      continue;
+    const match = /^\/start(?:@[A-Za-z0-9_]+)? ([A-Za-z0-9_-]{32})$/.exec(
+      m.text
+    );
+    if (!match) continue;
+    await (
+      await db()
+    )
+      .update(settings)
+      .set({
+        telegramChatId: String(m.chat.id),
+        telegramLinkHash: null,
+        telegramLinkExpiresAt: null,
+        telegramEnabled: false,
+      })
+      .where(
+        and(
+          eq(settings.telegramLinkHash, hash(match[1])),
+          gt(settings.telegramLinkExpiresAt, new Date())
+        )
+      );
+  }
+}
+export function dueReminderMinutes(
+  visit: number,
+  now: number,
+  hour: boolean,
+  day: boolean
+) {
+  return [hour ? 60 : 0, day ? 1440 : 0].filter(
+    n =>
+      n &&
+      visit > now &&
+      now >= visit - n * 60000 &&
+      now - (visit - n * 60000) < 10 * 60000
+  );
+}
+async function generateEvents() {
+  const d = await db(),
+    since = new Date(Date.now() - 86400000);
+  const prefs = await d.select().from(settings);
+  const byUser = new Map(
+    prefs
+      .filter(p => p.emailEnabled || p.telegramEnabled)
+      .map(p => [p.userId, p])
+  );
+  if (!byUser.size) return;
+  const visits = await d
+    .select()
+    .from(appointmentRequests)
+    .where(inArray(appointmentRequests.userId, [...byUser.keys()]))
+    .orderBy(desc(appointmentRequests.updatedAt))
+    .limit(1000);
+  for (const a of visits) {
+    const p = byUser.get(a.userId)!;
+    if (a.updatedAt > since && a.updatedAt > p.consentedAt)
+      await enqueue(
+        a.userId,
+        "appointment",
+        a.id,
+        a.updatedAt.toISOString(),
+        "a:" + a.id + ":" + a.updatedAt.toISOString()
+      );
+    if (a.status !== "confirmed" || !a.confirmedDate || !a.confirmedTime)
+      continue;
+    const snapshot = a.confirmedDate + "T" + a.confirmedTime,
+      visit = +new Date(snapshot + ":00+05:00");
+    for (const n of dueReminderMinutes(
+      visit,
+      Date.now(),
+      p.hourBefore,
+      p.dayBefore
+    ))
+      if (+p.consentedAt <= visit - n * 60000)
+        await enqueue(
+          a.userId,
+          n === 60 ? "hour" : "day",
+          a.id,
+          snapshot,
+          "reminder:" + a.id + ":" + snapshot + ":" + n
+        );
+  }
+  const plans = await d
+    .select()
+    .from(clinicalPlans)
+    .where(
+      and(
+        eq(clinicalPlans.status, "published"),
+        gt(clinicalPlans.createdAt, since)
+      )
+    )
+    .limit(1000);
+  for (const p of plans) {
+    const pref = byUser.get(p.userId);
+    if (pref && p.createdAt > pref.consentedAt)
+      await enqueue(p.userId, "plan", p.id, null, "plan:" + p.id);
+  }
+  const msgs = await d
+    .select({ m: clinicalMessages, p: clinicalPlans })
+    .from(clinicalMessages)
+    .innerJoin(clinicalPlans, eq(clinicalMessages.planId, clinicalPlans.id))
+    .where(gt(clinicalMessages.createdAt, since))
+    .limit(1000);
+  for (const { m, p } of msgs) {
+    const to = m.authorRole === "doctor" ? p.userId : p.authorId,
+      pref = to && byUser.get(to);
+    if (to && pref && m.createdAt > pref.consentedAt)
+      await enqueue(to, "reply", m.id, null, "reply:" + m.id + ":" + to);
+  }
+}
+export async function notificationTick() {
+  if (workerRunning || !process.env.DATABASE_URL) return;
+  const cfg = notificationConfigured();
+  if (!cfg.email && !cfg.telegram) return;
+  workerRunning = true;
+  try {
+    try {
+      await readTelegramLinks();
+    } catch {
+      console.warn("[Notifications] telegram_link_check_failed");
+    }
+    await generateEvents();
+    const d = await db();
+    const pending = await d
+      .select()
+      .from(events)
+      .where(eq(events.state, "pending"))
+      .orderBy(events.createdAt)
+      .limit(50);
+    for (const e of pending) await dispatchNotification(e);
+    await d
+      .update(events)
+      .set({ state: "failed" })
+      .where(
+        and(
+          eq(events.state, "sending"),
+          lt(events.createdAt, new Date(Date.now() - 10 * 60000))
+        )
+      );
+  } catch {
+    console.warn("[Notifications] tick_failed");
+  } finally {
+    workerRunning = false;
+  }
+}
+export function startNotificationWorker() {
+  const timer = setInterval(() => void notificationTick(), 30000);
+  timer.unref();
+  void notificationTick();
+  return () => clearInterval(timer);
+}
+export function registerNotificationRoutes(app: Express) {
+  app.use("/api/notifications", authenticated);
+  app.get(
+    "/api/notifications",
+    safe(async (_r, s) => {
+      const d = await db(),
+        [p] = await d
+          .select()
+          .from(settings)
+          .where(eq(settings.userId, s.locals.userId))
+          .limit(1);
+      s.json({
+        configured: notificationConfigured(),
+        verifiedEmail: await verifiedEmail(s.locals.userId),
+        preferences: {
+          emailEnabled: p?.emailEnabled || false,
+          telegramEnabled: p?.telegramEnabled || false,
+          hourBefore: p?.hourBefore ?? true,
+          dayBefore: p?.dayBefore || false,
+          telegramLinked: !!p?.telegramChatId,
+        },
+        events: (
+          await d
+            .select({
+              id: events.id,
+              kind: events.kind,
+              state: events.state,
+              channel: events.channel,
+              createdAt: events.createdAt,
+            })
+            .from(events)
+            .where(eq(events.userId, s.locals.userId))
+            .orderBy(desc(events.createdAt))
+            .limit(20)
+        ).map(e => ({ ...e, text: message(e.kind) })),
+      });
+    })
+  );
+  app.put(
+    "/api/notifications",
+    requireSameOrigin,
+    safe(async (r, s) => {
+      const parsed = z
+        .object({
+          emailEnabled: z.boolean(),
+          telegramEnabled: z.boolean(),
+          hourBefore: z.boolean(),
+          dayBefore: z.boolean(),
+          consent: z.literal(true),
+        })
+        .strict()
+        .safeParse(r.body);
+      if (!parsed.success) {
+        s.status(400).json({ error: "Проверьте настройки и согласие." });
+        return;
+      }
+      const p = parsed.data,
+        cfg = notificationConfigured(),
+        d = await db(),
+        [old] = await d
+          .select()
+          .from(settings)
+          .where(eq(settings.userId, s.locals.userId))
+          .limit(1);
+      if (
+        (p.emailEnabled &&
+          (!cfg.email || !(await verifiedEmail(s.locals.userId)))) ||
+        (p.telegramEnabled && (!cfg.telegram || !old?.telegramChatId))
+      ) {
+        s.status(409).json({
+          error:
+            "Канал не подключён или не подтверждён. Настройки не включены.",
+        });
+        return;
+      }
+      const values = {
+        emailEnabled: p.emailEnabled,
+        telegramEnabled: p.telegramEnabled,
+        hourBefore: p.hourBefore,
+        dayBefore: p.dayBefore,
+        consentedAt: new Date(),
+      };
+      await d
+        .insert(settings)
+        .values({ userId: s.locals.userId, ...values })
+        .onDuplicateKeyUpdate({ set: values });
+      s.json({ ok: true });
+    })
+  );
+  app.post(
+    "/api/notifications/telegram/link",
+    requireSameOrigin,
+    safe(async (_r, s) => {
+      if (!notificationConfigured().telegram) {
+        s.status(503).json({
+          error: "Бот уведомлений ещё не подключён владельцем.",
+        });
+        return;
+      }
+      try {
+        if (Date.now() > botUntil) {
+          const me = await telegram("getMe", {});
+          if (!/^[A-Za-z0-9_]{5,32}$/.test(me.username || ""))
+            throw Error("bot");
+          botName = me.username;
+          botUntil = Date.now() + 600000;
+        }
+        const code = randomBytes(24).toString("base64url"),
+          d = await db(),
+          values = {
+            telegramChatId: null,
+            telegramEnabled: false,
+            telegramLinkHash: hash(code),
+            telegramLinkExpiresAt: new Date(Date.now() + 600000),
+          };
+        await d
+          .insert(settings)
+          .values({ userId: s.locals.userId, ...values })
+          .onDuplicateKeyUpdate({ set: values });
+        s.json({
+          url: "https://t.me/" + botName + "?start=" + code,
+          expiresIn: 600,
+        });
+      } catch {
+        s.status(503).json({
+          error: "Не удалось подключить бота. Проверьте конфигурацию отправки.",
+        });
+      }
+    })
+  );
+  app.delete(
+    "/api/notifications/telegram",
+    requireSameOrigin,
+    safe(async (_r, s) => {
+      await (
+        await db()
+      )
+        .update(settings)
+        .set({
+          telegramChatId: null,
+          telegramEnabled: false,
+          telegramLinkHash: null,
+          telegramLinkExpiresAt: null,
+        })
+        .where(eq(settings.userId, s.locals.userId));
+      s.json({ ok: true });
+    })
+  );
+  app.post(
+    "/api/notifications/test",
+    requireSameOrigin,
+    safe(async (r, s) => {
+      const p = z
+        .object({
+          channel: z.enum(["email", "telegram"]),
+          consent: z.literal(true),
+        })
+        .strict()
+        .safeParse(r.body);
+      if (!p.success) {
+        s.status(400).json({ error: "Выберите канал." });
+        return;
+      }
+      const [pref] = await (await db())
+        .select()
+        .from(settings)
+        .where(eq(settings.userId, s.locals.userId))
+        .limit(1);
+      if (
+        !notificationConfigured()[p.data.channel] ||
+        !pref ||
+        !(p.data.channel === "email" ? pref.emailEnabled : pref.telegramEnabled)
+      ) {
+        s.status(409).json({
+          error: "Сначала подключите и включите этот канал.",
+        });
+        return;
+      }
+      await enqueue(
+        s.locals.userId,
+        "test",
+        null,
+        null,
+        "test:" + s.locals.userId + ":" + Math.floor(Date.now() / 300000),
+        p.data.channel
+      );
+      const key =
+        "test:" +
+        s.locals.userId +
+        ":" +
+        Math.floor(Date.now() / 300000) +
+        ":" +
+        p.data.channel;
+      const [entry] = await (await db())
+        .select({ state: events.state })
+        .from(events)
+        .where(eq(events.eventKey, key))
+        .limit(1);
+      const queued = entry?.state === "pending" || entry?.state === "sending";
+      s.json({
+        queued,
+        note: queued
+          ? "Проверка поставлена в очередь; проверьте результат доставки в этом разделе."
+          : "Проверка в этом 5-минутном интервале уже выполнялась. Результат показан ниже; для нового теста дождитесь следующего интервала.",
+      });
+    })
+  );
+}

@@ -1,3 +1,4 @@
+import {notificationConfigured} from './notifications';
 import type {Express,Request,Response} from 'express';
 import {getDb} from './db';
 import {count,desc,eq,gt} from 'drizzle-orm';
@@ -17,7 +18,7 @@ export function registerOwnerDashboard(app:Express,authorized:(req:Request)=>boo
     db.select({id:socialUsers.id,name:socialProfiles.name,role:socialProfiles.role,createdAt:socialUsers.createdAt}).from(socialUsers).leftJoin(socialProfiles,eq(socialProfiles.userId,socialUsers.id)).orderBy(desc(socialUsers.createdAt)).limit(15),
     db.select({status:appointmentRequests.status,value:count()}).from(appointmentRequests).groupBy(appointmentRequests.status),
    ]);
-   res.json({metrics:{users:users[0].value,newUsers7d:week[0].value,clinics:clinics[0].value,appointments:requests[0].value,planInterests:interests[0].value},appointmentStatuses:byStatus,recentUsers:recent,connections:{database:true,google:Boolean(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET),telegram:Boolean(process.env.TELEGRAM_BOT_TOKEN||process.env.TELEGRAM_CLIENT_SECRET),maps:Boolean(process.env.DGIS_API_KEY),payments:false},revenue:null,revenueNote:'Платёжный провайдер не подключён. Выбор тарифа не является оплатой.'});
+   res.json({metrics:{users:users[0].value,newUsers7d:week[0].value,clinics:clinics[0].value,appointments:requests[0].value,planInterests:interests[0].value},appointmentStatuses:byStatus,recentUsers:recent,connections:{database:true,google:Boolean(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET),telegram:Boolean(process.env.TELEGRAM_CLIENT_SECRET||(process.env.TELEGRAM_BOT_TOKEN&&process.env.TELEGRAM_BOT_USERNAME)),notificationTelegram:notificationConfigured().telegram,notificationEmail:notificationConfigured().email,maps:Boolean(process.env.DGIS_API_KEY),payments:false},revenue:null,revenueNote:'Платёжный провайдер не подключён. Выбор тарифа не является оплатой.'});
   }catch{res.status(503).json({error:'Не удалось загрузить сводку. Повторите позже.'});}
  });
 }
