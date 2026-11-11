@@ -71,6 +71,13 @@
       "when": 1794427200000,
       "tag": "0009_smile_and_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1794434400000,
+      "tag": "0010_life_plan",
+      "breakpoints": true
     }
   ]
 }

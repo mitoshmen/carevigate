@@ -1,3 +1,4 @@
+import {registerLifePlan} from '../lifePlan';
 import {registerSmileRoutes} from '../smile';
 import {registerClinicalRoutes} from '../clinicalWorkflow';
 import {registerNotificationRoutes,startNotificationWorker} from '../notifications';
@@ -55,6 +56,7 @@ async function startServer() {
   registerCareRoutes(app);
   registerClinicalRoutes(app);
   registerSmileRoutes(app);
+  registerLifePlan(app);
   registerNotificationRoutes(app);
   registerOwnerRoutes(app);
   registerPrivacyRoutes(app);

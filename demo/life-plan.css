@@ -1,0 +1,194 @@
+.life-heading {
+  display: block !important;
+  max-width: 820px;
+}
+.life-principles {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 24px;
+}
+.life-principles span {
+  border: 1px solid var(--border, #3c4858);
+  border-radius: 30px;
+  padding: 8px 14px;
+  font-size: 0.8rem;
+}
+.life-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 22px;
+}
+.life-context {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin: 16px 0;
+}
+.life-context .pill {
+  white-space: normal;
+  max-width: 300px;
+}
+.life-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 8px 20px;
+}
+.life-step > span {
+  color: var(--accent, #59acff);
+  font: 14px monospace;
+}
+.life-step h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.life-layout form,
+.life-layout label {
+  display: grid;
+  gap: 10px;
+}
+.life-layout form {
+  gap: 20px;
+}
+.life-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.life-layout .check-row {
+  display: flex;
+  align-items: start;
+}
+.life-layout fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.life-days {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.life-days label {
+  position: relative;
+}
+.life-days input {
+  position: absolute;
+  opacity: 0;
+}
+.life-days span {
+  border: 1px solid var(--border, #3c4858);
+  border-radius: 10px;
+  padding: 10px;
+  min-width: 40px;
+  text-align: center;
+}
+.life-days input:checked + span {
+  background: #205eac;
+  color: white;
+  border-color: #75bcff;
+}
+.life-days input:focus-visible + span {
+  outline: 2px solid #75bcff;
+  outline-offset: 2px;
+}
+.life-summary {
+  display: grid;
+  gap: 16px;
+  margin-block: 22px;
+}
+.life-summary div {
+  display: grid;
+  gap: 6px;
+}
+.life-summary strong {
+  font-size: 1.65rem;
+}
+.life-month {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-left: 3px solid #5caeff;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  margin-block: 12px;
+}
+.life-month.life-over {
+  border-color: #f4ba68;
+}
+.life-month.life-over small {
+  color: #d69235;
+}
+.life-stage-list article {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  border-bottom: 1px solid var(--border, #3c4858);
+  padding-block: 15px;
+}
+.life-stage-list article div {
+  display: grid;
+  gap: 5px;
+}
+.life-stage-list article > span {
+  flex-shrink: 0;
+  font-size: 0.9rem;
+}
+.life-layout .panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.life-layout blockquote {
+  margin: 12px 0;
+  padding: 14px;
+  border-left: 3px solid #5caeff;
+}
+.life-layout blockquote footer {
+  font-size: 0.8rem;
+}
+.life-layout .clinical-text {
+  white-space: pre-wrap;
+}
+.life-layout .life-budget > .life-step:not(:first-child) {
+  margin-top: 30px;
+}
+.life-patient-rhythm {
+  margin-bottom: 22px;
+}
+.life-layout input,
+.life-layout textarea,
+.life-layout select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.life-layout input[type="checkbox"] {
+  width: auto;
+}
+.life-layout small {
+  line-height: 1.5;
+}
+.life-context p {
+  margin: 6px 0;
+}
+@media (max-width: 900px) {
+  .life-layout {
+    grid-template-columns: 1fr;
+  }
+  .life-context {
+    align-items: start;
+    flex-direction: column;
+  }
+}
+@media (max-width: 480px) {
+  .life-grid {
+    grid-template-columns: 1fr;
+  }
+  .life-stage-list article {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+.life-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.life-days span{min-width:0;padding:12px 0}.life-layout .actions{display:flex;flex-wrap:wrap;gap:10px}.life-budget>.text-button{display:block;margin-top:12px;text-align:left}
