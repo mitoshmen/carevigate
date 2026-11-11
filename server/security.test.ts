@@ -1,0 +1,125 @@
+import { registerPrivacyRoutes } from "./privacyRoutes";
+import { describe, it, expect } from "vitest";
+import express from "express";
+import { createServer } from "node:http";
+import {
+  createApiLimiter,
+  createApiConcurrency,
+  securityHeaders,
+  blockPrivateFiles,
+} from "./security";
+async function withApp(
+  app: express.Express,
+  run: (url: string) => Promise<void>
+) {
+  const s = createServer(app);
+  await new Promise<void>(r => s.listen(0, "127.0.0.1", r));
+  try {
+    await run("http://127.0.0.1:" + (s.address() as any).port);
+  } finally {
+    await new Promise<void>(r => s.close(() => r()));
+  }
+}
+describe("application security controls", () => {
+  it("keeps account deletion executable with a request-specific nonce and Telegram narrowly allowed", async () => {
+    const app = express();
+    app.use(securityHeaders(true));
+    registerPrivacyRoutes(app);
+    app.get("/api/auth/telegram/start", (_q, s) => s.end("widget"));
+    await withApp(app, async url => {
+      const r = await fetch(url + "/delete-account");
+      const body = await r.text();
+      const nonce = body.match(/<script nonce="([^"]+)"/);
+      expect(nonce?.[1]).toBeTruthy();
+      expect(r.headers.get("content-security-policy")).toContain(
+        "'nonce-" + nonce![1] + "'"
+      );
+      expect(r.headers.get("content-security-policy")).not.toContain(
+        "'unsafe-inline'; style"
+      );
+      const login = await fetch(url + "/api/auth/telegram/start");
+      expect(login.headers.get("content-security-policy")).toContain(
+        "https://telegram.org"
+      );
+      expect(login.headers.get("content-security-policy")).toContain(
+        "https://oauth.telegram.org"
+      );
+    });
+  });
+
+  it("caps simultaneous requests and releases capacity", async () => {
+    const app = express();
+    app.use(createApiConcurrency(1));
+    let finish: () => void = () => {};
+    let notify: () => void = () => {};
+    const entered = new Promise<void>(r => (notify = r));
+    app.get("/hold", (_q, s) => {
+      finish = () => s.end("done");
+      notify();
+    });
+    app.get("/", (_q, s) => s.end("ok"));
+    await withApp(app, async url => {
+      const first = fetch(url + "/hold");
+      await entered;
+      expect((await fetch(url)).status).toBe(503);
+      finish();
+      expect((await first).status).toBe(200);
+      expect((await fetch(url)).status).toBe(200);
+    });
+  });
+
+  it("limits before reading bodies, ignores forged forwarded headers, and recovers", async () => {
+    let now = 1000;
+    const app = express();
+    app.use(createApiLimiter({ limit: 2, windowMs: 1000, now: () => now }));
+    app.get("/", (_q, s) => s.json({ ok: true }));
+    await withApp(app, async url => {
+      expect((await fetch(url)).status).toBe(200);
+      expect(
+        (await fetch(url, { headers: { "X-Forwarded-For": "1.2.3.4" } })).status
+      ).toBe(200);
+      const r = await fetch(url, { headers: { "X-Forwarded-For": "8.8.8.8" } });
+      expect(r.status).toBe(429);
+      expect(r.headers.get("retry-after")).toBe("1");
+      now += 1100;
+      expect((await fetch(url)).status).toBe(200);
+    });
+  });
+  it("sets CSP and anti-framing headers while retaining offline export compatibility", async () => {
+    const app = express();
+    app.use(securityHeaders(true));
+    app.get("*", (_q, s) => s.end("ok"));
+    await withApp(app, async url => {
+      let r = await fetch(url + "/demo/");
+      expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(r.headers.get("content-security-policy")).toContain(
+        "object-src 'none'"
+      );
+      expect(r.headers.get("content-security-policy")).toContain(
+        "script-src 'self' 'nonce-"
+      );
+      expect(r.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+      r = await fetch(url + "/downloads/Dental-X-Demo.html");
+      expect(r.headers.get("content-security-policy")).toContain(
+        "script-src 'self' 'unsafe-inline'"
+      );
+    });
+  });
+  it("does not fall through private file probes to the SPA", async () => {
+    const app = express();
+    app.use(blockPrivateFiles);
+    app.get("*", (_q, s) => s.end("public"));
+    await withApp(app, async url => {
+      for (const p of [
+        "/.env",
+        "/.git/config",
+        "/server/index.ts",
+        "/package.json",
+        "/pnpm-lock.yaml",
+      ])
+        expect((await fetch(url + p)).status).toBe(404);
+      expect((await fetch(url + "/demo/app.js")).status).toBe(200);
+      expect((await fetch(url + "/.well-known/security.txt")).status).toBe(200);
+    });
+  });
+});

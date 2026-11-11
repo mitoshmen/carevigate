@@ -1,0 +1,1 @@
+import express from 'express';import{registerPrivacyRoutes}from'../server/privacyRoutes';import {securityHeaders,blockPrivateFiles} from '../server/security';const app=express();app.use(securityHeaders(true),blockPrivateFiles);registerPrivacyRoutes(app);app.use(express.static('demo'));app.listen(Number(process.env.AUDIT_PORT||4177),'127.0.0.1');

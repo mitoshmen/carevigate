@@ -1,0 +1,127 @@
+import { randomBytes } from "node:crypto";
+import type { Request, Response, NextFunction } from "express";
+/** In-process protection. An upstream WAF is still needed for distributed/volumetric attacks. */
+export function createApiLimiter({
+  limit = 180,
+  windowMs = 60000,
+  maxKeys = 10000,
+  now = Date.now,
+} = {}) {
+  const buckets = new Map<string, { count: number; until: number }>();
+  let sweepAt = 0;
+  return (req: Request, res: Response, next: NextFunction) => {
+    const time = now();
+    if (time >= sweepAt) {
+      for (const [k, v] of buckets) if (v.until <= time) buckets.delete(k);
+      sweepAt = time + 10000;
+    }
+    const key = req.ip || req.socket.remoteAddress || "unknown";
+    let bucket = buckets.get(key);
+    if (!bucket || bucket.until <= time) {
+      if (!bucket && buckets.size >= maxKeys) {
+        res
+          .set("Retry-After", "10")
+          .status(429)
+          .json({ error: "Сервер занят. Повторите через несколько секунд." });
+        return;
+      }
+      bucket = { count: 0, until: time + windowMs };
+      buckets.set(key, bucket);
+    }
+    if (++bucket.count > limit) {
+      res
+        .set({
+          "Retry-After": String(
+            Math.max(1, Math.ceil((bucket.until - time) / 1000))
+          ),
+          "Cache-Control": "no-store",
+        })
+        .status(429)
+        .json({ error: "Слишком много запросов. Подождите немного." });
+      return;
+    }
+    next();
+  };
+}
+export function securityHeaders(
+  production = process.env.NODE_ENV === "production"
+) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    res.set({
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Permissions-Policy":
+        "geolocation=(self), microphone=(self), camera=(self), payment=()",
+      "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+    });
+    if (production) {
+      const nonce = randomBytes(18).toString("base64");
+      res.locals.cspNonce = nonce;
+      const telegram = req.path === "/api/auth/telegram/start";
+      const downloadable =
+        /^\/(?:downloads\/.*\.html|download\/dental-x\.html)$/.test(req.path);
+      res.set(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self'" +
+          (downloadable ? " 'unsafe-inline'" : " 'nonce-" + nonce + "'") +
+          (telegram ? " https://telegram.org" : "") +
+          "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src https://www.openstreetmap.org" +
+          (telegram ? " https://oauth.telegram.org" : "") +
+          "; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+      );
+      if (req.secure) res.set("Strict-Transport-Security", "max-age=31536000");
+    }
+    next();
+  };
+}
+export function blockPrivateFiles(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  let path: string;
+  try {
+    path = decodeURIComponent(req.path);
+  } catch {
+    res.status(400).end();
+    return;
+  }
+  if (
+    /(?:^|\/)\.(?!well-known(?:\/|$))|(?:^|\/)(?:node_modules|server|drizzle|\.git)(?:\/|$)|(?:^|\/)(?:package(?:-lock)?\.json|pnpm-lock\.yaml|Dockerfile|docker-compose\.ya?ml)(?:$|\/)/i.test(
+      path
+    )
+  ) {
+    res.status(404).set("Cache-Control", "no-store").end();
+    return;
+  }
+  next();
+}
+
+export function createApiConcurrency(maxActive = 64) {
+  let active = 0;
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.path === "/health") {
+      next();
+      return;
+    }
+    if (active >= maxActive) {
+      res
+        .set("Retry-After", "3")
+        .status(503)
+        .json({ error: "Сервис занят. Повторите немного позже." });
+      return;
+    }
+    active++;
+    let released = false;
+    const release = () => {
+      if (!released) {
+        released = true;
+        active--;
+      }
+    };
+    res.once("finish", release);
+    res.once("close", release);
+    next();
+  };
+}

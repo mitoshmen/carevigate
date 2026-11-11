@@ -408,6 +408,10 @@ try {
     ).status,
     200
   );
+  // Drain automatic booking events before testing the explicit selected channel.
+  await notificationTick();
+  providerCalls = 0;
+  lastMessage = "";
   const oldEvent = randomUUID();
   await sql.execute(
     "INSERT INTO notification_events(id,eventKey,userId,channel,kind,referenceId,snapshot,state) VALUES (?,?,?,'telegram','hour',?,?,'pending')",
@@ -461,6 +465,8 @@ try {
     ).status,
     200
   );
+  await notificationTick();
+  emailCalls = 0;
   assert.equal(
     (
       await req(patient, "/api/notifications/test", {
