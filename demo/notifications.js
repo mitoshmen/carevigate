@@ -218,7 +218,7 @@
     } catch {
       return {
         warning:
-          "Настройки уведомлений не удалось сохранить. Проверьте их в разделе «Уведомления».",
+          "Настройки не удалось сохранить. Откройте настройки доставки в форме записи.",
       };
     }
   }
@@ -227,7 +227,7 @@
   );
   function mount() {
     const main = document.querySelector("#main"),
-      tools = main && window.DentalWorkspaceTools?.(main);
+      tools = main && window.DentalWorkspaceTools?.(main, "doctor");
     if (tools && !tools.querySelector("[data-notify-open]")) {
       const b = document.createElement("button");
       b.type = "button";
