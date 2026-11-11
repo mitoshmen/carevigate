@@ -64,6 +64,13 @@
       "when": 1794420000001,
       "tag": "0008_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1794427200000,
+      "tag": "0009_smile_and_roles",
+      "breakpoints": true
     }
   ]
 }

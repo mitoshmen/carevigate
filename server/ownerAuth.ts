@@ -1,3 +1,4 @@
+import {registerOwnerUsers} from './ownerUsers';
 import {registerClinicalOwnerRoutes} from './clinicalWorkflow';
 import {registerCareOwnerRoutes} from './patientCare';
 import {registerOwnerDashboard} from './ownerDashboard';
@@ -23,6 +24,7 @@ export function registerOwnerRoutes(app:Express){
  registerAppointmentOwnerRoutes(app,authorized,sameOrigin);
  registerCareOwnerRoutes(app,authorized,sameOrigin);
  registerClinicalOwnerRoutes(app,authorized,sameOrigin);
+ registerOwnerUsers(app,authorized,sameOrigin);
  registerOwnerDashboard(app,authorized);
  app.get('/api/owner/session',(req,res)=>res.json({configured:configured(),authenticated:authorized(req)}));
  app.post('/api/owner/login',(req,res)=>{

@@ -106,6 +106,7 @@ export const socialProfiles = mysqlTable("social_profiles", {
  userId: varchar("userId", {length:36}).primaryKey().references(()=>socialUsers.id,{onDelete:"cascade"}),
  name: varchar("name", {length:80}).notNull(),
  role: mysqlEnum("role", ["patient","doctor"]).notNull(),
+ roleLocked:boolean("roleLocked").default(true).notNull(),
  language: mysqlEnum("language", ["ru","en","kk"]).default("ru").notNull(),
  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
@@ -166,3 +167,9 @@ export const notificationSettings=mysqlTable('notification_settings',{
 export const notificationEvents=mysqlTable('notification_events',{
  id:varchar('id',{length:36}).primaryKey(),eventKey:varchar('eventKey',{length:255}).notNull().unique(),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),channel:mysqlEnum('channel',['email','telegram']).notNull(),kind:mysqlEnum('kind',['hour','day','appointment','plan','reply','test']).notNull(),referenceId:varchar('referenceId',{length:36}),snapshot:varchar('snapshot',{length:100}),state:mysqlEnum('state',['pending','sending','sent','failed','skipped']).default('pending').notNull(),createdAt:timestamp('createdAt').defaultNow().notNull(),sentAt:timestamp('sentAt'),
 });
+
+export const roleAudit=mysqlTable('role_audit',{id:varchar('id',{length:36}).primaryKey(),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),fromRole:varchar('fromRole',{length:10}).notNull(),toRole:varchar('toRole',{length:10}).notNull(),reason:varchar('reason',{length:300}).notNull(),createdAt:timestamp('createdAt').defaultNow().notNull()});
+export const smileItems=mysqlTable('smile_items',{
+ id:varchar('id',{length:36}).primaryKey(),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),appointmentId:varchar('appointmentId',{length:36}).references(()=>appointmentRequests.id,{onDelete:'cascade'}),kind:mysqlEnum('kind',['note','step','routine']).notNull(),source:mysqlEnum('source',['patient','doctor']).notNull(),tooth:int('tooth'),label:varchar('label',{length:160}).notNull(),body:text('body').notNull(),priceKzt:int('priceKzt'),state:mysqlEnum('state',['planned','in_progress','done']).default('planned').notNull(),authorId:varchar('authorId',{length:36}).references(()=>socialUsers.id,{onDelete:'set null'}),authorName:varchar('authorName',{length:80}),version:int('version').default(0).notNull(),createdAt:timestamp('createdAt').defaultNow().notNull(),updatedAt:timestamp('updatedAt').defaultNow().onUpdateNow().notNull(),
+},t=>({userIndex:index('smile_user_idx').on(t.userId)}));
+export const smileChecks=mysqlTable('smile_checks',{id:varchar('id',{length:36}).primaryKey(),itemId:varchar('itemId',{length:36}).notNull().references(()=>smileItems.id,{onDelete:'cascade'}),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),date:varchar('date',{length:10}).notNull(),checked:boolean('checked').notNull()},t=>({dayUnique:uniqueIndex('smile_check_day_uq').on(t.itemId,t.date)}));

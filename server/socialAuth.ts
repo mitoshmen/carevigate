@@ -299,13 +299,6 @@ async function readUser(userId: string) {
   if (!user) return null;
   const identities = await db.select().from(socialIdentities).where(eq(socialIdentities.userId, userId));
   let accountProfile = (await db.select().from(socialProfiles).where(eq(socialProfiles.userId,userId)).limit(1))[0] ?? null;
-  if (!accountProfile) {
-    const initial = parseAccountProfile({name:user.displayName || "",role:"patient",language:"ru"});
-    if(initial){
-      await db.insert(socialProfiles).values({userId,...initial}).onDuplicateKeyUpdate({set:{userId}});
-      accountProfile = (await db.select().from(socialProfiles).where(eq(socialProfiles.userId,userId)).limit(1))[0] ?? null;
-    }
-  }
   return {
     id: user.id,
     avatar:(await db.select().from(socialAvatars).where(eq(socialAvatars.userId,userId)).limit(1))[0]?.image || null,
@@ -550,11 +543,14 @@ export function registerSocialAuthRoutes(app: Express): void {
       const input=parseAccountProfile(req.body);if(!input){res.status(400).json({error:"Укажите имя (1–80 символов), роль пациента или врача и язык интерфейса."});return;}
       const db=await getDb();if(!db){res.status(503).json({error:"База аккаунтов временно недоступна."});return;}
       await db.transaction(async tx=>{
+        await tx.select({id:socialUsers.id}).from(socialUsers).where(eq(socialUsers.id,session.userId)).for('update');
+        const [existing]=await tx.select().from(socialProfiles).where(eq(socialProfiles.userId,session.userId)).limit(1).for('update');
+        if(existing&&existing.role!==input.role)throw Object.assign(new Error('Роль закреплена при регистрации. Изменить её может только администратор.'),{code:'ROLE_LOCKED'});
         await tx.update(socialUsers).set({displayName:input.name}).where(eq(socialUsers.id,session.userId));
-        await tx.insert(socialProfiles).values({userId:session.userId,...input}).onDuplicateKeyUpdate({set:input});
+        await tx.insert(socialProfiles).values({userId:session.userId,...input,roleLocked:true}).onDuplicateKeyUpdate({set:{name:input.name,language:input.language}});
       });
-      res.set("Cache-Control","no-store").json({profile:input});
-    }catch{res.status(503).json({error:"Не удалось сохранить профиль. Повторите позже."});}
+      res.set("Cache-Control","no-store").json({profile:{...input,roleLocked:true}});
+    }catch(error){if((error as any)?.code==='ROLE_LOCKED'){res.status(403).json({error:(error as Error).message,code:'ROLE_LOCKED'});return;}res.status(503).json({error:"Не удалось сохранить профиль. Повторите позже."});}
   });
 
   app.post("/api/auth/logout", requireSameOrigin, async (req, res) => {

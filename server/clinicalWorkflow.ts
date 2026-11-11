@@ -84,11 +84,13 @@ export async function verifiedStaff(
     .select()
     .from(clinicalStaff)
     .innerJoin(bookingClinics, eq(clinicalStaff.clinicId, bookingClinics.id))
+    .innerJoin(socialProfiles,eq(clinicalStaff.userId,socialProfiles.userId))
     .where(
       and(
         eq(clinicalStaff.userId, userId),
         eq(clinicalStaff.clinicId, clinicId),
         eq(clinicalStaff.status, "verified"),
+        eq(socialProfiles.role,"doctor"),
         eq(bookingClinics.agreementConfirmed, true)
       )
     )
