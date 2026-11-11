@@ -432,7 +432,7 @@
       function update() {
         const clinic = clinics.find(c => c.id === form.elements.clinicId.value);
         host.querySelector("[data-booking-clinic-details]").innerHTML = clinic
-          ? clinicCard(clinic)
+          ? `<details class="booking-clinic-summary"><summary>${Number.isInteger(clinic.details?.firstVisitPrice)?'Первичный приём: '+new Intl.NumberFormat('ru-RU').format(clinic.details.firstVisitPrice)+' ₸':'Стоимость и условия — уточнить у клиники'}</summary>${clinicCard(clinic)}</details>`
           : "<p>Условия и цену уточните у клиники.</p>";
       }
       form.elements.clinicId.addEventListener("change", update);

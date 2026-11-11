@@ -1,24 +1,26 @@
-#live-services-dialog { box-sizing:border-box; overflow-wrap:anywhere; }
+:is(#live-services-dialog,.live-services-page) { box-sizing:border-box; overflow-wrap:anywhere; }
 #live-services-dialog::backdrop { background:rgba(4,10,24,.75); backdrop-filter:blur(6px); }
-#live-services-dialog [data-service-content], #live-services-dialog form, #live-services-dialog label { min-width:0; max-width:100%; }
-#live-services-dialog label { display:block; margin:14px 0; line-height:1.5; }
-#live-services-dialog input:not([type=checkbox]), #live-services-dialog select { display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%; margin-top:6px; }
-#live-services-dialog label:has(input[type=checkbox]) { display:block; }
-#live-services-dialog input[type=checkbox] { width:20px; height:20px; vertical-align:middle; margin-right:6px; }
-#live-services-dialog .panel { min-width:0; overflow-wrap:anywhere; }
-#live-services-dialog .actions { display:flex; flex-wrap:wrap; gap:10px; }
-#live-services-dialog .button { white-space:normal; }
-#live-services-dialog .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+:is(#live-services-dialog,.live-services-page) [data-service-content], :is(#live-services-dialog,.live-services-page) form, :is(#live-services-dialog,.live-services-page) label { min-width:0; max-width:100%; }
+:is(#live-services-dialog,.live-services-page) label { display:block; margin:14px 0; line-height:1.5; }
+:is(#live-services-dialog,.live-services-page) input:not([type=checkbox]), :is(#live-services-dialog,.live-services-page) select { display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%; margin-top:6px; }
+:is(#live-services-dialog,.live-services-page) label:has(input[type=checkbox]) { display:block; }
+:is(#live-services-dialog,.live-services-page) input[type=checkbox] { width:20px; height:20px; vertical-align:middle; margin-right:6px; }
+:is(#live-services-dialog,.live-services-page) .panel { min-width:0; overflow-wrap:anywhere; }
+:is(#live-services-dialog,.live-services-page) .actions { display:flex; flex-wrap:wrap; gap:10px; }
+:is(#live-services-dialog,.live-services-page) .button { white-space:normal; }
+:is(#live-services-dialog,.live-services-page) .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .live-services-page { overflow-wrap:anywhere; }
 .live-services-page .profile-cards { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
-@media(max-width:360px) { #live-services-dialog .form-grid { grid-template-columns:minmax(0,1fr); } }
-#live-services-dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:22px; box-shadow:var(--shadow); font-size:14px; }
-#live-services-dialog .card-head { margin-bottom:20px; }
-#live-services-dialog p { margin:10px 0; }
-#live-services-dialog h3 { margin-top:20px; font-size:17px; }
-#live-services-dialog input:not([type=checkbox]), #live-services-dialog select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:11px 12px; font-size:16px; min-height:46px; }
-#live-services-dialog input[type=checkbox] { accent-color:var(--accent); }
-#live-services-dialog .button { font-size:14px; min-height:44px; }
-#live-services-dialog [data-service-status] { color:var(--accent); }
-#live-services-dialog { background:#142037; }
-html[data-theme=light] #live-services-dialog { background:#f6f9ff; }
+@media(max-width:360px) { :is(#live-services-dialog,.live-services-page) .form-grid { grid-template-columns:minmax(0,1fr); } }
+:is(#live-services-dialog,.live-services-page) { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:22px; box-shadow:var(--shadow); font-size:14px; }
+:is(#live-services-dialog,.live-services-page) .card-head { margin-bottom:20px; }
+:is(#live-services-dialog,.live-services-page) p { margin:10px 0; }
+:is(#live-services-dialog,.live-services-page) h3 { margin-top:20px; font-size:17px; }
+:is(#live-services-dialog,.live-services-page) input:not([type=checkbox]), :is(#live-services-dialog,.live-services-page) select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:11px 12px; font-size:16px; min-height:46px; }
+:is(#live-services-dialog,.live-services-page) input[type=checkbox] { accent-color:var(--accent); }
+:is(#live-services-dialog,.live-services-page) .button { font-size:14px; min-height:44px; }
+:is(#live-services-dialog,.live-services-page) [data-service-status] { color:var(--accent); }
+:is(#live-services-dialog,.live-services-page) { background:#142037; }
+html[data-theme=light] :is(#live-services-dialog,.live-services-page) { background:#f6f9ff; }
+
+:is(#live-services-dialog,.live-services-page) [data-request-form]{display:grid;gap:16px;margin:20px 0}:is(#live-services-dialog,.live-services-page) [data-request-form] label{margin:0;display:grid;gap:6px}:is(#live-services-dialog,.live-services-page) [data-request-form] .check-row{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start}:is(#live-services-dialog,.live-services-page) [data-request-form] .check-row input{margin:3px 0 0;min-height:20px}:is(#live-services-dialog,.live-services-page) .check-row>span{min-width:0}:is(#live-services-dialog,.live-services-page) .check-row a{display:inline;overflow-wrap:normal;word-break:normal}:is(#live-services-dialog,.live-services-page) .booking-clinic-summary{padding:12px;border:1px solid var(--line);border-radius:12px;margin:12px 0}:is(#live-services-dialog,.live-services-page) .booking-clinic-summary summary{cursor:pointer;font-weight:600;line-height:1.5}.booking-notify{padding:16px;border:1px solid var(--line);border-radius:12px}.booking-notify h3{margin-top:0!important}.booking-notify p{font-size:13px}.booking-notify select{font-size:16px}.live-services-page input[type=date],.live-services-page input[type=time]{appearance:none;min-height:48px;font-family:inherit}.live-services-page input::-webkit-date-and-time-value{text-align:left;min-height:1.5em}.live-services-page [data-service-status]{scroll-margin-top:150px}.live-services-page .button{max-width:100%;overflow-wrap:anywhere}@media(max-width:600px){:is(#live-services-dialog,.live-services-page) [data-request-form] .form-grid{grid-template-columns:minmax(0,1fr)}.live-services-page{padding:18px!important}.live-services-page .care-clinic{padding:12px;margin:12px 0}}

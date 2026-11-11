@@ -250,8 +250,7 @@ const {
   );
   assert.equal(await p.locator("[data-booking-clinic-details] img").count(), 0);
   await p
-    .locator("[data-booking-clinic-details]")
-    .getByText(/5.?000 ₸/)
+    .locator("[data-booking-clinic-details] summary").filter({hasText:/5.?000 ₸/})
     .waitFor();
   console.log(
     JSON.stringify({

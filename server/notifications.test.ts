@@ -10,6 +10,8 @@ vi.mock("./socialAuth", () => ({
 }));
 import {
   notificationConfigured,
+  bookingNotificationText,
+  appointmentSnapshot,
   dueReminderMinutes,
   registerNotificationRoutes,
   notificationEventValid,
@@ -65,6 +67,67 @@ const req = (path: string, body?: unknown, method = body ? "POST" : "GET") =>
     body: body ? JSON.stringify(body) : undefined,
   });
 describe("Opt-in reminders and delivery channels", () => {
+  it("keeps the original consent time for an identical settings retry so a just-created booking is not skipped", async () => {
+    vi.stubEnv("RESEND_API_KEY", "fixture");
+    vi.stubEnv("RESEND_FROM", "notify@example.test");
+    const consentedAt = new Date("2026-11-10T00:00:00Z");
+    const p = {
+      emailEnabled: true,
+      telegramEnabled: false,
+      hourBefore: true,
+      dayBefore: false,
+    };
+    queue = [[{ ...p, consentedAt }], [{ email: "fixture@example.test" }]];
+    expect(
+      (await req("/api/notifications", { ...p, consent: true }, "PUT")).status
+    ).toBe(200);
+    expect(writes[0].consentedAt).toEqual(consentedAt);
+  });
+  it("distinguishes a received request from a confirmed booking and formats the hour reminder", () => {
+    const a = {
+      status: "requested",
+      requestedDate: "2026-11-20",
+      requestedTime: "10:00",
+      confirmedDate: null as string | null,
+      confirmedTime: null as string | null,
+      updatedAt: new Date("2026-11-11T00:00:00Z"),
+    };
+    expect(bookingNotificationText("appointment", a)).toContain(
+      "заявка на запись получена"
+    );
+    expect(bookingNotificationText("appointment", a)).not.toContain(
+      "Вы записаны"
+    );
+    const confirmed = {
+      ...a,
+      status: "confirmed",
+      confirmedDate: a.requestedDate,
+      confirmedTime: a.requestedTime,
+    };
+    expect(bookingNotificationText("appointment", confirmed)).toContain(
+      "Вы записаны на приём: 20.11.2026 в 10:00"
+    );
+    expect(bookingNotificationText("hour", confirmed)).toContain(
+      "Напоминание за час"
+    );
+    expect(appointmentSnapshot(a)).not.toBe(appointmentSnapshot(confirmed));
+  });
+  it("invalidates same-second status and time changes instead of losing confirmation", () => {
+    const a = {
+      updatedAt: new Date("2026-11-11T00:00:00Z"),
+      status: "confirmed",
+      requestedDate: "2026-11-20",
+      requestedTime: "10:00",
+      confirmedDate: "2026-11-20",
+      confirmedTime: "10:00",
+    };
+    expect(appointmentSnapshot(a)).not.toBe(
+      appointmentSnapshot({ ...a, status: "cancelled" })
+    );
+    expect(appointmentSnapshot(a)).not.toBe(
+      appointmentSnapshot({ ...a, confirmedTime: "11:00" })
+    );
+  });
   it("keeps login bot credentials separate from notification credentials", () => {
     vi.stubEnv(
       "TELEGRAM_BOT_TOKEN",

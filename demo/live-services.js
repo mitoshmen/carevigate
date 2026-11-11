@@ -1,6 +1,14 @@
 (() => {
   "use strict";
-  window.DentalWorkspaceTools = (main, audience = "all") => { const tools = ["services", "home"].includes(main.dataset.route) ? main.querySelector(":scope > .workspace-tools") : null; return tools && (audience === "all" || tools.dataset.workspaceRole === audience) ? tools : null; };
+  window.DentalWorkspaceTools = (main, audience = "all") => {
+    const tools = ["services", "home"].includes(main.dataset.route)
+      ? main.querySelector(":scope > .workspace-tools")
+      : null;
+    return tools &&
+      (audience === "all" || tools.dataset.workspaceRole === audience)
+      ? tools
+      : null;
+  };
   const esc = s =>
     String(s ?? "").replace(
       /[&<>"']/g,
@@ -66,9 +74,14 @@
     return d.querySelector("[data-service-content]");
   }
   function visitCard(a, owner) {
-    const pending=a.status==='requested',confirmed=a.status==='confirmed',phone=String(a.clinicPhone||'').replace(/[^+0-9]/g,'');
-    const route=a.clinicAddress?'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(a.clinicName+', '+a.clinicAddress):'';
-    return `<article class="panel" style="margin-top:12px"><strong>${esc(a.clinicName)}</strong><p>${esc(labels[a.status])}</p><p>Пожелание: ${esc(a.requestedDate)} · ${esc(a.requestedTime)} (Алматы)</p>${a.confirmedDate ? `<p>Согласовано: ${esc(a.confirmedDate)} · ${esc(a.confirmedTime)} (Алматы)</p>` : ""}${pending?'<p class="notice">Это заявка, а не запись. Дождитесь согласования даты и времени; перед поездкой уточните детали у клиники.</p>':confirmed?'<p class="small">Администратор отметил согласование. Это не автоматическая синхронизация с расписанием клиники. Перед поездкой проверьте детали.</p>':''}${owner ? `<p>${esc(a.name)} · ${esc(a.phone)}</p>` : ""}${!owner&&(pending||confirmed)?`<div class="appointment-contact"><p>${esc(a.clinicAddress||'Точный адрес уточните у клиники.')}</p><div class="actions">${phone?`<a class="button secondary" href="tel:${esc(phone)}">Позвонить в клинику</a>`:''}${route?`<a class="button secondary" href="${esc(route)}" target="_blank" rel="noopener noreferrer">Проверить маршрут ↗</a>`:''}<button class="button secondary" type="button" data-visit-questions="${esc(a.id)}">Что уточнить у клиники</button></div><p class="small">Контакты указаны администратором. Проверьте адрес и условия приёма.</p><details hidden data-visit-question-text="${esc(a.id)}"><summary>Вопросы для связи с клиникой</summary><pre style="white-space:pre-wrap;font:inherit"></pre><button type="button" class="button secondary" data-visit-copy="${esc(a.id)}">Скопировать вопросы</button><p role="status"></p></details></div>`:''}<small>Заявка № ${esc(a.id)}</small><div class="actions" style="margin-top:12px">${!owner&&confirmed&&a.confirmedDate&&a.confirmedTime?`<label>Напоминание в календаре<select class="input" data-visit-reminder="${esc(a.id)}"><option value="60">За 1 час</option><option value="1440">За 1 сутки</option><option value="both">За сутки и за час</option><option value="none">Без напоминания</option></select></label><button class="button secondary" type="button" data-visit-calendar="${esc(a.id)}">Добавить в календарь</button>`:''}${owner && pending ? `<button class="button" data-confirm="${esc(a.id)}" data-date="${esc(a.requestedDate)}" data-time="${esc(a.requestedTime)}">Согласовать и подтвердить</button>` : ""}${["requested", "confirmed"].includes(a.status) ? `<button class="button secondary" data-cancel="${esc(a.id)}">Отменить</button>` : ""}${owner && confirmed ? `<button class="button secondary" data-complete="${esc(a.id)}">Завершить визит</button>` : ""}</div>${!owner&&confirmed?'<p class="appointment-calendar-note">Скачиваемый календарь не обновляется автоматически. При отмене / переносе измените событие вручную; после импорта проверьте выбранные напоминания и разрешение уведомлений календаря. Это не push-уведомления сайта. Длительность приёма уточните у клиники.</p>':''}</article>`;
+    const pending = a.status === "requested",
+      confirmed = a.status === "confirmed",
+      phone = String(a.clinicPhone || "").replace(/[^+0-9]/g, "");
+    const route = a.clinicAddress
+      ? "https://www.google.com/maps/dir/?api=1&destination=" +
+        encodeURIComponent(a.clinicName + ", " + a.clinicAddress)
+      : "";
+    return `<article class="panel" style="margin-top:12px"><strong>${esc(a.clinicName)}</strong><p>${esc(labels[a.status])}</p><p>Пожелание: ${esc(a.requestedDate)} · ${esc(a.requestedTime)} (Алматы)</p>${a.confirmedDate ? `<p>Согласовано: ${esc(a.confirmedDate)} · ${esc(a.confirmedTime)} (Алматы)</p>` : ""}${pending ? '<p class="notice">Это заявка, а не запись. Дождитесь согласования даты и времени; перед поездкой уточните детали у клиники.</p>' : confirmed ? '<p class="small">Администратор отметил согласование. Это не автоматическая синхронизация с расписанием клиники. Перед поездкой проверьте детали.</p>' : ""}${owner ? `<p>${esc(a.name)} · ${esc(a.phone)}</p>` : ""}${!owner && (pending || confirmed) ? `<div class="appointment-contact"><p>${esc(a.clinicAddress || "Точный адрес уточните у клиники.")}</p><div class="actions">${phone ? `<a class="button secondary" href="tel:${esc(phone)}">Позвонить в клинику</a>` : ""}${route ? `<a class="button secondary" href="${esc(route)}" target="_blank" rel="noopener noreferrer">Проверить маршрут ↗</a>` : ""}<button class="button secondary" type="button" data-visit-questions="${esc(a.id)}">Что уточнить у клиники</button></div><p class="small">Контакты указаны администратором. Проверьте адрес и условия приёма.</p><details hidden data-visit-question-text="${esc(a.id)}"><summary>Вопросы для связи с клиникой</summary><pre style="white-space:pre-wrap;font:inherit"></pre><button type="button" class="button secondary" data-visit-copy="${esc(a.id)}">Скопировать вопросы</button><p role="status"></p></details></div>` : ""}<small>Заявка № ${esc(a.id)}</small><div class="actions" style="margin-top:12px">${!owner && confirmed && a.confirmedDate && a.confirmedTime ? `<label>Напоминание в календаре<select class="input" data-visit-reminder="${esc(a.id)}"><option value="60">За 1 час</option><option value="1440">За 1 сутки</option><option value="both">За сутки и за час</option><option value="none">Без напоминания</option></select></label><button class="button secondary" type="button" data-visit-calendar="${esc(a.id)}">Добавить в календарь</button>` : ""}${owner && pending ? `<button class="button" data-confirm="${esc(a.id)}" data-date="${esc(a.requestedDate)}" data-time="${esc(a.requestedTime)}">Согласовать и подтвердить</button>` : ""}${["requested", "confirmed"].includes(a.status) ? `<button class="button secondary" data-cancel="${esc(a.id)}">Отменить</button>` : ""}${owner && confirmed ? `<button class="button secondary" data-complete="${esc(a.id)}">Завершить визит</button>` : ""}</div>${!owner && confirmed ? '<p class="appointment-calendar-note">Скачиваемый календарь не обновляется автоматически. При отмене / переносе измените событие вручную; после импорта проверьте выбранные напоминания и разрешение уведомлений календаря. Это не push-уведомления сайта. Длительность приёма уточните у клиники.</p>' : ""}</article>`;
   }
   let accountGeneration = 0;
   async function patient(host) {
@@ -80,23 +93,52 @@
         api("/api/booking/appointments"),
       ]);
       if (!host.isConnected || generation !== accountGeneration) return;
-      host.innerHTML = `<p>Отправьте заявку администратору Dental X AI. Он свяжется с клиникой для согласования. До подтверждения дата и время — ваши пожелания, а не свободный слот.</p><p class="small">Время указано по Алматы (UTC+5). При острой боли не ждите ответа на заявку: обратитесь в клинику напрямую.</p>${clinics.length ? `<form data-request-form><label>Клиника<select name="clinicId" required>${clinics.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(c.address)}</option>`).join("")}</select></label><div data-care-booking-extra></div><label>Имя<input name="name" maxlength="80" autocomplete="name" required></label><label>Телефон для связи<input name="phone" type="tel" maxlength="25" autocomplete="tel" required></label><div class="form-grid"><label>Желаемая дата<input name="date" type="date" min="${dateToday()}" required></label><label>Желаемое время<input name="time" type="time" required></label></div><label class="check-row"><input type="checkbox" name="consent" required>Согласен на обработку имени и телефона администратором Dental X AI и передачу выбранной клинике для организации визита. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></label><button class="button full" type="submit">Отправить заявку</button></form>` : '<div class="notice">Клиники для записи ещё не подключены. Выберите реальную клинику на карте и свяжитесь с ней напрямую. Здесь появятся только клиники, согласившиеся принимать заявки.</div>'}<p role="status" data-service-status></p><button type="button" class="button secondary" data-care-open>Семья · Анкета · Лист ожидания · После визита</button><h3>Мои заявки</h3>${appointments.length ? appointments.map(a => visitCard(a, false)).join("") : "<p>У вас пока нет заявок.</p>"}<button class="button secondary" data-refresh>Обновить статусы</button>`;
+      host.innerHTML = `<p>Отправьте заявку администратору Dental X AI. Он свяжется с клиникой для согласования. До подтверждения дата и время — ваши пожелания, а не свободный слот.</p><p class="small">Время указано по Алматы (UTC+5). При острой боли не ждите ответа на заявку: обратитесь в клинику напрямую.</p>${clinics.length ? `<form data-request-form><label>Клиника<select class="input" name="clinicId" required>${clinics.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(c.address)}</option>`).join("")}</select></label><div data-care-booking-extra></div><label>Имя<input class="input" name="name" maxlength="80" autocomplete="name" required></label><label>Телефон для связи<input class="input" name="phone" type="tel" maxlength="25" autocomplete="tel" required></label><div class="form-grid"><label>Желаемая дата<input class="input" name="date" type="date" min="${dateToday()}" required></label><label>Желаемое время<input class="input" name="time" type="time" required></label></div><label class="check-row"><input type="checkbox" name="consent" required><span>Согласен на обработку имени и телефона администратором Dental X AI и передачу выбранной клинике для организации визита. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></span></label><div data-booking-notify></div><button class="button full" type="submit">Отправить заявку</button></form>` : '<div class="notice">Клиники для записи ещё не подключены. Выберите реальную клинику на карте и свяжитесь с ней напрямую. Здесь появятся только клиники, согласившиеся принимать заявки.</div>'}<p role="status" data-service-status></p><button type="button" class="button secondary" data-care-open>Семья · Анкета · Лист ожидания · После визита</button><h3>Мои заявки</h3>${appointments.length ? appointments.map(a => visitCard(a, false)).join("") : "<p>У вас пока нет заявок.</p>"}<button class="button secondary" data-refresh>Обновить статусы</button>`;
       const f = host.querySelector("form");
       if (f) {
-        f.elements.name.value=window.DentalAccount?.current()?.profile?.name||"";
+        f.elements.name.value =
+          window.DentalAccount?.current()?.profile?.name || "";
         window.DentalCare?.enhanceBooking?.(f);
+        window.DentalNotifications?.attachBooking?.(f);
+        f.addEventListener("input", () => {
+          const out = host.querySelector("[data-service-status]");
+          if (out?.dataset.validation === "time") {
+            out.textContent = "";
+            delete out.dataset.validation;
+          }
+        });
+        f.elements.date.max = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Almaty",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(Date.now() + 90 * 86400000));
         let requestId = crypto.randomUUID();
         f.onsubmit = async e => {
           e.preventDefault();
           if (!f.reportValidity()) return;
           const b = f.querySelector("button[type=submit]");
+          const chosen = +new Date(
+            f.elements.date.value + "T" + f.elements.time.value + ":00+05:00"
+          );
+          if (!Number.isFinite(chosen) || chosen <= Date.now()) {
+            message(
+              host,
+              "Выберите будущее время приёма по Алматы. Для сегодняшней даты укажите время позже текущего."
+            );
+            const out = host.querySelector("[data-service-status]");
+            if (out) out.dataset.validation = "time";
+            f.elements.time.focus();
+            return;
+          }
           b.disabled = true;
           try {
+            const notice = await window.DentalNotifications?.beforeBooking?.(f);
             const p = formData(f);
             await post("/api/booking/appointments", {
               clinicId: p.clinicId,
               name: p.name,
-              ...(p.familyId?{familyId:p.familyId}:{}),
+              ...(p.familyId ? { familyId: p.familyId } : {}),
               phone: p.phone,
               date: p.date,
               time: p.time,
@@ -106,7 +148,14 @@
             await patient(host);
             message(
               host,
-              "Заявка сохранена. Дождитесь согласования; оплату за приём здесь не принимаем."
+              "Заявка получена. Дождитесь подтверждения даты и времени клиникой. " +
+                (notice?.warning || notice?.enabled
+                  ? notice?.warning ||
+                    "Подтверждение отправится автоматически в выбранный канал." +
+                      (notice?.hour
+                        ? " За час до приёма отправится напоминание."
+                        : "")
+                  : "Уведомления можно подключить в настройках.")
             );
           } catch (e) {
             message(host, e.message);
@@ -114,9 +163,73 @@
           }
         };
       }
-      host.querySelectorAll('[data-visit-calendar]').forEach(button=>button.onclick=async()=>{button.disabled=true;try{const fresh=await api('/api/booking/appointments',{cache:'no-store'});if(!host.isConnected||generation!==accountGeneration)return;const visit=fresh.appointments.find(a=>a.id===button.dataset.visitCalendar);if(!visit)throw Error('Заявка не найдена. Обновите список.');window.DentalVisitCalendar.download({...visit,reminderMinutes:window.DentalVisitCalendar.reminders(button.closest('article').querySelector('[data-visit-reminder]').value)});message(host,'Файл календаря подготовлен по текущему состоянию заявки. После импорта проверьте время, напоминания и разрешение уведомлений календаря.');}catch(error){message(host,error.message||'Не удалось подготовить календарь.');}finally{if(button.isConnected)button.disabled=false;}});
-      host.querySelectorAll('[data-visit-questions]').forEach(button=>button.onclick=()=>{const details=[...host.querySelectorAll('[data-visit-question-text]')].find(d=>d.dataset.visitQuestionText===button.dataset.visitQuestions);if(!details)return;details.hidden=false;details.open=true;details.querySelector('pre').textContent=window.DentalVisitCalendar.questions(appointments.find(a=>a.id===button.dataset.visitQuestions));});
-      host.querySelectorAll('[data-visit-copy]').forEach(button=>button.onclick=async()=>{const out=button.parentElement.querySelector('[role=status]');try{await window.DentalVisitCalendar.copy(appointments.find(a=>a.id===button.dataset.visitCopy));out.textContent='Вопросы скопированы. Отправьте их клинике самостоятельно.';}catch(error){out.textContent=error.message;}});
+      host.querySelectorAll("[data-visit-calendar]").forEach(
+        button =>
+          (button.onclick = async () => {
+            button.disabled = true;
+            try {
+              const fresh = await api("/api/booking/appointments", {
+                cache: "no-store",
+              });
+              if (!host.isConnected || generation !== accountGeneration) return;
+              const visit = fresh.appointments.find(
+                a => a.id === button.dataset.visitCalendar
+              );
+              if (!visit) throw Error("Заявка не найдена. Обновите список.");
+              window.DentalVisitCalendar.download({
+                ...visit,
+                reminderMinutes: window.DentalVisitCalendar.reminders(
+                  button
+                    .closest("article")
+                    .querySelector("[data-visit-reminder]").value
+                ),
+              });
+              message(
+                host,
+                "Файл календаря подготовлен по текущему состоянию заявки. После импорта проверьте время, напоминания и разрешение уведомлений календаря."
+              );
+            } catch (error) {
+              message(
+                host,
+                error.message || "Не удалось подготовить календарь."
+              );
+            } finally {
+              if (button.isConnected) button.disabled = false;
+            }
+          })
+      );
+      host.querySelectorAll("[data-visit-questions]").forEach(
+        button =>
+          (button.onclick = () => {
+            const details = [
+              ...host.querySelectorAll("[data-visit-question-text]"),
+            ].find(
+              d => d.dataset.visitQuestionText === button.dataset.visitQuestions
+            );
+            if (!details) return;
+            details.hidden = false;
+            details.open = true;
+            details.querySelector("pre").textContent =
+              window.DentalVisitCalendar.questions(
+                appointments.find(a => a.id === button.dataset.visitQuestions)
+              );
+          })
+      );
+      host.querySelectorAll("[data-visit-copy]").forEach(
+        button =>
+          (button.onclick = async () => {
+            const out = button.parentElement.querySelector("[role=status]");
+            try {
+              await window.DentalVisitCalendar.copy(
+                appointments.find(a => a.id === button.dataset.visitCopy)
+              );
+              out.textContent =
+                "Вопросы скопированы. Отправьте их клинике самостоятельно.";
+            } catch (error) {
+              out.textContent = error.message;
+            }
+          })
+      );
       host.querySelector("[data-refresh]").onclick = () => patient(host);
       host.querySelectorAll("[data-cancel]").forEach(
         b =>
@@ -324,7 +437,9 @@
       b.dataset.realBooking = "";
       b.textContent = "Запись в клинику · Мои заявки";
       b.style.marginBottom = "16px";
-      const ai=tools.querySelector("[data-patient-ai]");if(ai)ai.before(b);else tools.append(b);
+      const ai = tools.querySelector("[data-patient-ai]");
+      if (ai) ai.before(b);
+      else tools.append(b);
     }
     const ownerHost = document.querySelector(
       "#account-content [data-owner-panel]"

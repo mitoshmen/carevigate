@@ -1,7 +1,7 @@
 import { verifiedStaff } from "./clinicalWorkflow";
 import type { Express, Request, Response } from "express";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
-import { and, eq, desc, inArray, gt, lt, isNull } from "drizzle-orm";
+import { and, eq, desc, inArray, gt, gte, lte, lt, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, authenticated, guard } from "./appointments";
 import { requireSameOrigin } from "./socialAuth";
@@ -48,6 +48,57 @@ const message = (kind: string) =>
     reply: "В обсуждении плана появилось новое сообщение.",
     test: "Это проверка уведомлений Dental X AI.",
   })[kind] || "В аккаунте есть обновления.";
+export function appointmentSnapshot(a: {
+  updatedAt: Date;
+  status: string;
+  confirmedDate: string | null;
+  confirmedTime: string | null;
+  requestedDate: string;
+  requestedTime: string;
+}) {
+  return [
+    a.updatedAt.toISOString(),
+    a.status,
+    a.confirmedDate || a.requestedDate,
+    a.confirmedTime || a.requestedTime,
+  ].join("|");
+}
+export function bookingNotificationText(
+  kind: string,
+  a: {
+    status: string;
+    confirmedDate: string | null;
+    confirmedTime: string | null;
+    requestedDate: string;
+    requestedTime: string;
+  }
+) {
+  const date = a.confirmedDate || a.requestedDate,
+    time = a.confirmedTime || a.requestedTime,
+    when =
+      date.split("-").reverse().join(".") + " в " + time + " (Алматы, UTC+5)";
+  if (kind === "hour")
+    return "Напоминание за час до приёма. Вы записаны на " + when + ".";
+  if (kind === "day")
+    return "Напоминание за сутки до приёма. Вы записаны на " + when + ".";
+  if (a.status === "requested")
+    return (
+      "Ваша заявка на запись получена. Желаемое время: " +
+      when +
+      ". Это ещё не подтверждённый приём — дождитесь согласования с клиникой."
+    );
+  if (a.status === "confirmed" && a.confirmedDate && a.confirmedTime)
+    return (
+      "Вы записаны на приём: " +
+      when +
+      ". Запись подтверждена. Если время менялось, используйте эту актуальную дату."
+    );
+  if (a.status === "cancelled")
+    return "Ваша запись отменена. Напоминания об этом приёме больше не отправляются.";
+  if (a.status === "completed")
+    return "Визит отмечен завершённым. История и материалы доступны в аккаунте Dental X AI.";
+  return "Статус записи обновлён. Уточните дату и время в аккаунте.";
+}
 let botName = "",
   botUntil = 0,
   telegramOffset = 0,
@@ -121,7 +172,7 @@ export async function notificationEventValid(
       .limit(1);
     if (!a) return false;
     if (event.kind === "appointment")
-      return a.updatedAt.toISOString() === event.snapshot;
+      return appointmentSnapshot(a) === event.snapshot;
     return (
       a.status === "confirmed" &&
       a.confirmedDate + "T" + a.confirmedTime === event.snapshot &&
@@ -201,8 +252,29 @@ export async function dispatchNotification(event: typeof events.$inferSelect) {
       url = new URL("/demo/", origin);
     if (url.protocol !== "https:") throw Error("invalid_origin");
     url.hash = "clinical";
+    let notice = message(event.kind);
+    if (["appointment", "hour", "day"].includes(event.kind)) {
+      const [a] = await d
+        .select()
+        .from(appointmentRequests)
+        .where(
+          and(
+            eq(appointmentRequests.id, event.referenceId!),
+            eq(appointmentRequests.userId, event.userId)
+          )
+        )
+        .limit(1);
+      if (!a || !(await notificationEventValid(event))) {
+        await d
+          .update(events)
+          .set({ state: "skipped" })
+          .where(eq(events.id, event.id));
+        return;
+      }
+      notice = bookingNotificationText(event.kind, a);
+    }
     const text =
-      message(event.kind) +
+      notice +
       "\n" +
       url.href +
       "\nИзменения: войдите в аккаунт → Сервисы → История и связь с клиникой.\nУправление подпиской: Сервисы → Уведомления.";
@@ -299,9 +371,9 @@ export function dueReminderMinutes(
       now - (visit - n * 60000) < 10 * 60000
   );
 }
-async function generateEvents() {
+async function generateEvents(now: number) {
   const d = await db(),
-    since = new Date(Date.now() - 86400000);
+    since = new Date(now - 86400000);
   const prefs = await d.select().from(settings);
   const byUser = new Map(
     prefs
@@ -309,32 +381,65 @@ async function generateEvents() {
       .map(p => [p.userId, p])
   );
   if (!byUser.size) return;
-  const visits = await d
+  const users = [...byUser.keys()];
+  const changed = await d
     .select()
     .from(appointmentRequests)
-    .where(inArray(appointmentRequests.userId, [...byUser.keys()]))
+    .where(
+      and(
+        inArray(appointmentRequests.userId, users),
+        gte(appointmentRequests.updatedAt, since)
+      )
+    )
     .orderBy(desc(appointmentRequests.updatedAt))
     .limit(1000);
-  for (const a of visits) {
+  for (const a of changed) {
     const p = byUser.get(a.userId)!;
-    if (a.updatedAt > since && a.updatedAt > p.consentedAt)
+    if (+a.updatedAt >= +p.consentedAt) {
+      const snapshot = appointmentSnapshot(a);
       await enqueue(
         a.userId,
         "appointment",
         a.id,
-        a.updatedAt.toISOString(),
-        "a:" + a.id + ":" + a.updatedAt.toISOString()
+        snapshot,
+        "a:" + a.id + ":" + snapshot
       );
-    if (a.status !== "confirmed" || !a.confirmedDate || !a.confirmedTime)
-      continue;
+    }
+  }
+  const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Almaty",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(now)),
+    tomorrow = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Almaty",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(now + 86400000));
+  const visits = await d
+    .select()
+    .from(appointmentRequests)
+    .where(
+      and(
+        inArray(appointmentRequests.userId, users),
+        eq(appointmentRequests.status, "confirmed"),
+        gte(appointmentRequests.confirmedDate, today),
+        lte(appointmentRequests.confirmedDate, tomorrow)
+      )
+    )
+    .orderBy(
+      appointmentRequests.confirmedDate,
+      appointmentRequests.confirmedTime
+    )
+    .limit(1000);
+  for (const a of visits) {
+    const p = byUser.get(a.userId)!;
+    if (!a.confirmedDate || !a.confirmedTime) continue;
     const snapshot = a.confirmedDate + "T" + a.confirmedTime,
       visit = +new Date(snapshot + ":00+05:00");
-    for (const n of dueReminderMinutes(
-      visit,
-      Date.now(),
-      p.hourBefore,
-      p.dayBefore
-    ))
+    for (const n of dueReminderMinutes(visit, now, p.hourBefore, p.dayBefore))
       if (+p.consentedAt <= visit - n * 60000)
         await enqueue(
           a.userId,
@@ -372,7 +477,7 @@ async function generateEvents() {
       await enqueue(to, "reply", m.id, null, "reply:" + m.id + ":" + to);
   }
 }
-export async function notificationTick() {
+export async function notificationTick(now = Date.now()) {
   if (workerRunning || !process.env.DATABASE_URL) return;
   const cfg = notificationConfigured();
   if (!cfg.email && !cfg.telegram) return;
@@ -383,7 +488,7 @@ export async function notificationTick() {
     } catch {
       console.warn("[Notifications] telegram_link_check_failed");
     }
-    await generateEvents();
+    await generateEvents(now);
     const d = await db();
     const pending = await d
       .select()
@@ -488,12 +593,22 @@ export function registerNotificationRoutes(app: Express) {
         });
         return;
       }
+      const unchanged =
+        old &&
+        (
+          [
+            "emailEnabled",
+            "telegramEnabled",
+            "hourBefore",
+            "dayBefore",
+          ] as const
+        ).every(key => old[key] === p[key]);
       const values = {
         emailEnabled: p.emailEnabled,
         telegramEnabled: p.telegramEnabled,
         hourBefore: p.hourBefore,
         dayBefore: p.dayBefore,
-        consentedAt: new Date(),
+        consentedAt: unchanged ? old.consentedAt : new Date(),
       };
       await d
         .insert(settings)
