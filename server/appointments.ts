@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getDb } from "./db";
 import { getSession, requireSameOrigin } from "./socialAuth";
 import {
+  careFamily,
   bookingClinics,
   appointmentRequests,
   subscriptionRequests,
@@ -52,6 +53,7 @@ export function validVisitDate(s: string, now = new Date()) {
 export const bookingInput = z
   .object({
     clinicId: z.string().uuid(),
+    familyId:z.string().uuid().optional(),
     name: clean(80),
     phone,
     date: z.string().refine(s => validVisitDate(s)),
@@ -68,7 +70,7 @@ export const transitionInput = z
     time: z.string().optional(),
   })
   .strict();
-const guard =
+export const guard =
   (fn: (req: Request, res: Response) => Promise<unknown>) =>
   async (req: Request, res: Response) => {
     try {
@@ -91,13 +93,13 @@ const guard =
         .json({ error: "Не удалось сохранить данные. Повторите позже." });
     }
   };
-async function db() {
+export async function db() {
   const d = await getDb();
   if (!d) throw Error("database_unavailable");
   return d;
 }
 const mutationRequests = new Map<string, { count: number; until: number }>();
-async function authenticated(req: Request, res: Response, next: NextFunction) {
+export async function authenticated(req: Request, res: Response, next: NextFunction) {
   res.set("Cache-Control", "no-store");
   try {
     const s = await getSession(req);
@@ -225,12 +227,15 @@ export function registerAppointmentRoutes(app: Express) {
           .json({ error: "У вас уже 10 открытых заявок. Отмените лишние." });
         return;
       }
+      let member:typeof careFamily.$inferSelect|undefined;
+      if(p.familyId){[member]=await d.select().from(careFamily).where(and(eq(careFamily.id,p.familyId),eq(careFamily.userId,res.locals.userId))).limit(1);if(!member){res.status(404).json({error:'Семейный профиль не найден.'});return;}}
       await d.insert(appointmentRequests).values({
         id: p.requestId,
         userId: res.locals.userId,
         clinicId: clinic.id,
         clinicName: clinic.name,
-        name: p.name,
+        name: member?.name||p.name,
+        familyId:member?.id||null,
         phone: p.phone,
         requestedDate: p.date,
         requestedTime: p.time,

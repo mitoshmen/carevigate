@@ -1,3 +1,4 @@
+import {registerCareOwnerRoutes} from './patientCare';
 import {registerOwnerDashboard} from './ownerDashboard';
 import {registerAppointmentOwnerRoutes} from './appointments';
 import {aiConfigured,saveAIKey} from './aiSettings';
@@ -19,6 +20,7 @@ export function registerOwnerRoutes(app:Express){
  function sameOrigin(req:Request,res:Response){let expected='';try{expected=new URL(process.env.APP_PUBLIC_ORIGIN||'').origin;}catch{}if(!expected||req.headers.origin!==expected){res.status(403).json({error:'Запрос должен поступить с адреса сайта.'});return false;}return true;}
  app.use('/api/owner',(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  registerAppointmentOwnerRoutes(app,authorized,sameOrigin);
+ registerCareOwnerRoutes(app,authorized,sameOrigin);
  registerOwnerDashboard(app,authorized);
  app.get('/api/owner/session',(req,res)=>res.json({configured:configured(),authenticated:authorized(req)}));
  app.post('/api/owner/login',(req,res)=>{

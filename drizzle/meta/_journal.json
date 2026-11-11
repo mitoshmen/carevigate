@@ -43,6 +43,13 @@
       "when": 1794331236853,
       "tag": "0005_account_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1794412800000,
+      "tag": "0006_patient_care",
+      "breakpoints": true
     }
   ]
 }

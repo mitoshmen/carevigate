@@ -1,5 +1,6 @@
 import {registerClinicFinderRoutes} from '../clinicFinder';
 import {imageReview,researchXrayEnabled,imageAdmission,toothMaskEnabled} from '../imageReview';
+import {registerCareRoutes} from '../patientCare';
 import {registerAppointmentRoutes} from '../appointments';
 import "dotenv/config";
 import { config as loadPrivateOwnerConfig } from "dotenv";
@@ -48,6 +49,7 @@ async function startServer() {
   }
   registerClinicFinderRoutes(app);
   registerAppointmentRoutes(app);
+  registerCareRoutes(app);
   registerOwnerRoutes(app);
   registerPrivacyRoutes(app);
   registerSocialAuthRoutes(app);
