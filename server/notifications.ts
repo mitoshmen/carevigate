@@ -155,7 +155,8 @@ async function enqueue(
     }
 }
 export async function notificationEventValid(
-  event: typeof events.$inferSelect
+  event: typeof events.$inferSelect,
+  now = Date.now()
 ) {
   const d = await db();
   if (event.kind === "test") return true;
@@ -176,7 +177,12 @@ export async function notificationEventValid(
     return (
       a.status === "confirmed" &&
       a.confirmedDate + "T" + a.confirmedTime === event.snapshot &&
-      +new Date(event.snapshot + ":00+05:00") > Date.now()
+      dueReminderMinutes(
+        +new Date(event.snapshot + ":00+05:00"),
+        now,
+        event.kind === "hour",
+        event.kind === "day"
+      ).includes(event.kind === "hour" ? 60 : 1440)
     );
   }
   if (event.kind === "plan") {
@@ -222,7 +228,10 @@ export async function notificationEventValid(
         (await verifiedStaff(event.userId, p.clinicId, d))))
   );
 }
-export async function dispatchNotification(event: typeof events.$inferSelect) {
+export async function dispatchNotification(
+  event: typeof events.$inferSelect,
+  now = Date.now()
+) {
   const d = await db();
   const claim = await d
     .update(events)
@@ -240,7 +249,7 @@ export async function dispatchNotification(event: typeof events.$inferSelect) {
       !p ||
       !ready[event.channel] ||
       !(event.channel === "email" ? p.emailEnabled : p.telegramEnabled) ||
-      !(await notificationEventValid(event))
+      !(await notificationEventValid(event, now))
     ) {
       await d
         .update(events)
@@ -264,7 +273,7 @@ export async function dispatchNotification(event: typeof events.$inferSelect) {
           )
         )
         .limit(1);
-      if (!a || !(await notificationEventValid(event))) {
+      if (!a || !(await notificationEventValid(event, now))) {
         await d
           .update(events)
           .set({ state: "skipped" })
@@ -277,7 +286,8 @@ export async function dispatchNotification(event: typeof events.$inferSelect) {
       notice +
       "\n" +
       url.href +
-      "\nИзменения: войдите в аккаунт → Сервисы → История и связь с клиникой.\nУправление подпиской: Сервисы → Уведомления.";
+      "\nИзменения: войдите в аккаунт → Сервисы → История и связь с клиникой.\nУправление подпиской: Профиль → Связь по записи\n" +
+      new URL("/demo/#notifications", origin).href;
     if (event.channel === "telegram") {
       if (!p.telegramChatId) throw Error("not_linked");
       await telegram("sendMessage", {
@@ -496,7 +506,7 @@ export async function notificationTick(now = Date.now()) {
       .where(eq(events.state, "pending"))
       .orderBy(events.createdAt)
       .limit(50);
-    for (const e of pending) await dispatchNotification(e);
+    for (const e of pending) await dispatchNotification(e, now);
     await d
       .update(events)
       .set({ state: "failed" })
@@ -691,7 +701,9 @@ export function registerNotificationRoutes(app: Express) {
         s.status(400).json({ error: "Выберите канал." });
         return;
       }
-      const [pref] = await (await db())
+      const [pref] = await (
+        await db()
+      )
         .select()
         .from(settings)
         .where(eq(settings.userId, s.locals.userId))
@@ -721,7 +733,9 @@ export function registerNotificationRoutes(app: Express) {
         Math.floor(Date.now() / 300000) +
         ":" +
         p.data.channel;
-      const [entry] = await (await db())
+      const [entry] = await (
+        await db()
+      )
         .select({ state: events.state })
         .from(events)
         .where(eq(events.eventKey, key))

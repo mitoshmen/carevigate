@@ -67,6 +67,16 @@ const req = (path: string, body?: unknown, method = body ? "POST" : "GET") =>
     body: body ? JSON.stringify(body) : undefined,
   });
 describe("Opt-in reminders and delivery channels", () => {
+  it("skips a queued hour reminder after its delivery window even while the visit is still in the future", async () => {
+    const visit=Date.parse("2026-11-20T10:00:00+05:00");
+    const appointment={id:"fixture",userId:"user",status:"confirmed",confirmedDate:"2026-11-20",confirmedTime:"10:00"};
+    const event:any={kind:"hour",referenceId:"fixture",userId:"user",snapshot:"2026-11-20T10:00"};
+    queue=[[appointment]];expect(await notificationEventValid(event,visit-60*60000)).toBe(true);
+    queue=[[appointment]];expect(await notificationEventValid(event,visit-51*60000)).toBe(true);
+    queue=[[appointment]];expect(await notificationEventValid(event,visit-49*60000)).toBe(false);
+    queue=[[appointment]];expect(await notificationEventValid(event,visit-60000)).toBe(false);
+  });
+
   it("keeps the original consent time for an identical settings retry so a just-created booking is not skipped", async () => {
     vi.stubEnv("RESEND_API_KEY", "fixture");
     vi.stubEnv("RESEND_FROM", "notify@example.test");
