@@ -1,0 +1,4 @@
+# Offline training tools only. Not installed into the production web image.
+torch==2.15.0
+numpy==2.3.5
+Pillow==13.0.0
