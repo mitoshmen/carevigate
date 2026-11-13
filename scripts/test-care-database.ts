@@ -49,6 +49,8 @@ const app = express();
 app.use(express.json());
 registerAppointmentRoutes(app);
 registerCareRoutes(app);
+const {registerFamilySchedule}=await import('../server/familySchedule');
+registerFamilySchedule(app);
 registerCareOwnerRoutes(
   app,
   r => r.headers["x-local-owner"] === "yes",
@@ -135,6 +137,16 @@ try {
   assert.equal(rows[0].status, "requested");
   assert.equal(rows[0].name, "Test child");
   assert.equal(rows[0].familyId, family);
+  const foreignVisit=randomUUID();
+  await sql.execute("INSERT INTO appointment_requests(id,userId,clinicId,clinicName,name,phone,requestedDate,requestedTime,status,consentAt) VALUES (?,?,?,?,?,?,?,?, 'requested',NOW())",[foreignVisit,victim,clinic,'Test clinic','FOREIGN-PRIVATE-PATIENT','+77771234567',date,'10:00']);
+  const month=date.slice(0,7);const schedule=await(await req('/api/family-schedule?month='+month)).json();
+  assert.equal(schedule.members.length,1);assert.equal(schedule.appointments.length,1);assert.equal(schedule.appointments[0].familyId,family);assert.equal('phone' in schedule.appointments[0],false);assert.ok(!JSON.stringify(schedule).includes('FOREIGN-PRIVATE'));
+  const [year,number]=month.split('-').map(Number),movedDate=new Date(Date.UTC(year,number,1)).toISOString().slice(0,10);
+  await sql.execute("UPDATE appointment_requests SET status='confirmed',confirmedDate=?,confirmedTime='11:00' WHERE id=?",[movedDate,wait]);
+  assert.equal((await(await req('/api/family-schedule?month='+month)).json()).appointments.length,0);
+  const moved=await(await req('/api/family-schedule?month='+movedDate.slice(0,7))).json();assert.equal(moved.appointments.length,1);assert.equal(moved.appointments[0].date,movedDate);assert.equal(moved.appointments[0].time,'11:00');
+  await sql.execute("UPDATE appointment_requests SET status='requested',confirmedDate=NULL,confirmedTime=NULL WHERE id=?",[wait]);
+
   assert.equal(
     (
       await req(
@@ -209,6 +221,7 @@ try {
   );
   assert.equal(linked[0].familyId, null);
   assert.equal(linked[0].name, "Test child");
+  const withoutProfile=await(await req('/api/family-schedule?month='+month)).json();assert.equal(withoutProfile.members.length,0);assert.equal(withoutProfile.appointments[0].name,'Test child');assert.equal(withoutProfile.appointments[0].familyId,null);
   await sql.execute("DELETE FROM social_users WHERE id=?", [user]);
   for (const table of [
     "care_records",
@@ -229,6 +242,8 @@ try {
       migrations: true,
       concurrentAcceptExactlyOnce: true,
       familyOwnership: true,
+      privateFamilySchedule:true,
+      monthUsesRescheduledTime:true,
       intakeRevocationPreservesAftercare: true,
       accountCascadeDeletion: true,
     })

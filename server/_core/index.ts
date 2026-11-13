@@ -1,3 +1,4 @@
+import{registerFamilySchedule}from'../familySchedule';
 import {createApiLimiter,createApiConcurrency,securityHeaders,blockPrivateFiles} from '../security';
 import {registerLifePlan} from '../lifePlan';
 import {registerSmileRoutes} from '../smile';
@@ -63,6 +64,7 @@ async function startServer() {
   registerClinicalRoutes(app);
   registerSmileRoutes(app);
   registerLifePlan(app);
+  registerFamilySchedule(app);
   registerNotificationRoutes(app);
   registerOwnerRoutes(app);
   registerPrivacyRoutes(app);

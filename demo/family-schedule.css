@@ -1,0 +1,182 @@
+.fs-toolbar {
+  display: flex;
+  align-items: end;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-block: 18px;
+}
+.fs-toolbar label {
+  display: grid;
+  gap: 7px;
+  flex: 1;
+  min-width: 190px;
+}
+.fs-month {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fs-month h2 {
+  font-size: 1.15rem;
+  margin: 0;
+  text-transform: capitalize;
+}
+.fs-month .control {
+  width: 42px;
+  height: 42px;
+  font-size: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.fs-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px;
+  margin-block: 20px;
+}
+.fs-layout > div {
+  min-width: 0;
+}
+.fs-calendar,
+.fs-check,
+.fs-agenda {
+  min-width: 0;
+}
+.fs-check {
+  margin-top: 20px;
+}
+.fs-weekdays,
+.fs-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.fs-weekdays span {
+  text-align: center;
+  font-size: 0.8rem;
+  opacity: 0.7;
+  padding: 8px 0;
+}
+.fs-day {
+  position: relative;
+  min-width: 0;
+  min-height: 48px;
+  border: 1px solid var(--border, #3d4858);
+  background: transparent;
+  color: inherit;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px;
+  font: inherit;
+}
+.fs-day small {
+  font-size: 0.65rem;
+  align-self: start;
+  color: var(--accent, #58abff);
+}
+.fs-day[aria-current="date"] {
+  border-color: var(--accent, #58abff);
+  font-weight: 700;
+}
+.fs-day[aria-pressed="true"] {
+  background: #235eae;
+  color: white;
+  border-color: #75baff;
+}
+.fs-day-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent, #58abff);
+  position: absolute;
+  bottom: 5px;
+  left: calc(50% - 2px);
+}
+.fs-day[aria-pressed="true"] .fs-day-dot {
+  background: white;
+}
+.fs-visit {
+  border-top: 1px solid var(--border, #3d4858);
+  padding-block: 20px;
+  overflow-wrap: anywhere;
+}
+.fs-visit h3 {
+  font-size: 1.05rem;
+  margin-top: 12px;
+}
+.fs-visit-top,
+.fs-agenda-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.fs-visit-top > strong {
+  font-size: 1.5rem;
+}
+.fs-visit-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-block: 15px;
+}
+.fs-warning {
+  border-left: 3px solid #e7ae59;
+  padding: 12px 16px;
+  margin-block: 16px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+  overflow-wrap: anywhere;
+}
+.fs-warning p {
+  font-size: 0.9rem;
+  margin-block: 8px;
+}
+.fs-check label {
+  display: grid;
+  gap: 8px;
+}
+.fs-check h2,
+.fs-agenda h2 {
+  font-size: 1.25rem;
+}
+.fs-agenda {
+  align-self: start;
+}
+.fs-calendar .small {
+  margin-top: 16px;
+}
+@media (max-width: 900px) {
+  .fs-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 420px) {
+  .fs-calendar {
+    padding: 16px;
+  }
+  .fs-day {
+    font-size: 0.8rem;
+    padding: 2px;
+    min-height: 42px;
+  }
+  .fs-days,
+  .fs-weekdays {
+    gap: 3px;
+  }
+  .fs-toolbar {
+    align-items: stretch;
+  }
+  .fs-month {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .fs-toolbar label {
+    width: 100%;
+  }
+}
