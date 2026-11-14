@@ -46,4 +46,3 @@ class YOLOX(nn.Module):
             outputs = self.head(fpn_outs)
 
         return outputs
-
