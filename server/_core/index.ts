@@ -1,4 +1,5 @@
 import {registerPublicRoutes} from '../publicRoutes';
+import {userDetector,userDetectorConfig,userDetectorEnabled} from '../userDetector';
 import{registerFamilySchedule}from'../familySchedule';
 import {createApiLimiter,createApiConcurrency,securityHeaders,blockPrivateFiles} from '../security';
 import {registerLifePlan} from '../lifePlan';
@@ -38,8 +39,10 @@ async function startServer() {
   app.use('/api',createApiLimiter(),createApiConcurrency());
   app.use('/download',createApiLimiter({limit:20}));
   app.post("/api/dental/chat", requireSameOrigin, requirePatientAI, express.json({limit:"192kb"}), patientChat);
-  app.get("/api/dental/image-review/config", (_req,res)=>res.set("Cache-Control","no-store").json({yoloResearchEnabled:researchXrayEnabled(),defaultEngine:"visual",toothMaskEnabled:toothMaskEnabled(),panoramicDefaultEngine:toothMaskEnabled()?"tooth_mask":"visual"}));
+  app.get("/api/dental/image-review/config", (_req,res)=>res.set("Cache-Control","no-store").json({yoloResearchEnabled:researchXrayEnabled(),experimentalDetectorEnabled:userDetectorEnabled(),defaultEngine:"visual",toothMaskEnabled:toothMaskEnabled(),panoramicDefaultEngine:toothMaskEnabled()?"tooth_mask":"visual"}));
   app.post("/api/dental/image-review", requireSameOrigin, requirePatientAI, imageAdmission, express.json({limit:"5mb"}), imageReview);
+  app.get('/api/dental/detector',requirePatientAI,userDetectorConfig);
+  app.post('/api/dental/detector/preview',requireSameOrigin,requirePatientAI,imageAdmission,express.json({limit:'1mb'}),userDetector);
   const inferenceRouter=express.Router();
   inferenceRouter.post('/detect',requireSameOrigin,requirePatientAI,imageAdmission,dentalProxy);
   inferenceRouter.post('/report',requireSameOrigin,requirePatientAI,dentalProxy);

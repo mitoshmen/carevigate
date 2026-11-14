@@ -106,7 +106,7 @@
   "held_out_export_parity_images": 12,
   "clinical_validation": false,
   "public_deployment_approved": false,
-  "owner_research_preview_only": true,
+  "owner_research_preview_only": false,
   "limitations": [
     "Caries-only research model; implants are not supported.",
     "Mixed test: DentalOPG images were used in prior experiments; PanoraDent test was held out from this training. Neither establishes patient-independent clinical validation.",
@@ -262,5 +262,6 @@
     },
     "evaluation": "actual ONNX web adapter including preprocessing and whole-pixel output"
   },
-  "dataset_manifest_sha256": "8bd0997316c7fdfe71eaa716f0a33447c285d492de87f48356910197e801e1c8"
+  "dataset_manifest_sha256": "8bd0997316c7fdfe71eaa716f0a33447c285d492de87f48356910197e801e1c8",
+  "deployment_mode": "authenticated_experimental"
 }

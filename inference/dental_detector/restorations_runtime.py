@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from .yolox_postprocess import decode
+from .access_policy import research_preview_allowed
 
 ROOT=Path(__file__).resolve().parent.parent/'dental_restorations_research'
 CLASSES=['crown','filling','impacted_wisdom_tooth','implant','root_canal_treatment']
@@ -16,7 +17,7 @@ def metadata():
     try:
         m=json.loads((ROOT/'research.json').read_text())
         if m.get('architecture')!='yolox-nano-restorations-v1' or m.get('classes')!=CLASSES:return None
-        if m.get('owner_research_preview_only') is not True or m.get('public_deployment_approved') is not False or m.get('clinical_validation') is not False:return None
+        if not research_preview_allowed(m):return None
         if m.get('input_size')!=320 or m.get('max_detections')!=30:return None
         if not isinstance(m.get('confidence'),(int,float)) or not .001<=m['confidence']<=1:return None
         if not isinstance(m.get('nms_iou'),(int,float)) or not 0<=m['nms_iou']<=1:return None

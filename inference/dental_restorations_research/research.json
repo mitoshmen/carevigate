@@ -173,7 +173,7 @@
   "onnx_max_absolute_difference": 0.013671875,
   "clinical_validation": false,
   "public_deployment_approved": false,
-  "owner_research_preview_only": true,
+  "owner_research_preview_only": false,
   "limitations": [
     "Single-source image-level holdout; patient independence cannot be guaranteed.",
     "Archive actually supplies five classes; caries uses the separate existing model.",
@@ -281,5 +281,6 @@
     "coordinate_rounding": "whole-pixel output on prepared 320x320 test images",
     "clinical_validation": false,
     "public_deployment_approved": false
-  }
+  },
+  "deployment_mode": "authenticated_experimental"
 }

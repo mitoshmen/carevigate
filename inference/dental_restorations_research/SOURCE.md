@@ -1,4 +1,4 @@
-# Owner-only YOLOX Nano implants and restorations research
+# Authenticated experimental YOLOX Nano implants and restorations research
 
 Architecture and source: Megvii-BaseDetection/YOLOX, Apache-2.0, commit 6ddff4824372906469a7fae2dc3206c7aa4bbaee. Copyright Megvii Inc. and affiliates. Full source and licence remain in inference/vendor_yolox. No Ultralytics code or weights.
 
@@ -10,4 +10,6 @@ Warm start uses our caries checkpoint backbone, originally trained on DentalOPG-
 
 Six epochs; epoch 6 and threshold 0.3 selected only on 333 validation images. Actual web adapter, 167 held-out prepared images: implants TP110 FP16 FN13, precision 87.30%, recall 89.43%. This meets the prototype's 80% implant-recall target only on this holdout, not clinical validation or a real-world guarantee. Per-class metrics are in research.json; root canal recall remains low. Patient independence is unconfirmed; no external clinical validation. Score is not disease probability.
 
-Owner-authenticated research preview only; public patient detection remains disabled. Authors do not endorse Dental X AI. No restricted Zenodo implant data or patient uploads were used. Full protocol: docs/IMPLANT-TRAINING-2026-11-14-RU.md.
+Authenticated experimental preview with explicit user consent; clinical approval is not established. Authors do not endorse Dental X AI. No restricted Zenodo implant data or patient uploads were used. Full protocol: docs/IMPLANT-TRAINING-2026-11-14-RU.md.
+
+Access update: available to signed-in users as an explicitly consented experimental preview. Clinical validation and public medical release remain unapproved. No weights or test metrics changed.

@@ -32,6 +32,9 @@ class RestorationRuntimeTest(unittest.TestCase):
             root=Path(folder);(root/'research.onnx').write_bytes(b'fixture')
             m={'architecture':'yolox-nano-restorations-v1','classes':runtime.CLASSES,'public_deployment_approved':False,'owner_research_preview_only':True,'clinical_validation':False,'input_size':320,'max_detections':30,'confidence':.3,'nms_iou':.45,'sha256':hashlib.sha256(b'fixture').hexdigest()}
             (root/'research.json').write_text(json.dumps(m));self.assertTrue(runtime.available())
+            beta={**m,'owner_research_preview_only':False,'deployment_mode':'authenticated_experimental'}
+            (root/'research.json').write_text(json.dumps(beta));self.assertTrue(runtime.available())
+            (root/'research.json').write_text(json.dumps({**beta,'clinical_validation':True}));self.assertFalse(runtime.available())
             for field,value in [('classes',['implant']),('public_deployment_approved',True),('clinical_validation',True),('sha256','incorrect')]:
                 (root/'research.json').write_text(json.dumps({**m,field:value}));self.assertFalse(runtime.available())
 

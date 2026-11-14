@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from .yolox_postprocess import decode as decode_yolox
+from .access_policy import research_preview_allowed
 
 ROOT=Path(__file__).resolve().parent.parent/'dental_grid_research'
 _session=None
@@ -17,7 +18,7 @@ def metadata():
         manifest=json.loads((ROOT/'research.json').read_text())
         if manifest.get('architecture') not in ['dental-grid-v0','yolox-nano-caries-v1'] or manifest.get('classes')!=['suspected_caries']:
             return None
-        if manifest.get('public_deployment_approved') is not False or manifest.get('owner_research_preview_only') is not True:
+        if not research_preview_allowed(manifest):
             return None
         if not isinstance(manifest.get('input_size'),int) or manifest['input_size'] not in range(64,641,16):return None
         minimum=.001 if manifest.get('architecture')=='yolox-nano-caries-v1' else .05

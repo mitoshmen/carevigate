@@ -3,14 +3,15 @@
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const classes=Object.freeze({suspected_caries:{caption:'Кариес?',title:'Подозрение на кариес',color:'#b91c1c',css:'od-caries'},implant:{caption:'Имплант',title:'Возможный имплант',color:'#166534',css:'od-implant'},crown:{caption:'Коронка',title:'Возможная коронка',color:'#7c3aed',css:'od-crown'},filling:{caption:'Пломба',title:'Возможная пломба',color:'#2563eb',css:'od-filling'},root_canal_treatment:{caption:'Каналы',title:'Признаки лечения каналов',color:'#b45309',css:'od-root-canal'},impacted_wisdom_tooth:{caption:'Зуб мудрости',title:'Возможный ретинированный зуб мудрости',color:'#0f766e',css:'od-wisdom'}});
  const metric=n=>typeof n==='number'&&Number.isFinite(n)?new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(n*100)+'%':'нет оценки';
- function mount(host){
+ function mount(host,options={}){
+  const user=options.audience==='user',endpoint=user?'/api/dental/detector':'/api/owner/detector';
   if(host.querySelector('[data-owner-detector]'))return;
   const section=el('details',undefined,'owner-detector');section.dataset.ownerDetector='';
-  section.append(el('summary','Детектор · исследовательский просмотр'));
+  section.dataset.detectorAudience=user?'user':'owner';section.append(el('summary',user?'Рамки на панорамном снимке · экспериментально':'Детектор · исследовательский просмотр'));
   const content=el('div');section.append(content);host.append(section);let loaded=false,epoch=0,controller,release=()=>{};
   section.addEventListener('toggle',async()=>{
    if(!section.open){release();return;}if(loaded)return;loaded=true;content.replaceChildren(el('p','Проверяем модель…'));
-   try{const r=await fetch('/api/owner/detector',{cache:'no-store'}),data=await r.json();if(!r.ok)throw Error(data.error||'Войдите как владелец.');if(!section.isConnected)return;
+   try{const r=await fetch(endpoint,{cache:'no-store'}),data=await r.json();if(!r.ok)throw Error(data.error||(user?'Войдите в аккаунт.':'Войдите как владелец.'));if(!section.isConnected)return;
     content.replaceChildren(el('p','Только техническое исследование на обезличенных панорамных снимках. Модель не проверена клинически. Ошибки и пропуски ожидаемы; не используйте результат для решений о здоровье.','notice'));
     if(!data.available){content.append(el('p','Веса ещё обучаются или не прошли техническую проверку.'));return;}
     const guide=el('a','Отчёт об обучении и лицензиях');guide.href=data.additionalModels?.length?'/downloads/Dental-X-AI-implant-training.html':data.evaluationProtocol?'/downloads/Dental-X-AI-detector-expansion.html':'/downloads/Dental-X-AI-own-detector.html';guide.target='_blank';guide.rel='noopener';content.append(guide);const modelReview=el('a','Проверка GitHub-моделей и лицензий');modelReview.href='/downloads/Dental-X-AI-model-review.html';modelReview.target='_blank';modelReview.rel='noopener';content.append(modelReview);
@@ -25,7 +26,7 @@
     for(const ref of references){if(!ref?.source)continue;let url;try{url=new URL(ref.source);}catch{continue;}if(url.protocol!=='https:'||url.hostname!=='doi.org')continue;const a=el('a','Источник данных · CC BY 4.0 · '+url.pathname.slice(1));a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';content.append(a);}
     const form=el('form'),label=el('label','Обезличенный панорамный снимок'),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.required=true;label.append(file);
     const checkLabel=el('label',undefined,'od-consent'),check=el('input');check.type='checkbox';check.required=true;checkLabel.append(check,document.createTextNode('Разрешаю временную обработку на сервере. Удалены ФИО и другие идентификаторы. Понимаю, что это исследовательский результат, непригодный для решений о здоровье.'));
-    const submit=el('button','Проверить исследовательскую модель','button secondary');submit.type='submit';const clear=el('button','Очистить снимок и результат','button secondary');clear.type='button';
+    const submit=el('button',user?'Показать рамки':'Проверить исследовательскую модель','button secondary');submit.type='submit';const clear=el('button','Очистить снимок и результат','button secondary');clear.type='button';
     const status=el('p');status.setAttribute('role','status');const output=el('div',undefined,'od-output');form.append(label,checkLabel,submit,clear,status,output);content.append(form);
     const reset=()=>{epoch++;controller?.abort();file.value='';output.replaceChildren();status.textContent='';submit.disabled=false;};
     release=reset;host.closest('dialog')?.addEventListener('close',reset);
@@ -41,7 +42,7 @@
       const scale=Math.min(1,1024/Math.max(bitmap.width,bitmap.height));const canvas=el('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();bitmap=null;
       const base64=canvas.toDataURL('image/jpeg',.85).split(',')[1];if(base64.length>900000)throw Error('Уменьшите размер снимка.');
       if(requestEpoch!==epoch||!section.isConnected)return;
-      const response=await fetch('/api/owner/detector/preview',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:localController.signal,body:JSON.stringify({kind:'panoramic',consent:true,acknowledgeResearch:true,imageBase64:base64})});
+      const response=await fetch(endpoint+'/preview',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:localController.signal,body:JSON.stringify({kind:'panoramic',consent:true,acknowledgeResearch:true,imageBase64:base64})});
       const result=await response.json();if(!response.ok)throw Error(result.error||'Не удалось выполнить проверку.');if(requestEpoch!==epoch||!section.isConnected)return;
       if(result.clinicalValidation!==false||result.publicDeploymentApproved!==false)throw Error('Некорректный исследовательский ответ.');
       if(!Number.isFinite(result.width)||!Number.isFinite(result.height)||result.width<1||result.height<1)throw Error('Некорректный размер результата.');
@@ -75,8 +76,10 @@
      }catch(error){if(requestEpoch===epoch&&section.isConnected)status.textContent=error.name==='AbortError'?'Проверка отменена или превышено время ожидания.':error.message;}
      finally{clearTimeout(timer);bitmap?.close();if(requestEpoch===epoch)submit.disabled=false;}
     };
-   }catch(error){loaded=false;if(section.isConnected)content.replaceChildren(el('p',error.message));}
+   }catch(error){loaded=false;if(section.isConnected){content.replaceChildren(el('p',error.message));if(user){const login=el('button','Войти в аккаунт','button');login.type='button';login.onclick=()=>{section.closest('dialog')?.close();window.DentalAccount?.open();};content.append(login);}}}
   });
  }
- window.DentalOwnerDetector=Object.freeze({mount});
+ function openUser(){let dialog=document.getElementById('user-detector-dialog');if(dialog?.open)return;if(dialog)dialog.remove();dialog=el('dialog');dialog.id='user-detector-dialog';dialog.setAttribute('aria-label','Экспериментальная разметка панорамного снимка');const heading=el('header',undefined,'image-review-heading');heading.append(el('h2','Рамки на рентгене'));const close=el('button','×','icon-button');close.type='button';close.setAttribute('aria-label','Закрыть');close.onclick=()=>dialog.close();heading.append(close);dialog.append(heading);const host=el('div');dialog.append(host);document.body.append(dialog);mount(host,{audience:'user'});dialog.addEventListener('close',()=>{const details=host.querySelector('details');if(details)details.open=false;},{once:true});dialog.showModal();host.querySelector('details').open=true;}
+ document.addEventListener('click',event=>{if(event.target.closest('[data-user-detector]')){document.getElementById('image-review-dialog')?.close();openUser();}});
+ window.DentalOwnerDetector=Object.freeze({mount});window.DentalExperimentalDetector=Object.freeze({open:openUser});
 })();

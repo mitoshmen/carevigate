@@ -12,4 +12,6 @@ Initial experiment: 10 epochs, best checkpoint epoch 8. Continued training on 19
 
 Actual NumPy/ONNX web adapter (429 images): DentalOPG TP69 FP91 FN195; PanoraDent TP40 FP88 FN146. Combined TP109 FP179 FN341 versus incumbent TP76 FP135 FN374. More true detections AND more false positives. Recall only 24.22%; this is NOT ready for patient health decisions. Python float-model metrics differ by one match and are preserved separately in the model manifest. Only suspected_caries is supported; implants are not detected.
 
-Owner-authenticated research preview only. Public patient detection remains disabled. No Ultralytics code/weights or restricted Zenodo implant images were used. Full protocol: docs/DATASET-EXPANSION-2026-11-14-RU.md.
+Authenticated experimental preview with explicit user consent; clinical approval is not established. No Ultralytics code/weights or restricted Zenodo implant images were used. Full protocol: docs/DATASET-EXPANSION-2026-11-14-RU.md.
+
+Access update: available to signed-in users as an explicitly consented experimental preview. Clinical validation and public medical release remain unapproved. No weights or test metrics changed.
