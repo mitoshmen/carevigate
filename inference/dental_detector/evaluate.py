@@ -38,13 +38,13 @@ def main():
     if checkpoint.get('architecture')!='dental-grid-v0':raise ValueError('wrong architecture')
     if checkpoint.get('dataset_manifest_sha256')!=hashlib.sha256(args.data.read_bytes()).hexdigest():
         raise ValueError('use the same patient-split manifest as training; do not change the test set after training')
-    dataset=DentalDataset(args.data,'test',checkpoint['size'])
+    dataset=DentalDataset(args.data,'test',checkpoint['size'],check_capacity=False)
     if dataset.meta['classes']!=checkpoint['classes']:raise ValueError('class order mismatch')
     model=DentalGrid(len(checkpoint['classes']));model.load_state_dict(checkpoint['state_dict']);model.eval()
     counts=[{'tp':0,'fp':0,'fn':0} for _ in checkpoint['classes']]
     with torch.inference_mode():
         for image,boxes in dataset:
-            predictions=decode(model(image[None]),confidence=args.confidence)[0]
+            predictions=decode(model(image[None]),confidence=args.confidence,limit=30)[0]
             for total,increment in zip(counts,match_counts(predictions,boxes,model.classes)):
                 for key in total:total[key]+=increment[key]
     for row in counts:
@@ -52,7 +52,7 @@ def main():
         row['recall']=row['tp']/(row['tp']+row['fn']) if row['tp']+row['fn'] else None
     print(json.dumps({'split':'test','images':len(dataset),'iou':0.5,'confidence':args.confidence,
                       'classes':dict(zip(checkpoint['classes'],counts)),
-                      'clinical_validation':False,'deployment_approved':False},indent=2))
+                      'max_detections':30,'clinical_validation':False,'deployment_approved':False},indent=2))
 
 
 if __name__=='__main__':main()

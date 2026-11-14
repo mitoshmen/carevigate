@@ -1,0 +1,158 @@
+{
+  "model": "Dental X Grid \u2014 caries research v1",
+  "architecture": "dental-grid-v0",
+  "initialization": "random",
+  "uses_ultralytics": false,
+  "classes": [
+    "suspected_caries"
+  ],
+  "input_size": 256,
+  "sha256": "24acfb45876ea2bc0fbe5d7a00a896b5694b3bfc11f7740028ee07d6ef2c16fb",
+  "confidence": 0.9,
+  "nms_iou": 0.45,
+  "max_detections": 30,
+  "source": {
+    "commercial_training_permission": true,
+    "evidence": "DentalOPG-1550 v3, 10.17632/rtt726b26d.3; primary Mendeley CC BY 4.0 and archive README.dataset.txt",
+    "license": "CC-BY-4.0",
+    "authors": [
+      "Sakibul Hasan Chowdhury",
+      "Md. Shohel Arman"
+    ],
+    "source": "https://doi.org/10.17632/rtt726b26d.3",
+    "archive_sha256": "5a72279c4ff45cb9ef1922097c53e2159a1843dd44358bf453b4c1d1a80369cf"
+  },
+  "validation": {
+    "split": "validation",
+    "images": 234,
+    "iou": 0.5,
+    "thresholds": [
+      {
+        "confidence": 0.1,
+        "tp": 18,
+        "fp": 7002,
+        "fn": 264,
+        "precision": 0.002564102564102564,
+        "recall": 0.06382978723404255,
+        "f1": 0.0049301561216105174
+      },
+      {
+        "confidence": 0.2,
+        "tp": 18,
+        "fp": 7002,
+        "fn": 264,
+        "precision": 0.002564102564102564,
+        "recall": 0.06382978723404255,
+        "f1": 0.0049301561216105174
+      },
+      {
+        "confidence": 0.3,
+        "tp": 18,
+        "fp": 7002,
+        "fn": 264,
+        "precision": 0.002564102564102564,
+        "recall": 0.06382978723404255,
+        "f1": 0.0049301561216105174
+      },
+      {
+        "confidence": 0.35,
+        "tp": 18,
+        "fp": 6998,
+        "fn": 264,
+        "precision": 0.002565564424173318,
+        "recall": 0.06382978723404255,
+        "f1": 0.004932858317347218
+      },
+      {
+        "confidence": 0.4,
+        "tp": 18,
+        "fp": 6992,
+        "fn": 264,
+        "precision": 0.0025677603423680455,
+        "recall": 0.06382978723404255,
+        "f1": 0.004936917169500823
+      },
+      {
+        "confidence": 0.5,
+        "tp": 18,
+        "fp": 6924,
+        "fn": 264,
+        "precision": 0.0025929127052722557,
+        "recall": 0.06382978723404255,
+        "f1": 0.0049833887043189366
+      },
+      {
+        "confidence": 0.6,
+        "tp": 18,
+        "fp": 6678,
+        "fn": 264,
+        "precision": 0.002688172043010753,
+        "recall": 0.06382978723404255,
+        "f1": 0.005159071367153913
+      },
+      {
+        "confidence": 0.7,
+        "tp": 18,
+        "fp": 6088,
+        "fn": 264,
+        "precision": 0.002947920078611202,
+        "recall": 0.06382978723404255,
+        "f1": 0.005635566687539136
+      },
+      {
+        "confidence": 0.8,
+        "tp": 18,
+        "fp": 5266,
+        "fn": 264,
+        "precision": 0.0034065102195306586,
+        "recall": 0.06382978723404255,
+        "f1": 0.0064678404599353215
+      },
+      {
+        "confidence": 0.9,
+        "tp": 17,
+        "fp": 4127,
+        "fn": 265,
+        "precision": 0.004102316602316602,
+        "recall": 0.06028368794326241,
+        "f1": 0.0076818798011748755
+      }
+    ],
+    "selected_confidence": 0.9,
+    "selection": "highest validation F1, then precision, then confidence",
+    "clinical_validation": false,
+    "deployment_approved": false
+  },
+  "held_out_test": {
+    "split": "test",
+    "images": 240,
+    "iou": 0.5,
+    "confidence": 0.9,
+    "classes": {
+      "suspected_caries": {
+        "tp": 27,
+        "fp": 4229,
+        "fn": 237,
+        "precision": 0.006343984962406015,
+        "recall": 0.10227272727272728
+      }
+    },
+    "max_detections": 30,
+    "clinical_validation": false,
+    "deployment_approved": false
+  },
+  "training_epochs": 24,
+  "best_epoch": 18,
+  "weights_license": "CC-BY-4.0",
+  "held_out_export_parity_images": 12,
+  "onnx_max_absolute_difference": 1.8835067749023438e-05,
+  "clinical_validation": false,
+  "public_deployment_approved": false,
+  "owner_research_preview_only": true,
+  "limitations": [
+    "Single-source retrospective dataset; not externally or clinically validated.",
+    "Only suspected caries is annotated in this model; implants are not detected.",
+    "Patient grouping inferred from source metadata; independence is not guaranteed.",
+    "False positives and missed lesions are expected. Score is not a disease probability."
+  ]
+}

@@ -39,9 +39,14 @@
 python -m inference.dental_detector.train --data /local/dental/manifest.json --output /local/runs/dental-001 --epochs 100 --size 512 --device cuda
 python -m inference.dental_detector.evaluate --data /local/dental/manifest.json --weights /local/runs/dental-001/research.pt
 python -m inference.dental_detector.predict --weights /local/runs/dental-001/research.pt --image /local/image.png --output /local/review-001
-python -m unittest discover -s inference/tests -p test_dental_detector.py
+python -m unittest discover -s inference/dental_detector/tests
 ```
 
 Сохраняются `research.pt` и `training.json`. Папка результата должна быть новой. Команда predict пишет `research.json` и `research-overlay.png`, не отправляет снимок на сайт или сторонним сервисам. Используйте только доверенные локальные checkpoints; загрузка использует `weights_only=True`.
 
-Веса кариеса/имплантов пока не обучены. Сайт продолжает использовать прежние разрешённые режимы; подключение нового детектора к пациентам потребует независимого теста, проверки врачом и явно согласованного выпуска.
+14 ноября 2026 проведено отдельное обучение класса suspected_caries на лицензированном DentalOPG-1550 v3. Это исследовательские веса с большим количеством ошибок, не клиническая модель. На отложенном тесте precision 0,6344%, recall 10,2273%; качество недостаточно для пациентов. Веса имплантов не обучены. Подробности и ограничения: docs/DENTAL-GRID-TRAINING-2026-11-14-RU.md. На сайте предусмотрен только закрытый просмотр владельцем; для пациентов детектор не включён.
+
+## Калибровка, экспорт и веб-просмотр
+`python -m inference.dental_detector.calibrate --data /local/dental/manifest.json --weights /local/runs/dental-001/research.pt --output /local/runs/dental-001/calibration.json` выбирает порог только на validation. Передайте выбранный порог команде evaluate через `--confidence`, сохраните JSON. Экспорт выполняется командой `inference.dental_detector.export` с `--data`, `--weights`, `--training`, `--calibration`, `--test-report`, `--output`; проверяется соответствие ONNX и PyTorch на случайных и отложенных изображениях. Файлы runtime.py не импортируют torch.
+
+Исследовательские артефакты размещаются в inference/dental_grid_research. Это не включает публичный детектор: доступ есть только у API панели владельца. SHA-256 и режим research-only проверяются при загрузке. Снимки не идут в сторонние AI-сервисы. Код обучения не исполняется веб-сервером. Тесты обучения отделены от inference/tests, чтобы проверить отсутствие torch в веб-обработке в отдельном процессе.

@@ -21,8 +21,10 @@ def main():
     parser.add_argument('--batch',type=int,default=8)
     parser.add_argument('--device',default='cpu')
     parser.add_argument('--seed',type=int,default=20261113)
+    parser.add_argument('--patience',type=int,default=0,help='Stop after N epochs without lower validation loss; 0 disables')
+    parser.add_argument('--augment',action='store_true',help='Training-only horizontal flips and mild brightness changes')
     args=parser.parse_args()
-    if args.epochs<1 or args.batch<1:parser.error('epochs and batch must be positive')
+    if args.epochs<1 or args.batch<1 or args.patience<0:parser.error('epochs and batch must be positive')
     if args.output.exists():parser.error('output must be a new directory')
     torch.set_num_threads(2)
     random.seed(args.seed);np.random.seed(args.seed);torch.manual_seed(args.seed)
@@ -38,13 +40,18 @@ def main():
     loaders=[DataLoader(d,batch_size=args.batch,shuffle=i==0,collate_fn=collate,num_workers=0)
              for i,d in enumerate([train,validation])]
     args.output.mkdir(parents=True)
-    best=float('inf');history=[]
+    best=float('inf');history=[];stale=0
     for epoch in range(args.epochs):
         losses=[]
         for training,loader in zip([True,False],loaders):
             model.train(training);total=0;count=0
             with torch.set_grad_enabled(training):
                 for images,boxes in loader:
+                    if training and args.augment:
+                        if random.random()<.5:
+                            images=images.flip(-1)
+                            boxes=[[[c,1-x,y,w,h] for c,x,y,w,h in sample] for sample in boxes]
+                        images=(images*random.uniform(.85,1.15)).clamp(0,1)
                     raw=model(images.to(device))
                     targets=encode_targets(boxes,raw.shape[1],raw.shape[2],model.classes,device)
                     loss=detection_loss(raw,targets)
@@ -58,12 +65,15 @@ def main():
         row={'epoch':epoch+1,'train_loss':losses[0],'validation_loss':losses[1]}
         history.append(row);print(json.dumps(row),flush=True)
         if losses[1]<best:
-            best=losses[1]
+            best=losses[1];stale=0
             torch.save({'state_dict':model.state_dict(),'classes':train.meta['classes'],
                         'architecture':'dental-grid-v0','size':args.size,'epoch':epoch+1,
                         'clinical_validation':False,'dataset_manifest_sha256':manifest_hash},args.output/'research.pt')
+        else:stale+=1
+        (args.output/'progress.json').write_text(json.dumps(history))
+        if args.patience and stale>=args.patience:break
     report={'architecture':'dental-grid-v0','initialization':'random','pretrained_weights':False,
-            'clinical_validation':False,'deployment_approved':False,'seed':args.seed,
+            'clinical_validation':False,'deployment_approved':False,'seed':args.seed,'augmentation':args.augment,'loss':'relative-log-size-v1',
             'dataset_manifest_sha256':manifest_hash,
             'rights':train.meta['rights'],'history':history,
             'note':'Loss is not medical accuracy. Held-out detection evaluation and clinician review are required.'}

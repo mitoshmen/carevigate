@@ -14,6 +14,7 @@ from flask import Flask, jsonify, request
 from PIL import Image, ImageOps, UnidentifiedImageError
 import onnx_detector
 import tooth_mask_runtime
+from dental_detector import runtime as dental_grid_runtime
 from waitress import serve
 
 ROOT = Path(__file__).resolve().parent
@@ -138,6 +139,27 @@ def review_xray():
     except (ValueError, OSError, UnidentifiedImageError, Image.DecompressionBombError):
         return jsonify(error='Выберите JPG, PNG или WebP до 3 МБ и 12 Мп. Нужно согласие на обработку.'), 400
     return xray_response(image)
+
+
+@app.post('/review/grid')
+def review_grid():
+    body=request.get_json(silent=True)
+    try:
+        if not isinstance(body,dict) or body.get('kind')!='panoramic' or body.get('acknowledgeResearch') is not True:
+            raise ValueError('research_acknowledgment_required')
+        image=review_image(body)
+    except (ValueError,OSError,UnidentifiedImageError,Image.DecompressionBombError):
+        return jsonify(error='Нужен обезличенный панорамный снимок и подтверждение исследовательского режима.'),400
+    if not dental_grid_runtime.available():return jsonify(error='Исследовательская модель ещё не подготовлена.'),503
+    try:
+        detections=dental_grid_runtime.predict(image)
+        return jsonify(detections=detections,width=image.width,height=image.height,
+                       model='Dental X Grid — исследовательский прототип',clinicalValidation=False,
+                       publicDeploymentApproved=False,
+                       disclaimer='Экспериментальный результат только для технической проверки владельцем. Не использовать для решений о здоровье. Ошибки и пропуски ожидаемы; пустой результат не означает отсутствие кариеса.')
+    except Exception as error:
+        app.logger.warning('Owner research inference unavailable: %s',type(error).__name__)
+        return jsonify(error='Не удалось выполнить исследовательскую обработку.'),503
 
 
 @app.post('/review/prepare-photo')

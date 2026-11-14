@@ -1,0 +1,8 @@
+.owner-detector{margin-top:1rem;padding:1rem;border:1px solid var(--border,#394453);border-radius:16px;max-width:100%;overflow-wrap:anywhere}
+.owner-detector summary{font-weight:650;cursor:pointer;padding:.35rem 0}
+.owner-detector form,.owner-detector label{display:grid;gap:.75rem;margin-top:1rem}
+.owner-detector input[type=file]{max-width:100%;width:100%}
+.owner-detector .od-consent{display:flex;align-items:flex-start;gap:.7rem;font-weight:400;line-height:1.6}
+.owner-detector .od-consent input{flex:0 0 auto;margin-top:.35rem}
+.owner-detector .od-output canvas{display:block;width:100%;height:auto;max-height:75vh;object-fit:contain;background:#111}
+.owner-detector .notice{border-left:3px solid #ffb74d;padding:.75rem;line-height:1.6}

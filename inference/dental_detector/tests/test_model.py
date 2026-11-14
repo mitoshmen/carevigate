@@ -7,9 +7,9 @@ import tempfile
 import unittest
 import torch
 from PIL import Image
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from dental_detector.model import DentalGrid, encode_targets, detection_loss, decode, iou
-from dental_detector.data import read_manifest
+from dental_detector.data import read_manifest, DentalDataset
 from dental_detector.evaluate import match_counts
 
 
@@ -74,6 +74,21 @@ class DetectorTest(unittest.TestCase):
             data['images'][1]['patient_group']='p1'
             (root/'1.png').write_bytes((root/'0.png').read_bytes())
             with self.assertRaisesRegex(ValueError,'duplicate image'):read()
+
+    def test_evaluation_keeps_ground_truth_that_exceeds_grid_capacity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            rows=[]
+            for i,split in enumerate(['train','validation','test']):
+                Image.new('RGB',(64,64),(i*30,0,0)).save(root/f'{i}.png')
+                rows.append({'file':f'{i}.png','patient_group':f'p{i}','split':split,
+                             'boxes':[[0,x,x,.02,.02] for x in [.5,.51,.52]]})
+            data={'schema':1,'classes':['fixture'],'rights':{'commercial_training_permission':True,'evidence':'synthetic fixture'},'images':rows}
+            path=root/'manifest.json';path.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError,'collision'):DentalDataset(path,'train',64)
+            dataset=DentalDataset(path,'test',64,check_capacity=False)
+            self.assertEqual(len(dataset[0][1]),3)
+            self.assertEqual(match_counts([],dataset[0][1],1)[0]['fn'],3)
 
     def test_learns_synthetic_rectangle_from_random_weights(self):
         torch.manual_seed(19)

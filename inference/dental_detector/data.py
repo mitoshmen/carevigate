@@ -52,15 +52,16 @@ def read_manifest(path):
 
 
 class DentalDataset(Dataset):
-    def __init__(self, manifest, split, size=256):
+    def __init__(self, manifest, split, size=256, check_capacity=True):
         if size < 64 or size > 2048 or size % 16:
             raise ValueError('input size must be 64..2048 and divisible by 16')
         self.meta, self.root = read_manifest(manifest)
         self.rows = [r for r in self.meta['images'] if r['split']==split]
         self.size = size
         # Check collisions at actual training resolution before the first epoch.
-        for row in self.rows:
-            encode_targets([row['boxes']],size//16,size//16,len(self.meta['classes']))
+        if check_capacity:
+            for row in self.rows:
+                encode_targets([row['boxes']],size//16,size//16,len(self.meta['classes']))
 
     def __len__(self):
         return len(self.rows)

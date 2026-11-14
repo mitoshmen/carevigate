@@ -72,7 +72,12 @@ def detection_loss(raw, target):
     if not positive.any():
         return object_loss
     object_loss = object_loss + obj[positive].mean()
-    box_loss = F.smooth_l1_loss(raw[...,:4][positive].sigmoid(), target[...,:4][positive])
+    predicted = raw[...,:4][positive].sigmoid()
+    expected = target[...,:4][positive]
+    # Relative size error matters: a 0.02-width lesion must not be treated as
+    # almost equivalent to a 0.10-width box merely because both are small.
+    box_loss = F.smooth_l1_loss(predicted[:,:2], expected[:,:2]) + F.smooth_l1_loss(
+        predicted[:,2:].clamp_min(1e-6).log(), expected[:,2:].clamp_min(1e-6).log())
     class_loss = F.cross_entropy(raw[...,5:][positive], target[...,5][positive].long())
     return object_loss + 5*box_loss + class_loss
 

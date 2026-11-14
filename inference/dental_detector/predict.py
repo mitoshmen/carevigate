@@ -27,7 +27,7 @@ def main():
         if source.getexif().get(274,1)!=1:raise ValueError('normalize EXIF orientation first')
         image=source.convert('RGB')
         size=checkpoint['size']
-        tensor=torch.from_numpy(np.array(image.resize((size,size)),dtype=np.float32).transpose(2,0,1)/255)
+        tensor=torch.from_numpy(np.array(image.resize((size,size),Image.Resampling.BILINEAR),dtype=np.float32).transpose(2,0,1)/255)
     with torch.inference_mode():boxes=decode(model(tensor[None]),args.confidence)[0]
     result={'model':'dental-grid-v0','clinical_validation':False,'deployment_approved':False,
             'notice':'Research output; not a diagnosis. Empty detections do not exclude disease.',

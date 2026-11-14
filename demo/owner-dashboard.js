@@ -20,6 +20,7 @@
    const notificationsGuide=el('a','Напоминания без домена и тарифы','button secondary');notificationsGuide.href='/downloads/Dental-X-AI-notifications-hosting.html';notificationsGuide.target='_blank';notificationsGuide.rel='noopener';host.append(notificationsGuide);
    const audit=el('a','Аудит функций и защиты','button secondary');audit.href='/downloads/Dental-X-AI-audit.html';audit.target='_blank';audit.rel='noopener';host.append(audit);
    const deck=el('a','Презентация проекта · PDF','button secondary');deck.href='/downloads/Dental-X-AI-presentation.pdf';deck.target='_blank';deck.rel='noopener';host.append(deck);
+   window.DentalOwnerDetector?.mount(host);
   }catch(error){if(host.isConnected){host.replaceChildren(el('p',error.message));const retry=el('button','Повторить','button secondary');retry.type='button';retry.onclick=()=>load(host);host.append(retry);}}
  }
  function mount(){for(const host of document.querySelectorAll('[data-owner-dashboard]:not([data-loaded])')){host.dataset.loaded='true';host.className='owner-overview';load(host);}}

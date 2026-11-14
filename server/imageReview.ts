@@ -107,7 +107,7 @@ export function photoPayload(
 
 /** Fixed loopback target, no client-selected hosts or paths. */
 export function inferenceReview(
-  path: "/review/xray" | "/review/prepare-photo" | "/review/teeth",
+  path: "/review/xray" | "/review/prepare-photo" | "/review/teeth" | "/review/grid",
   body: unknown
 ): Promise<{ status: number; data: any }> {
   return new Promise((resolve, reject) => {
