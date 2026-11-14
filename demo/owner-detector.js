@@ -1,7 +1,7 @@
 (() => {
  'use strict';
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
- const classes=Object.freeze({suspected_caries:{title:'Подозрение на кариес',color:'#b91c1c',css:'od-caries'},implant:{title:'Возможный имплант',color:'#166534',css:'od-implant'}});
+ const classes=Object.freeze({suspected_caries:{caption:'Кариес?',title:'Подозрение на кариес',color:'#b91c1c',css:'od-caries'},implant:{caption:'Имплант',title:'Возможный имплант',color:'#166534',css:'od-implant'},crown:{caption:'Коронка',title:'Возможная коронка',color:'#7c3aed',css:'od-crown'},filling:{caption:'Пломба',title:'Возможная пломба',color:'#2563eb',css:'od-filling'},root_canal_treatment:{caption:'Каналы',title:'Признаки лечения каналов',color:'#b45309',css:'od-root-canal'},impacted_wisdom_tooth:{caption:'Зуб мудрости',title:'Возможный ретинированный зуб мудрости',color:'#0f766e',css:'od-wisdom'}});
  const metric=n=>typeof n==='number'&&Number.isFinite(n)?new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(n*100)+'%':'нет оценки';
  function mount(host){
   if(host.querySelector('[data-owner-detector]'))return;
@@ -13,14 +13,15 @@
    try{const r=await fetch('/api/owner/detector',{cache:'no-store'}),data=await r.json();if(!r.ok)throw Error(data.error||'Войдите как владелец.');if(!section.isConnected)return;
     content.replaceChildren(el('p','Только техническое исследование на обезличенных панорамных снимках. Модель не проверена клинически. Ошибки и пропуски ожидаемы; не используйте результат для решений о здоровье.','notice'));
     if(!data.available){content.append(el('p','Веса ещё обучаются или не прошли техническую проверку.'));return;}
-    const guide=el('a','Отчёт об обучении и лицензиях');guide.href=data.evaluationProtocol?'/downloads/Dental-X-AI-detector-expansion.html':'/downloads/Dental-X-AI-own-detector.html';guide.target='_blank';guide.rel='noopener';content.append(guide);const modelReview=el('a','Проверка GitHub-моделей и лицензий');modelReview.href='/downloads/Dental-X-AI-model-review.html';modelReview.target='_blank';modelReview.rel='noopener';content.append(modelReview);
+    const guide=el('a','Отчёт об обучении и лицензиях');guide.href=data.additionalModels?.length?'/downloads/Dental-X-AI-implant-training.html':data.evaluationProtocol?'/downloads/Dental-X-AI-detector-expansion.html':'/downloads/Dental-X-AI-own-detector.html';guide.target='_blank';guide.rel='noopener';content.append(guide);const modelReview=el('a','Проверка GitHub-моделей и лицензий');modelReview.href='/downloads/Dental-X-AI-model-review.html';modelReview.target='_blank';modelReview.rel='noopener';content.append(modelReview);
     content.append(el('h4',data.model));const test=data.heldOutTest?.classes?.suspected_caries;
     const missed=Number.isFinite(test?.fn)?test.fn:null,total=missed!==null&&Number.isFinite(test?.tp)?missed+test.tp:null;
-    content.querySelector('.notice').textContent='Модель пока не готова к надёжному распознаванию.'+(total?' На проверке она пропустила '+missed+' из '+total+' размеченных областей.':'')+' Это тест разработки, а не готовый анализ снимка. Не используйте результат для решений о здоровье.';
-    content.append(el('p','Фиксированная проверочная выборка: '+(data.heldOutTest?.images??'—')+' снимков; precision '+metric(test?.precision)+', recall '+metric(test?.recall)+'. Это метрики рамок при IoU 0,5, не вероятность болезни и не независимая клиническая проверка. '+(data.evaluationProtocol||'Набор уже использовался для предыдущей версии.'),'small'));
+    content.querySelector('.notice').textContent='Детекторы не проверены клинически.'+(total?' Детектор кариеса пропустил '+missed+' из '+total+' размеченных областей кариеса.':'')+' Это тест разработки, а не готовый анализ снимка. Не используйте результат для решений о здоровье.';
+    content.append(el('p','Кариес · фиксированная проверочная выборка: '+(data.heldOutTest?.images??'—')+' снимков; precision '+metric(test?.precision)+', recall '+metric(test?.recall)+'. Это метрики рамок при IoU 0,5, не вероятность болезни и не независимая клиническая проверка. '+(data.evaluationProtocol||'Набор уже использовался для предыдущей версии.'),'small'));
     const supported=new Set(Array.isArray(data.classes)?data.classes:['suspected_caries']);
-    content.append(el('p','Эпох в последнем запуске обучения: '+data.trainingEpochs+'. '+(supported.has('implant')?'Имплант — отдельный класс модели.':'Импланты этой моделью не распознаются.'),'small'));
-    const references=Array.isArray(data.source?.sources)?data.source.sources:[data.source];
+    content.append(el('p','Эпох в последнем запуске детектора кариеса: '+data.trainingEpochs+'. '+(supported.has('implant')?'Имплант — отдельный обученный класс.':'Импланты этой моделью не распознаются.'),'small'));
+    for(const model of Array.isArray(data.additionalModels)?data.additionalModels:[]){const details=el('details',undefined,'od-metrics');details.append(el('summary','Качество имплантов и реставраций'));details.append(el('p','Отложенная проверка: '+(model.heldOutTest?.images??'—')+' снимков. Это не независимая клиническая проверка. Эпох в запуске: '+(model.trainingEpochs??'—')+'.','small'));const metrics=el('ul');for(const key of Array.isArray(model.classes)?model.classes:[]){const type=classes[key],row=model.heldOutTest?.classes?.[key];if(!type||!row)continue;metrics.append(el('li',type.title+': precision '+metric(row.precision)+', recall '+metric(row.recall)+'. Пропуски: '+(Number.isFinite(row.fn)?row.fn:'—')+'.'));}details.append(metrics);content.append(details);}
+    const references=[...(Array.isArray(data.source?.sources)?data.source.sources:[data.source]),...(Array.isArray(data.additionalModels)?data.additionalModels.map(m=>m.source):[])];
     for(const ref of references){if(!ref?.source)continue;let url;try{url=new URL(ref.source);}catch{continue;}if(url.protocol!=='https:'||url.hostname!=='doi.org')continue;const a=el('a','Источник данных · CC BY 4.0 · '+url.pathname.slice(1));a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';content.append(a);}
     const form=el('form'),label=el('label','Обезличенный панорамный снимок'),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.required=true;label.append(file);
     const checkLabel=el('label',undefined,'od-consent'),check=el('input');check.type='checkbox';check.required=true;checkLabel.append(check,document.createTextNode('Разрешаю временную обработку на сервере. Удалены ФИО и другие идентификаторы. Понимаю, что это исследовательский результат, непригодный для решений о здоровье.'));
@@ -45,7 +46,7 @@
       if(result.clinicalValidation!==false||result.publicDeploymentApproved!==false)throw Error('Некорректный исследовательский ответ.');
       if(!Number.isFinite(result.width)||!Number.isFinite(result.height)||result.width<1||result.height<1)throw Error('Некорректный размер результата.');
       if(!Array.isArray(result.detections))throw Error('Сервер вернул некорректный результат модели.');
-      const rows=result.detections.slice(0,30).filter(row=>Object.hasOwn(classes,row.label)&&supported.has(row.label)&&[row.x1,row.x2,row.y1,row.y2,row.conf].every(Number.isFinite)&&row.conf>=0&&row.conf<=1&&row.x1>=0&&row.y1>=0&&row.x2<=result.width&&row.y2<=result.height&&row.x2>row.x1&&row.y2>row.y1);
+      const rows=result.detections.slice(0,60).filter(row=>Object.hasOwn(classes,row.label)&&supported.has(row.label)&&[row.x1,row.x2,row.y1,row.y2,row.conf].every(Number.isFinite)&&row.conf>=0&&row.conf<=1&&row.x1>=0&&row.y1>=0&&row.x2<=result.width&&row.y2<=result.height&&row.x2>row.x1&&row.y2>row.y1);
       if(result.detections.length&&!rows.length)throw Error('Сервер вернул метки, но интерфейс не смог их отобразить. Это ошибка совместимости, а не пустой результат модели.');
       const sx=canvas.width/result.width,sy=canvas.height/result.height;
       const visibleWidth=Math.max(180,Math.min(canvas.width,output.clientWidth||form.clientWidth||innerWidth-80)),labelScale=canvas.width/visibleWidth;
@@ -53,7 +54,7 @@
       for(const [index,row]of rows.entries()){
        const type=classes[row.label],x=row.x1*sx,y=row.y1*sy,w=(row.x2-row.x1)*sx,h=(row.y2-row.y1)*sy;
        ctx.save();ctx.fillStyle=type.color;ctx.globalAlpha=.13;ctx.fillRect(x,y,w,h);ctx.restore();ctx.strokeStyle=type.color;ctx.lineWidth=Math.max(2,2*labelScale);ctx.strokeRect(x,y,w,h);
-       const text=(index+1)+'. '+type.title,font=Math.max(11,Math.round(12*labelScale)),padding=Math.max(4,4*labelScale);ctx.font='600 '+font+'px system-ui';const labelWidth=Math.min(canvas.width,ctx.measureText(text).width+padding*2),labelHeight=font+padding*2;const labelX=Math.min(Math.max(0,x),Math.max(0,canvas.width-labelWidth)),labelY=Math.max(0,Math.min(canvas.height-labelHeight,y+h+4*labelScale));ctx.fillStyle=type.color;ctx.fillRect(labelX,labelY,labelWidth,labelHeight);ctx.fillStyle='#fff';ctx.fillText(text,labelX+padding,labelY+font+2,Math.max(1,labelWidth-padding*2));
+       const text=(index+1)+'. '+(type.caption||type.title),font=Math.max(11,Math.round(12*labelScale)),padding=Math.max(4,4*labelScale);ctx.font='600 '+font+'px system-ui';const labelWidth=Math.min(canvas.width,ctx.measureText(text).width+padding*2),labelHeight=font+padding*2;const labelX=Math.min(Math.max(0,x),Math.max(0,canvas.width-labelWidth)),labelY=Math.max(0,Math.min(canvas.height-labelHeight,y+h+4*labelScale));ctx.fillStyle=type.color;ctx.fillRect(labelX,labelY,labelWidth,labelHeight);ctx.fillStyle='#fff';ctx.fillText(text,labelX+padding,labelY+font+2,Math.max(1,labelWidth-padding*2));
        const item=el('li',undefined,type.css);item.dataset.findingClass=row.label;item.append(el('strong',type.title),el('span','Неподтверждённый кандидат модели. Рамка — примерная область, не точная граница.'));list.append(item);
       }
       const legend=el('div',undefined,'od-legend');legend.setAttribute('aria-label','Расшифровка цветов');
@@ -68,7 +69,7 @@
       }else{
        canvas.setAttribute('aria-label','Исходный снимок без меток модели');
        const empty=el('section',undefined,'od-empty notice');empty.dataset.emptyDetection='';
-       empty.append(el('h4','Результат: 0 меток'),el('p','На этом снимке модель не выделила ни одной области. Это не подтверждает отсутствие кариеса: модель может пропускать изменения. Импланты эта версия не распознаёт.'));
+       empty.append(el('h4','Результат: 0 меток'),el('p','На этом снимке модель не выделила ни одной области. Это не подтверждает отсутствие кариеса: модель может пропускать изменения. '+(supported.has('implant')?'Импланты и другие объекты тоже могут быть пропущены.':'Импланты эта версия не распознаёт.')));
        output.append(canvas,empty);status.textContent='Результат модели: 0 меток. Распознавание на этом снимке не подтверждено.';
       }
      }catch(error){if(requestEpoch===epoch&&section.isConnected)status.textContent=error.name==='AbortError'?'Проверка отменена или превышено время ожидания.':error.message;}

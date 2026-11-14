@@ -23,6 +23,14 @@ class YoloXExperimentTest(unittest.TestCase):
         result=targets_for([boxes,[]],320)
         self.assertEqual(tuple(result.shape),(2,35,5))
         self.assertEqual(result[0,0].tolist(),[0,160,160,32,64]);self.assertEqual(float(result[1].sum()),0)
+    def test_five_class_head_learns_nonzero_class_ids(self):
+        torch.manual_seed(15);model=create(5);images=torch.rand(2,3,64,64)*255
+        targets=targets_for([[[3,.5,.5,.2,.2]],[[4,.3,.4,.2,.3]]],64)
+        loss=model(images,targets)['total_loss'];loss.backward()
+        self.assertTrue(torch.isfinite(loss));self.assertEqual(model.head.cls_preds[0].weight.shape[0],5)
+        self.assertTrue(torch.isfinite(model.head.cls_preds[0].weight.grad).all());model.eval()
+        with torch.no_grad():out=model(images[:1])
+        self.assertEqual(tuple(out.shape),(1,84,10))
     def test_actual_onnx_operator_parity_for_upstream_nano(self):
         import onnxruntime as ort
         torch.manual_seed(2);model=create().eval();image=torch.rand(1,3,64,64)*255

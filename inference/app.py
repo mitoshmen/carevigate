@@ -15,6 +15,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 import onnx_detector
 import tooth_mask_runtime
 from dental_detector import runtime as dental_grid_runtime
+from dental_detector import restorations_runtime
 from waitress import serve
 
 ROOT = Path(__file__).resolve().parent
@@ -153,8 +154,12 @@ def review_grid():
     if not dental_grid_runtime.available():return jsonify(error='Исследовательская модель ещё не подготовлена.'),503
     try:
         detections=dental_grid_runtime.predict(image)
+        models=[(dental_grid_runtime.metadata() or {}).get('model','Исследовательский прототип кариеса')]
+        if restorations_runtime.available():
+            detections.extend(restorations_runtime.predict(image));models.append((restorations_runtime.metadata() or {}).get('model','Исследовательские импланты и реставрации'))
+        for index,row in enumerate(detections):row['id']=str(index+1)
         return jsonify(detections=detections,width=image.width,height=image.height,
-                       model=(dental_grid_runtime.metadata() or {}).get('model','Исследовательский прототип'),clinicalValidation=False,
+                       model=' + '.join(models),models=models,clinicalValidation=False,
                        publicDeploymentApproved=False,
                        disclaimer='Экспериментальный результат только для технической проверки владельцем. Не использовать для решений о здоровье. Ошибки и пропуски ожидаемы; пустой результат не означает отсутствие кариеса.')
     except Exception as error:

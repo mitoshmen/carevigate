@@ -1,0 +1,52 @@
+{
+  "confidence": 0.3,
+  "images": 167,
+  "classes": {
+    "crown": {
+      "tp": 728,
+      "fp": 190,
+      "fn": 79,
+      "precision": 0.7930283224400871,
+      "recall": 0.9021065675340768,
+      "f1": 0.8440579710144928
+    },
+    "filling": {
+      "tp": 464,
+      "fp": 182,
+      "fn": 361,
+      "precision": 0.718266253869969,
+      "recall": 0.5624242424242424,
+      "f1": 0.6308633582596873
+    },
+    "impacted_wisdom_tooth": {
+      "tp": 64,
+      "fp": 14,
+      "fn": 20,
+      "precision": 0.8205128205128205,
+      "recall": 0.7619047619047619,
+      "f1": 0.7901234567901234
+    },
+    "implant": {
+      "tp": 110,
+      "fp": 16,
+      "fn": 13,
+      "precision": 0.873015873015873,
+      "recall": 0.8943089430894309,
+      "f1": 0.8835341365461847
+    },
+    "root_canal_treatment": {
+      "tp": 118,
+      "fp": 107,
+      "fn": 290,
+      "precision": 0.5244444444444445,
+      "recall": 0.28921568627450983,
+      "f1": 0.37282780410742494
+    }
+  },
+  "macro_f1": 0.7042813453435827,
+  "iou": 0.5,
+  "max_detections": 30,
+  "split": "test",
+  "selection": "epoch and threshold fixed on validation before test",
+  "clinical_validation": false
+}

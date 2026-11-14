@@ -27,3 +27,16 @@ python -m inference.yolox_experiment.compare --data /local/mixed-caries/manifest
 ```
 
 Рядом с исходным checkpoint должен быть его `training.json` с происхождением весов. Выбор эпохи и порога идёт по среднему F1 двух источников на validation. Если улучшения относительно исходного checkpoint нет, новый `research.pt` не создаётся. Для проверки test используются заранее зафиксированные пороги: исходная действующая версия — 0,2, кандидат — порог из validation. Новые test-снимки PanoraDent не входят в обучение; отсутствие идентификаторов пациентов не позволяет называть их независимой клинической проверкой. Отключать ограничения для пациентов автоматически нельзя.
+
+## Импланты, коронки, пломбы, каналы и зубы мудрости
+
+Отдельная пяти-классовая модель использует фактическую поставку Başkent v1, DOI 10.6084/m9.figshare.32846093.v1, CC BY 4.0. Карточка описывает шесть классов, но в ZIP только пять; кариес обслуживает прежняя отдельная модель. Полный протокол и ограничения: `docs/IMPLANT-TRAINING-2026-11-14-RU.md`.
+
+```bash
+python scripts/prepare_baskent_restorations.py --archive /local/baskent.zip --record /local/figshare-v1.json --prior-data /local/mixed-caries/manifest.json --output /local/baskent
+python -m inference.yolox_experiment.train_restorations --data /local/baskent/manifest.json --warm-start /local/yolox-expanded/research.pt --output /local/restorations --epochs 6 --threads 2
+python -m inference.yolox_experiment.export_restorations --data /local/baskent/manifest.json --run /local/restorations --warm-training /local/yolox-expanded/training.json --output /local/restorations-export
+python -m inference.yolox_experiment.check_restorations_serving --data /local/baskent/manifest.json --model /local/restorations-export --output /local/restorations/serving.json
+```
+
+Используйте первичную карточку Figshare версии 1 и проверьте контрольную сумму архива. Порог и эпоха выбираются на validation. Декодирование YOLOX поддерживает классовый NMS; одинаковые области разных классов не подавляются друг другом. Веб-адаптер `dental_detector/restorations_runtime.py` проверяет архитектуру, фиксированный список классов, SHA-256 и флаги owner-only/nonclinical. Исходный кариеcный адаптер остаётся совместим с одним классом. Для подключения используются две ONNX-модели, исходные снимки с приложением не распространяются.
