@@ -15,3 +15,15 @@ python -m inference.yolox_experiment.evaluate --data /local/dental/manifest.json
 Для экспорта: `python -m inference.yolox_experiment.export --data ... --weights ... --training ... --calibration ... --test-report ... --output ...`. Экспорт сопоставляется с PyTorch на 12 изображениях. На сайте работает только ONNX Runtime; YOLOX/PyTorch не импортируются веб-процессом. Вход отличается от Grid: **BGR 0..255**, с растяжением до квадратного входа. Это учитывается в адаптере runtime.py.
 
 Веб-просмотр остаётся закрытым для владельца. Красные рамки подписаны «Подозрение на кариес». Имплантов в этом наборе нет: зелёная легенда и рамки не выводятся. Пустой результат явно показывает 0 меток без легенды.
+
+## Дополнительные данные PanoraDent
+
+Набор и права: `docs/DATASET-EXPANSION-2026-11-14-RU.md`. Только рамки кариеса; готовые веса сторонних стоматологических детекторов не импортируются.
+
+```bash
+python scripts/prepare_panora_expansion.py --archive /local/PanoraDent_DiB_v1.zip --base /local/dentalopg/manifest.json --output /local/mixed-caries
+python -m inference.yolox_experiment.finetune --data /local/mixed-caries/manifest.json --warm-start /local/yolox-run/research.pt --output /local/yolox-expanded --epochs 8
+python -m inference.yolox_experiment.compare --data /local/mixed-caries/manifest.json --incumbent /local/yolox-run/research.pt --candidate /local/yolox-expanded/research.pt --output /local/yolox-expanded/comparison.json
+```
+
+Рядом с исходным checkpoint должен быть его `training.json` с происхождением весов. Выбор эпохи и порога идёт по среднему F1 двух источников на validation. Если улучшения относительно исходного checkpoint нет, новый `research.pt` не создаётся. Для проверки test используются заранее зафиксированные пороги: исходная действующая версия — 0,2, кандидат — порог из validation. Новые test-снимки PanoraDent не входят в обучение; отсутствие идентификаторов пациентов не позволяет называть их независимой клинической проверкой. Отключать ограничения для пациентов автоматически нельзя.

@@ -34,7 +34,8 @@ def main():
         tp,fp,fn=counts['tp'],counts['fp'],counts['fn']
         rows.append({'confidence':threshold,**counts,'precision':tp/(tp+fp) if tp+fp else 0,'recall':tp/(tp+fn) if tp+fn else 0,'f1':2*tp/(2*tp+fp+fn) if 2*tp+fp+fn else 0})
     selected=max(rows,key=lambda x:(x['f1'],x['precision'],x['confidence']))
-    report={'split':args.split,'images':len(dataset),'iou':.5,'max_detections':30,'thresholds':rows,'selected_confidence':selected['confidence'],'selection':'maximum validation F1; regression threshold fixed before evaluation','clinical_validation':False,'deployment_approved':False,'regression_set_previously_used':args.split=='test'}
+    selection='maximum validation F1' if args.confidence is None else 'provided threshold fixed before this evaluation; see training record for validation selection'
+    report={'split':args.split,'images':len(dataset),'iou':.5,'max_detections':30,'thresholds':rows,'selected_confidence':selected['confidence'],'selection':selection,'clinical_validation':False,'deployment_approved':False,'regression_set_previously_used':args.split=='test'}
     if args.split=='test':report.update({'confidence':selected['confidence'],'classes':{'suspected_caries':{k:v for k,v in selected.items() if k!='confidence'}}})
     args.output.write_text(json.dumps(report,indent=2));print(json.dumps(selected))
 

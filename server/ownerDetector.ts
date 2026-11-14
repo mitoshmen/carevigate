@@ -12,7 +12,8 @@ export function researchSummary(){
     const m=JSON.parse(readFileSync(path.join(folder,'research.json'),'utf8'));
     if(m.owner_research_preview_only!==true||m.public_deployment_approved!==false)return {available:false};
     return {available:true,model:m.model,clinicalValidation:false,publicDeploymentApproved:false,
-      classes:['suspected_caries'],source:m.source,heldOutTest:m.held_out_test,trainingEpochs:m.training_epochs};
+      classes:['suspected_caries'],source:m.source,heldOutTest:m.serving_held_out_test||m.held_out_test,trainingEpochs:m.training_epochs,
+      evaluationProtocol:m.data_expansion?'Смешанная выборка: DentalOPG уже использовался для сравнения версий; PanoraDent отложен от этого обучения. Независимость пациентов не подтверждена.':undefined};
   }catch{return {available:false};}
 }
 export function registerOwnerDetector(app:Express,authorized:(r:Request)=>boolean,sameOrigin:(r:Request,s:Response)=>boolean,

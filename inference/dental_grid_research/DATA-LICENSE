@@ -291,3 +291,21 @@ Section 8 -- Interpretation.
 
 Creative Commons is not a party to its public licenses. Notwithstanding,
 Creative Commons may be contacted at creativecommons.org.
+
+
+# PanoraDent v1 attribution and archive licence
+
+PanoraDent v1 dataset
+Copyright (c) 2026 The PanoraDent authors
+
+The dataset (images, annotations, structured findings, metadata and documentation) is licensed under the
+Creative Commons Attribution 4.0 International License (CC BY 4.0).
+
+You are free to share and adapt the material for any purpose, provided you give appropriate credit,
+provide a link to the licence, and indicate if changes were made.
+
+Full licence text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+The scripts in code/ are released under the MIT License.
+
+Authors and modifications: see SOURCE.md.
