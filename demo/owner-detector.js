@@ -15,6 +15,8 @@
     if(!data.available){content.append(el('p','Веса ещё обучаются или не прошли техническую проверку.'));return;}
     const guide=el('a','Отчёт об обучении и лицензиях');guide.href='/downloads/Dental-X-AI-own-detector.html';guide.target='_blank';guide.rel='noopener';content.append(guide);const modelReview=el('a','Проверка GitHub-моделей и лицензий');modelReview.href='/downloads/Dental-X-AI-model-review.html';modelReview.target='_blank';modelReview.rel='noopener';content.append(modelReview);
     content.append(el('h4',data.model));const test=data.heldOutTest?.classes?.suspected_caries;
+    const missed=Number.isFinite(test?.fn)?test.fn:null,total=missed!==null&&Number.isFinite(test?.tp)?missed+test.tp:null;
+    content.querySelector('.notice').textContent='Модель пока не готова к надёжному распознаванию.'+(total?' На проверке она пропустила '+missed+' из '+total+' размеченных областей.':'')+' Это тест разработки, а не готовый анализ снимка. Не используйте результат для решений о здоровье.';
     content.append(el('p','Фиксированная проверочная выборка: '+(data.heldOutTest?.images??'—')+' снимков; precision '+metric(test?.precision)+', recall '+metric(test?.recall)+'. Это метрики рамок при IoU 0,5 на одном наборе, не вероятность болезни и не независимая клиническая проверка. Набор уже использовался для предыдущей версии.','small'));
     const supported=new Set(Array.isArray(data.classes)?data.classes:['suspected_caries']);
     content.append(el('p','Эпох стоматологического обучения: '+data.trainingEpochs+'. '+(supported.has('implant')?'Имплант — отдельный класс модели.':'Импланты этой моделью не распознаются.'),'small'));
@@ -41,7 +43,9 @@
       const result=await response.json();if(!response.ok)throw Error(result.error||'Не удалось выполнить проверку.');if(requestEpoch!==epoch||!section.isConnected)return;
       if(result.clinicalValidation!==false||result.publicDeploymentApproved!==false)throw Error('Некорректный исследовательский ответ.');
       if(!Number.isFinite(result.width)||!Number.isFinite(result.height)||result.width<1||result.height<1)throw Error('Некорректный размер результата.');
-      const rows=(Array.isArray(result.detections)?result.detections:[]).slice(0,30).filter(row=>Object.hasOwn(classes,row.label)&&supported.has(row.label)&&[row.x1,row.x2,row.y1,row.y2,row.conf].every(Number.isFinite)&&row.conf>=0&&row.conf<=1&&row.x1>=0&&row.y1>=0&&row.x2<=result.width&&row.y2<=result.height&&row.x2>row.x1&&row.y2>row.y1);
+      if(!Array.isArray(result.detections))throw Error('Сервер вернул некорректный результат модели.');
+      const rows=result.detections.slice(0,30).filter(row=>Object.hasOwn(classes,row.label)&&supported.has(row.label)&&[row.x1,row.x2,row.y1,row.y2,row.conf].every(Number.isFinite)&&row.conf>=0&&row.conf<=1&&row.x1>=0&&row.y1>=0&&row.x2<=result.width&&row.y2<=result.height&&row.x2>row.x1&&row.y2>row.y1);
+      if(result.detections.length&&!rows.length)throw Error('Сервер вернул метки, но интерфейс не смог их отобразить. Это ошибка совместимости, а не пустой результат модели.');
       const sx=canvas.width/result.width,sy=canvas.height/result.height;
       const visibleWidth=Math.max(180,Math.min(canvas.width,output.clientWidth||form.clientWidth||innerWidth-80)),labelScale=canvas.width/visibleWidth;
       const list=el('ol',undefined,'od-findings');
@@ -52,10 +56,20 @@
        const item=el('li',undefined,type.css);item.dataset.findingClass=row.label;item.append(el('strong',type.title),el('span','Неподтверждённый кандидат модели. Рамка — примерная область, не точная граница.'));list.append(item);
       }
       const legend=el('div',undefined,'od-legend');legend.setAttribute('aria-label','Расшифровка цветов');
-      for(const [key,type]of Object.entries(classes)){
-       const item=el('span',undefined,'od-legend-item '+type.css+(supported.has(key)?'':' od-inactive'));const dot=el('span',undefined,'od-swatch');dot.setAttribute('aria-hidden','true');item.append(dot,document.createTextNode(type.title+(supported.has(key)?'':' — пока не обучено')));legend.append(item);
+      for(const [key,type]of Object.entries(classes).filter(([key])=>rows.some(row=>row.label===key))){
+       const item=el('span',undefined,'od-legend-item '+type.css);const dot=el('span',undefined,'od-swatch');dot.setAttribute('aria-hidden','true');item.append(dot,document.createTextNode(type.title));legend.append(item);
       }
-      canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Пронумерованные неподтверждённые кандидаты модели; описание под снимком');output.append(canvas,legend,el('p','Цвет обозначает тип кандидата, а не тяжесть заболевания или подтверждение диагноза.','small'),rows.length?list:el('p','Модель не выдала рамок. Это не исключает кариес или другие проблемы.'),el('p',result.disclaimer,'notice'));status.textContent='Исследовательская проверка завершена. Снимок не сохранён в аккаунте.';
+      canvas.setAttribute('role','img');
+      if(rows.length){
+       canvas.setAttribute('aria-label','Пронумерованные неподтверждённые кандидаты модели; описание под снимком');
+       output.append(canvas,legend,el('p','Цвет обозначает тип кандидата, а не тяжесть заболевания или подтверждение диагноза.','small'),list,el('p',result.disclaimer,'notice'));
+       status.textContent='Модель выдала '+rows.length+' неподтверждённых меток. Снимок не сохранён в аккаунте.';
+      }else{
+       canvas.setAttribute('aria-label','Исходный снимок без меток модели');
+       const empty=el('section',undefined,'od-empty notice');empty.dataset.emptyDetection='';
+       empty.append(el('h4','Результат: 0 меток'),el('p','На этом снимке модель не выделила ни одной области. Это не подтверждает отсутствие кариеса: модель может пропускать изменения. Импланты эта версия не распознаёт.'));
+       output.append(canvas,empty);status.textContent='Результат модели: 0 меток. Распознавание на этом снимке не подтверждено.';
+      }
      }catch(error){if(requestEpoch===epoch&&section.isConnected)status.textContent=error.name==='AbortError'?'Проверка отменена или превышено время ожидания.':error.message;}
      finally{clearTimeout(timer);bitmap?.close();if(requestEpoch===epoch)submit.disabled=false;}
     };
