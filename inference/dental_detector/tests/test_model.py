@@ -75,6 +75,14 @@ class DetectorTest(unittest.TestCase):
             (root/'1.png').write_bytes((root/'0.png').read_bytes())
             with self.assertRaisesRegex(ValueError,'duplicate image'):read()
 
+    def test_hard_negative_mining_focuses_on_highest_background_errors(self):
+        raw=torch.full((1,4,4,2,6),-8.,requires_grad=True)
+        target=torch.zeros((1,4,4,2,6))
+        with torch.no_grad():raw[0,0,0,0,4]=8
+        loss=detection_loss(raw,target,hard_negative_ratio=3);loss.backward()
+        self.assertTrue(torch.isfinite(loss))
+        self.assertGreater(float(raw.grad[0,0,0,0,4]),float(raw.grad[0,3,3,1,4]))
+
     def test_evaluation_keeps_ground_truth_that_exceeds_grid_capacity(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)

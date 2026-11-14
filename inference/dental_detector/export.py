@@ -40,11 +40,12 @@ def main():
             expected=model(x).numpy();actual=session.run(None,{'image':x.numpy()})[0]
             if not np.allclose(expected,actual,rtol=1e-4,atol=1e-4):raise ValueError('ONNX parity failed')
             worst=max(worst,float(np.max(np.abs(expected-actual))))
-    manifest={'model':'Dental X Grid — caries research v1','architecture':'dental-grid-v0',
+    manifest={'model':training.get('model_name','Dental X Grid — caries research v1'),'architecture':'dental-grid-v0',
               'initialization':'random','uses_ultralytics':False,'classes':ck['classes'],'input_size':ck['size'],
               'sha256':hashlib.sha256(file.read_bytes()).hexdigest(),'confidence':confidence,'nms_iou':.45,'max_detections':30,
               'source':training['rights'],'validation':calibration,'held_out_test':test,
-              'training_epochs':len(training['history']),'best_epoch':ck['epoch'],
+              'training_epochs':training.get('training_epochs_total',len(training['history'])),'best_epoch':ck['epoch'],
+              'continued_from':training.get('origin'),'hard_negative_ratio':training.get('hard_negative_ratio',0),
               'weights_license':'CC-BY-4.0','held_out_export_parity_images':min(12,len(dataset)),
               'onnx_max_absolute_difference':worst,'clinical_validation':False,
               'public_deployment_approved':False,'owner_research_preview_only':True,

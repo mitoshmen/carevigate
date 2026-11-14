@@ -154,7 +154,7 @@ def review_grid():
     try:
         detections=dental_grid_runtime.predict(image)
         return jsonify(detections=detections,width=image.width,height=image.height,
-                       model='Dental X Grid — исследовательский прототип',clinicalValidation=False,
+                       model=(dental_grid_runtime.metadata() or {}).get('model','Исследовательский прототип'),clinicalValidation=False,
                        publicDeploymentApproved=False,
                        disclaimer='Экспериментальный результат только для технической проверки владельцем. Не использовать для решений о здоровье. Ошибки и пропуски ожидаемы; пустой результат не означает отсутствие кариеса.')
     except Exception as error:

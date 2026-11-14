@@ -1,9 +1,11 @@
-# Dental X Grid — research-only weights
+# Active research detector — YOLOX Nano
 
-Own weights trained from random initialization, code MIT, weights CC BY 4.0. No Ultralytics code or pretrained weights used. This is not an official YOLO release.
+Architecture, original code and official COCO base checkpoint: Megvii-BaseDetection/YOLOX, Apache 2.0. Copyright Megvii Inc. and affiliates. Source commit 6ddff4824372906469a7fae2dc3206c7aa4bbaee. Full source/license and modifications are preserved in inference/vendor_yolox.
 
-Training data: Sakibul Hasan Chowdhury and Md. Shohel Arman, DentalOPG-1550 v3, https://doi.org/10.17632/rtt726b26d.3 , CC BY 4.0. Source archive SHA-256: 5a72279c4ff45cb9ef1922097c53e2159a1843dd44358bf453b4c1d1a80369cf . Changes: selected caries class, polygon-to-box conversion, pseudonymous regrouping and new train/validation/test splits, metadata removal and re-encoding. Original image files and patient-bearing filenames are not distributed here.
+Official checkpoint SHA-256: cd28f55fbbc1829f99d9ac9b38a16d259a22889739c8728ea877610201feff7b. The Model Zoo links the official checkpoint under the repository distribution. Newly fine-tuned weights retain Apache-2.0; the original COCO metrics are not dental metrics.
 
-24 epochs CPU, best checkpoint epoch 18; threshold selected on validation only. Held-out 240-image test at IoU 0.5: TP 27, FP 4229, FN 237; precision 0.6344%, recall 10.2273%. These results are poor. This model is NOT suitable for patient-facing detection or health decisions. Implants are not detected. Patient grouping was inferred from source metadata, not clinically verified.
+Dental fine-tuning data: Sakibul Hasan Chowdhury and Md. Shohel Arman, DentalOPG-1550 v3, https://doi.org/10.17632/rtt726b26d.3 , CC BY 4.0; full data license retained in DATA-LICENSE. Original archive SHA-256: 5a72279c4ff45cb9ef1922097c53e2159a1843dd44358bf453b4c1d1a80369cf. Changes: caries class selection, polygon-to-box conversion, pseudonymous regrouping, metadata removal and re-encoding. Original patient-bearing filenames and radiographs are not redistributed here.
 
-ONNX export checked against PyTorch on random inputs and 12 held-out images, max absolute output difference 1.8835067749023438e-05. This is numerical parity, not clinical validation. Weights are available for technical research, exclusively in the website owner preview; public detection is disabled.
+Fine-tuned 10 epochs, best epoch 8, input BGR 0..255 at 320 square. Selected on validation F1 among the old grid, hard-negative grid and YOLOX experiment. On the fixed, previously used 240-image regression set: TP 54, FP 82, FN 210; precision 39.7059%, recall 20.4545%. Confidence threshold .2 was chosen only on validation; score is not a disease probability. These results are NOT suitable for patient-facing detection or health decisions. Only caries candidates are supported; implants are not detected. Patient grouping was inferred, not clinically verified.
+
+The model is available only in the authenticated owner research preview. Public patient detection remains disabled. No Ultralytics code or weights are used in this artifact.

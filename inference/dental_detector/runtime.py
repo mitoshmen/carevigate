@@ -4,6 +4,7 @@ import hashlib,json,threading
 from pathlib import Path
 import numpy as np
 from PIL import Image
+from .yolox_postprocess import decode as decode_yolox
 
 ROOT=Path(__file__).resolve().parent.parent/'dental_grid_research'
 _session=None
@@ -14,12 +15,13 @@ _lock=threading.Lock()
 def metadata():
     try:
         manifest=json.loads((ROOT/'research.json').read_text())
-        if manifest.get('architecture')!='dental-grid-v0' or manifest.get('classes')!=['suspected_caries']:
+        if manifest.get('architecture') not in ['dental-grid-v0','yolox-nano-caries-v1'] or manifest.get('classes')!=['suspected_caries']:
             return None
         if manifest.get('public_deployment_approved') is not False or manifest.get('owner_research_preview_only') is not True:
             return None
         if not isinstance(manifest.get('input_size'),int) or manifest['input_size'] not in range(64,641,16):return None
-        if not .05<=manifest.get('confidence',0)<=1:return None
+        minimum=.001 if manifest.get('architecture')=='yolox-nano-caries-v1' else .05
+        if not minimum<=manifest.get('confidence',0)<=1:return None
         if manifest.get('clinical_validation') is not False or manifest.get('max_detections')!=30:return None
         if not isinstance(manifest.get('nms_iou'),(int,float)) or not 0<=manifest['nms_iou']<=1:return None
         if hashlib.sha256((ROOT/'research.onnx').read_bytes()).hexdigest()!=manifest.get('sha256'):return None
@@ -65,9 +67,14 @@ def predict(image):
             _session=ort.InferenceSession(str(ROOT/'research.onnx'),sess_options=options,providers=['CPUExecutionProvider'])
             _manifest=manifest
         size=_manifest['input_size']
-        tensor=np.asarray(image.convert('RGB').resize((size,size),Image.Resampling.BILINEAR),dtype=np.float32).transpose(2,0,1)[None]/255
+        pixels=np.asarray(image.convert('RGB').resize((size,size),Image.Resampling.BILINEAR),dtype=np.float32)
+        is_yolox=_manifest['architecture']=='yolox-nano-caries-v1'
+        tensor=(pixels[:,:,::-1] if is_yolox else pixels/255).transpose(2,0,1)[None]
         raw=_session.run(None,{'image':np.ascontiguousarray(tensor)})[0]
-        rows=decode_numpy(raw,_manifest['confidence'],_manifest['nms_iou'])
+        if is_yolox:
+            rows=[(r['score'],r['box']) for r in decode_yolox(raw,size,_manifest['confidence'],_manifest['nms_iou'])]
+        else:
+            rows=decode_numpy(raw,_manifest['confidence'],_manifest['nms_iou'])
     width,height=image.size
     return [{'id':str(i+1),'label':'suspected_caries','conf':round(score,4),
              'x1':round(box[0]*width),'y1':round(box[1]*height),'x2':round(box[2]*width),'y2':round(box[3]*height)}

@@ -1,14 +1,13 @@
 {
-  "model": "Dental X Grid \u2014 caries research v1",
-  "architecture": "dental-grid-v0",
-  "initialization": "random",
-  "uses_ultralytics": false,
+  "model": "YOLOX Nano \u2014 caries research",
+  "architecture": "yolox-nano-caries-v1",
+  "input_size": 320,
+  "input_preprocessing": "BGR 0..255 stretch",
   "classes": [
     "suspected_caries"
   ],
-  "input_size": 256,
-  "sha256": "24acfb45876ea2bc0fbe5d7a00a896b5694b3bfc11f7740028ee07d6ef2c16fb",
-  "confidence": 0.9,
+  "sha256": "0032f552dfa48fa1c652aed590519ca78772db11f9c56e80fe8084d17998f64a",
+  "confidence": 0.2,
   "nms_iou": 0.45,
   "max_detections": 30,
   "source": {
@@ -22,137 +21,203 @@
     "source": "https://doi.org/10.17632/rtt726b26d.3",
     "archive_sha256": "5a72279c4ff45cb9ef1922097c53e2159a1843dd44358bf453b4c1d1a80369cf"
   },
+  "source_code": "https://github.com/Megvii-BaseDetection/YOLOX/tree/6ddff4824372906469a7fae2dc3206c7aa4bbaee",
+  "code_license": "Apache-2.0",
+  "weights_license": "Apache-2.0",
+  "base_pretrained_sha256": "cd28f55fbbc1829f99d9ac9b38a16d259a22889739c8728ea877610201feff7b",
+  "training_epochs": 10,
+  "best_epoch": 8,
   "validation": {
     "split": "validation",
     "images": 234,
     "iou": 0.5,
+    "max_detections": 30,
     "thresholds": [
       {
+        "confidence": 0.005,
+        "tp": 126,
+        "fp": 2344,
+        "fn": 156,
+        "precision": 0.05101214574898785,
+        "recall": 0.44680851063829785,
+        "f1": 0.09156976744186046
+      },
+      {
+        "confidence": 0.01,
+        "tp": 116,
+        "fp": 1355,
+        "fn": 166,
+        "precision": 0.07885791978246091,
+        "recall": 0.41134751773049644,
+        "f1": 0.13234455219623503
+      },
+      {
+        "confidence": 0.02,
+        "tp": 109,
+        "fp": 750,
+        "fn": 173,
+        "precision": 0.12689173457508732,
+        "recall": 0.38652482269503546,
+        "f1": 0.19106047326906223
+      },
+      {
+        "confidence": 0.05,
+        "tp": 92,
+        "fp": 337,
+        "fn": 190,
+        "precision": 0.21445221445221446,
+        "recall": 0.3262411347517731,
+        "f1": 0.2587904360056259
+      },
+      {
         "confidence": 0.1,
-        "tp": 18,
-        "fp": 7002,
-        "fn": 264,
-        "precision": 0.002564102564102564,
-        "recall": 0.06382978723404255,
-        "f1": 0.0049301561216105174
+        "tp": 81,
+        "fp": 189,
+        "fn": 201,
+        "precision": 0.3,
+        "recall": 0.2872340425531915,
+        "f1": 0.29347826086956524
       },
       {
         "confidence": 0.2,
-        "tp": 18,
-        "fp": 7002,
-        "fn": 264,
-        "precision": 0.002564102564102564,
-        "recall": 0.06382978723404255,
-        "f1": 0.0049301561216105174
+        "tp": 65,
+        "fp": 90,
+        "fn": 217,
+        "precision": 0.41935483870967744,
+        "recall": 0.23049645390070922,
+        "f1": 0.2974828375286041
       },
       {
         "confidence": 0.3,
-        "tp": 18,
-        "fp": 7002,
-        "fn": 264,
-        "precision": 0.002564102564102564,
-        "recall": 0.06382978723404255,
-        "f1": 0.0049301561216105174
+        "tp": 53,
+        "fp": 54,
+        "fn": 229,
+        "precision": 0.4953271028037383,
+        "recall": 0.1879432624113475,
+        "f1": 0.27249357326478146
       },
       {
         "confidence": 0.35,
-        "tp": 18,
-        "fp": 6998,
-        "fn": 264,
-        "precision": 0.002565564424173318,
-        "recall": 0.06382978723404255,
-        "f1": 0.004932858317347218
+        "tp": 42,
+        "fp": 38,
+        "fn": 240,
+        "precision": 0.525,
+        "recall": 0.14893617021276595,
+        "f1": 0.23204419889502761
       },
       {
         "confidence": 0.4,
-        "tp": 18,
-        "fp": 6992,
-        "fn": 264,
-        "precision": 0.0025677603423680455,
-        "recall": 0.06382978723404255,
-        "f1": 0.004936917169500823
+        "tp": 36,
+        "fp": 27,
+        "fn": 246,
+        "precision": 0.5714285714285714,
+        "recall": 0.1276595744680851,
+        "f1": 0.20869565217391303
       },
       {
         "confidence": 0.5,
-        "tp": 18,
-        "fp": 6924,
-        "fn": 264,
-        "precision": 0.0025929127052722557,
-        "recall": 0.06382978723404255,
-        "f1": 0.0049833887043189366
+        "tp": 22,
+        "fp": 11,
+        "fn": 260,
+        "precision": 0.6666666666666666,
+        "recall": 0.07801418439716312,
+        "f1": 0.13968253968253969
       },
       {
         "confidence": 0.6,
-        "tp": 18,
-        "fp": 6678,
-        "fn": 264,
-        "precision": 0.002688172043010753,
-        "recall": 0.06382978723404255,
-        "f1": 0.005159071367153913
+        "tp": 9,
+        "fp": 2,
+        "fn": 273,
+        "precision": 0.8181818181818182,
+        "recall": 0.031914893617021274,
+        "f1": 0.06143344709897611
       },
       {
         "confidence": 0.7,
-        "tp": 18,
-        "fp": 6088,
-        "fn": 264,
-        "precision": 0.002947920078611202,
-        "recall": 0.06382978723404255,
-        "f1": 0.005635566687539136
+        "tp": 0,
+        "fp": 0,
+        "fn": 282,
+        "precision": 0,
+        "recall": 0.0,
+        "f1": 0.0
       },
       {
         "confidence": 0.8,
-        "tp": 18,
-        "fp": 5266,
-        "fn": 264,
-        "precision": 0.0034065102195306586,
-        "recall": 0.06382978723404255,
-        "f1": 0.0064678404599353215
+        "tp": 0,
+        "fp": 0,
+        "fn": 282,
+        "precision": 0,
+        "recall": 0.0,
+        "f1": 0.0
       },
       {
         "confidence": 0.9,
-        "tp": 17,
-        "fp": 4127,
-        "fn": 265,
-        "precision": 0.004102316602316602,
-        "recall": 0.06028368794326241,
-        "f1": 0.0076818798011748755
+        "tp": 0,
+        "fp": 0,
+        "fn": 282,
+        "precision": 0,
+        "recall": 0.0,
+        "f1": 0.0
       }
     ],
-    "selected_confidence": 0.9,
-    "selection": "highest validation F1, then precision, then confidence",
+    "selected_confidence": 0.2,
+    "selection": "maximum validation F1; regression threshold fixed before evaluation",
     "clinical_validation": false,
-    "deployment_approved": false
+    "deployment_approved": false,
+    "regression_set_previously_used": false
   },
   "held_out_test": {
     "split": "test",
     "images": 240,
     "iou": 0.5,
-    "confidence": 0.9,
+    "max_detections": 30,
+    "thresholds": [
+      {
+        "confidence": 0.2,
+        "tp": 54,
+        "fp": 82,
+        "fn": 210,
+        "precision": 0.39705882352941174,
+        "recall": 0.20454545454545456,
+        "f1": 0.27
+      }
+    ],
+    "selected_confidence": 0.2,
+    "selection": "maximum validation F1; regression threshold fixed before evaluation",
+    "clinical_validation": false,
+    "deployment_approved": false,
+    "regression_set_previously_used": true,
+    "confidence": 0.2,
     "classes": {
       "suspected_caries": {
-        "tp": 27,
-        "fp": 4229,
-        "fn": 237,
-        "precision": 0.006343984962406015,
-        "recall": 0.10227272727272728
+        "tp": 54,
+        "fp": 82,
+        "fn": 210,
+        "precision": 0.39705882352941174,
+        "recall": 0.20454545454545456,
+        "f1": 0.27
       }
-    },
-    "max_detections": 30,
-    "clinical_validation": false,
-    "deployment_approved": false
+    }
   },
-  "training_epochs": 24,
-  "best_epoch": 18,
-  "weights_license": "CC-BY-4.0",
+  "onnx_max_absolute_difference": 0.0145263671875,
   "held_out_export_parity_images": 12,
-  "onnx_max_absolute_difference": 1.8835067749023438e-05,
   "clinical_validation": false,
   "public_deployment_approved": false,
   "owner_research_preview_only": true,
   "limitations": [
-    "Single-source retrospective dataset; not externally or clinically validated.",
-    "Only suspected caries is annotated in this model; implants are not detected.",
-    "Patient grouping inferred from source metadata; independence is not guaranteed.",
-    "False positives and missed lesions are expected. Score is not a disease probability."
-  ]
+    "Caries-only research model; implants are not supported.",
+    "Fixed regression images were already used for earlier experiments; not a new external test.",
+    "Patient grouping inferred from source metadata; independence not guaranteed.",
+    "Score is not a disease probability; false positives and missed lesions are expected."
+  ],
+  "serving_pipeline_regression": {
+    "images": 240,
+    "tp": 54,
+    "fp": 82,
+    "fn": 210,
+    "torch_imported": false,
+    "elapsed_seconds": 5.218,
+    "clinical_validation": false,
+    "coordinate_rounding": "whole-pixel output as served"
+  }
 }

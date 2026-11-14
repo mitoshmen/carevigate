@@ -64,11 +64,22 @@ def encode_targets(boxes, height, width, classes, device='cpu'):
     return target
 
 
-def detection_loss(raw, target):
+def detection_loss(raw, target, hard_negative_ratio=0):
     positive = target[...,4] > 0
     obj = F.binary_cross_entropy_with_logits(raw[...,4], target[...,4], reduction='none')
     # Balance a very large background grid against the few positive cells.
-    object_loss = obj[~positive].mean() if (~positive).any() else raw.sum()*0
+    if hard_negative_ratio:
+        # BSD-3-Clause Torchvision SSD hard-negative-sampling principle;
+        # independently adapted for this grid. See third_party/SOURCE.md.
+        selected = []
+        for batch in range(len(raw)):
+            background = obj[batch][~positive[batch]]
+            count = min(len(background), max(16, int(positive[batch].sum()) * hard_negative_ratio))
+            if count:
+                selected.append(background.topk(count).values)
+        object_loss = torch.cat(selected).mean() if selected else raw.sum()*0
+    else:
+        object_loss = obj[~positive].mean() if (~positive).any() else raw.sum()*0
     if not positive.any():
         return object_loss
     object_loss = object_loss + obj[positive].mean()
