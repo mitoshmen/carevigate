@@ -79,7 +79,7 @@
       document.body.append(dialog);
     }
     const current = generation;
-    dialog.innerHTML = `<header class="image-review-heading"><div><span class="eyebrow">Dental X AI</span><h2 id="image-review-title">Наблюдения по изображению</h2></div><button type="button" class="icon-button" data-image-close aria-label="Закрыть">×</button></header><p class="image-review-note">${esc(disclaimer)}</p><p>При сильном отёке, затруднении дыхания или глотания не ждите ответа ИИ — обратитесь за экстренной помощью.</p><button type="button" class="button secondary full" data-user-detector>Рамки на рентгене · импланты и реставрации</button><p class="small">Экспериментальный режим для вошедших пользователей. Показывает кандидаты модели, не диагноз.</p><form id="image-review-form"><label>Тип изображения<select class="input" name="kind"><option value="photo">Обычное фото зубов</option><option value="panoramic">Панорамный рентген зубов</option></select></label><label data-image-engine-wrap hidden>Метод<select class="input" name="engine"><option value="visual">Визуальное описание ИИ</option><option value="tooth_mask">Авторазметка зубных областей · локально</option><option value="research_yolo">YOLO · исследовательская разметка</option></select></label><p class="small" data-image-method-note>Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов.</p><label>Изображение<input class="input" type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><p class="small">До 12 МБ и 12 Мп. Перед отправкой уберите ФИО, подписи и лицо — оставьте только нужную область. Метаданные файла удаляются при подготовке, но надписи внутри снимка остаются.</p><div class="image-review-preview" hidden><img alt="Предпросмотр выбранного изображения"><img class="image-review-mask" alt="Автоматическая маска предполагаемых зубных областей" hidden><svg aria-label="Исследовательские метки модели" hidden></svg><div class="image-pain-points"></div></div><fieldset class="image-pain-controls" hidden><legend>Где беспокоит — ваши отметки</legend><label><input type="checkbox" data-pain-mode>Отмечать место боли на изображении</label><p class="small">Включите и нажмите на нужное место. Эти оранжевые отметки сделаны вами, а не ИИ. По снимку нельзя определить, где болит. Можно поставить до 10 отметок.</p><button type="button" class="button secondary" data-pain-clear>Очистить отметки</button><label>Что беспокоит<textarea class="input" data-pain-note maxlength="600" placeholder="Например: болит при жевании второй день"></textarea></label><button type="button" class="button secondary" data-pain-download>Скачать мои жалобы</button><p data-pain-status role="status"></p><p class="small">Жалобы остаются в этом окне и не отправляются ИИ или врачу. При закрытии окна они удаляются.</p></fieldset><label class="image-review-consent"><input type="checkbox" name="consent" required>Разрешаю обработать своё изображение на сервере Dental X AI. Изображение и результат не сохраняются в аккаунте.</label><label class="image-review-consent" data-image-cloud-wrap><input type="checkbox" name="cloudConsent" required>Согласен передать подготовленное изображение сервису Google AI для визуального описания. Не загружаю чужие данные без разрешения. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></label><button class="button full" type="submit" disabled>Получить наблюдения</button></form><p data-image-status role="status" aria-live="polite"></p><section data-image-result hidden></section>`;
+    dialog.innerHTML = `<header class="image-review-heading"><div><span class="eyebrow">Dental X AI</span><h2 id="image-review-title">Наблюдения по изображению</h2></div><button type="button" class="icon-button" data-image-close aria-label="Закрыть">×</button></header><p class="image-review-note">${esc(disclaimer)}</p><p>При сильном отёке, затруднении дыхания или глотания не ждите ответа ИИ — обратитесь за экстренной помощью.</p><form id="image-review-form"><label>Тип изображения<select class="input" name="kind"><option value="photo">Обычное фото зубов</option><option value="panoramic">Панорамный рентген зубов</option></select></label><label data-image-engine-wrap hidden>Метод<select class="input" name="engine"><option value="detector">Импланты и реставрации · экспериментальная разметка</option><option value="visual">Визуальное описание ИИ</option><option value="tooth_mask">Авторазметка зубных областей · локально</option><option value="research_yolo">YOLO · исследовательская разметка</option></select></label><div data-image-input-fields><p class="small" data-image-method-note>Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов.</p><label>Изображение<input class="input" type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><p class="small">До 12 МБ и 12 Мп. Перед отправкой уберите ФИО, подписи и лицо — оставьте только нужную область. Метаданные файла удаляются при подготовке, но надписи внутри снимка остаются.</p><div class="image-review-preview" hidden><img alt="Предпросмотр выбранного изображения"><img class="image-review-mask" alt="Автоматическая маска предполагаемых зубных областей" hidden><svg aria-label="Исследовательские метки модели" hidden></svg><div class="image-pain-points"></div></div><fieldset class="image-pain-controls" hidden><legend>Где беспокоит — ваши отметки</legend><label><input type="checkbox" data-pain-mode>Отмечать место боли на изображении</label><p class="small">Включите и нажмите на нужное место. Эти оранжевые отметки сделаны вами, а не ИИ. По снимку нельзя определить, где болит. Можно поставить до 10 отметок.</p><button type="button" class="button secondary" data-pain-clear>Очистить отметки</button><label>Что беспокоит<textarea class="input" data-pain-note maxlength="600" placeholder="Например: болит при жевании второй день"></textarea></label><button type="button" class="button secondary" data-pain-download>Скачать мои жалобы</button><p data-pain-status role="status"></p><p class="small">Жалобы остаются в этом окне и не отправляются ИИ или врачу. При закрытии окна они удаляются.</p></fieldset><label class="image-review-consent"><input type="checkbox" name="consent" required>Разрешаю обработать своё изображение на сервере Dental X AI. Изображение и результат не сохраняются в аккаунте.</label><label class="image-review-consent" data-image-cloud-wrap><input type="checkbox" name="cloudConsent" required>Согласен передать подготовленное изображение сервису Google AI для визуального описания. Не загружаю чужие данные без разрешения. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></label><button class="button full" type="submit" disabled>Получить наблюдения</button></div></form><section data-panorama-detector hidden aria-label="Разметка панорамного рентгена"></section><p data-image-status role="status" aria-live="polite"></p><section data-image-result hidden></section>`;
     if (!dialog.open) dialog.showModal();
     const form = dialog.querySelector("form"),
       kind = form.elements.kind,
@@ -130,14 +130,31 @@
       engineChosen = false,
       lastText = "";
     dialog.querySelector("[data-image-close]").onclick = () => dialog.close();
+    dialog.addEventListener("close", () => {
+      const host=dialog.querySelector("[data-panorama-detector]");
+      const details=host?.querySelector("details");
+      if(details) details.open=false;
+      host?.replaceChildren();
+    }, {once:true});
     function update(resetSelection = true) {
+      const detector = kind.value === "panoramic" && engine.value === "detector";
+      dialog.querySelector("[data-image-input-fields]").hidden = detector;
+      const detectorHost = dialog.querySelector("[data-panorama-detector]");
+      detectorHost.hidden = !detector;
+      if (detector) {
+        window.DentalOwnerDetector?.mount(detectorHost, {audience:"user"});
+        const details = detectorHost.querySelector("details");
+        if (details) details.open = true;
+      } else {
+        const details = detectorHost.querySelector("details");
+        if (details) details.open = false;
+      }
       const yolo =
         kind.value === "panoramic" &&
         engine.value === "research_yolo" &&
         yoloEnabled;
       dialog.querySelector("[data-image-engine-wrap]").hidden = !(
-        kind.value === "panoramic" &&
-        (yoloEnabled || toothEnabled)
+        kind.value === "panoramic"
       );
       if (kind.value !== "panoramic") engine.value = "visual";
       const tooth =
@@ -158,7 +175,7 @@
         form.elements.cloudConsent.checked = false;
       }
       dialog.querySelector("[data-image-method-note]").textContent = tooth
-        ? "Модель выделит предполагаемые зубные области на панорамном рентгене. Обработка проходит на сервере Dental X AI без отправки снимка в Google. Это не поиск заболеваний и не диагноз. Для рамок имплантов и других объектов откройте отдельный экспериментальный режим выше."
+        ? "Модель выделит предполагаемые зубные области на панорамном рентгене. Обработка проходит на сервере Dental X AI без отправки снимка в Google. Это не поиск заболеваний и не диагноз. Для рамок имплантов и реставраций выберите соответствующий метод."
         : yolo
           ? "Исследовательская модель обучалась на панорамных рентгенах. Метки требуют проверки врачом. Показатель score — оценка модели, не вероятность заболевания. Коммерческие права на эти веса не подтверждены."
           : "Визуальное описание помогает составить вопросы врачу. Это не специализированная диагностика заболеваний зубов. Рамки отдельных зубов этот метод не строит.";
@@ -173,7 +190,7 @@
     kind.onchange = () => {
       engineChosen = false;
       engine.value =
-        kind.value === "panoramic" && toothEnabled ? "tooth_mask" : "visual";
+        kind.value === "panoramic" ? "detector" : "visual";
       update(true);
     };
     engine.onchange = () => {
@@ -188,12 +205,11 @@
         toothEnabled = c.toothMaskEnabled === true;
         if (
           kind.value === "panoramic" &&
-          toothEnabled &&
           !engineChosen &&
           !form.elements.consent.checked &&
           !form.elements.cloudConsent.checked
         ) {
-          engine.value = "tooth_mask";
+          engine.value = "detector";
         }
         update(false);
       })
