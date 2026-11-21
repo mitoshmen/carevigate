@@ -53,3 +53,17 @@ h1,h2,h3{letter-spacing:-.035em}p{color:var(--muted)}
 [data-panorama-detector]>.owner-detector>summary{display:none}
 [data-panorama-detector][hidden],[data-image-input-fields][hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#main,dialog[open]{animation:none;transform:none}}
+/* Navigation focus is managed on main; show focus rings on interactive controls only. */
+#main:focus{outline:none;box-shadow:none}
+.header-actions .control:not(select):not(#language){border:0;background:transparent;box-shadow:none;border-radius:50%;color:var(--text)}
+.header-actions .control:not(select):not(#language):hover{background:var(--soft);box-shadow:none}
+html[data-theme=light]{--line:#9aabc366;--muted:#465b75;--accent:#1256b6;--soft:#dce8fa}
+html[data-theme=light] .button.secondary,html[data-theme=light] .social-login{background:#edf3fc;border:1px solid #96aac7;color:#173758;box-shadow:inset 0 1px 0 #ffffff}
+html[data-theme=light] .button.ghost,html[data-theme=light] .control{color:#173758}
+html[data-theme=light] .button:not(.secondary):not(.ghost):not(.danger){background:linear-gradient(150deg,#176bd5,#104fa9);color:#fff;border-color:#0f55ad}
+html[data-theme=light] .header-actions .control:not(select):not(#language){color:#173758;background:transparent;border:0;box-shadow:none}
+html[data-theme=light] .header-actions select{background:#edf3fc;color:#173758;border:1px solid #96aac7}
+html[data-theme=light] .mobile-quick-nav button{color:#40546e}
+html[data-theme=light] .mobile-quick-nav button.active,html[data-theme=light] .mobile-quick-nav button[aria-current=page]{color:#104fa9;background:#d4e4fa}
+html[data-theme=light] .input,html[data-theme=light] input.control,html[data-theme=light] textarea.control,html[data-theme=light] select.control{background:#f5f8fd;color:#17263f;border-color:#96aac7}
+html[data-theme=light] input::placeholder,html[data-theme=light] textarea::placeholder{color:#586b84;opacity:1}
