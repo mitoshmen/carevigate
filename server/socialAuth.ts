@@ -1,3 +1,4 @@
+import {ownerPanelVisible} from './ownerVisibility';
 import {cleanAvatar} from './profileAvatar';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Express, NextFunction, Request, Response } from "express";
@@ -301,6 +302,7 @@ async function readUser(userId: string) {
   let accountProfile = (await db.select().from(socialProfiles).where(eq(socialProfiles.userId,userId)).limit(1))[0] ?? null;
   return {
     id: user.id,
+    ownerPanelVisible: ownerPanelVisible(identities),
     avatar:(await db.select().from(socialAvatars).where(eq(socialAvatars.userId,userId)).limit(1))[0]?.image || null,
     displayName: user.displayName,
     createdAt: user.createdAt,
