@@ -1,3 +1,5 @@
+> **Проект уже опубликован:** [открыть Dental X AI](https://dentalx-ai-update.onrender.com/demo/). Для обычного использования создавать новый репозиторий или сервис не нужно. Инструкция ниже — для нового развёртывания. Текущий исходный код: [mitoshmen/dentalx-ai-update](https://github.com/mitoshmen/dentalx-ai-update). Актуальный обзор и команды: [README](README.md).
+
 # Как загрузить проект в GitHub и Render
 
 ## 1. Распакуйте архив
