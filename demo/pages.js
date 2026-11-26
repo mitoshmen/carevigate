@@ -1,6 +1,6 @@
 (() => {
  'use strict';
- const sections=['home','about','hospitals','services','life','family','cases','plan','help','product','settings','profile','dentists','billing','booking','visits','clinic','terms','privacy','copyright','owner','notifications','clinical'];
+ const sections=['home','about','hospitals','services','life','family','cases','plan','help','product','settings','profile','dentists','billing','booking','visits','clinic','terms','privacy','copyright'];
  const aliases={appointments:'visit',navigation:'route',queue:'queue',preparation:'prepare'};
  const standalone=()=>!!window.DENTALX_DEMO_SINGLE_FILE||location.protocol==='file:';
  function read(){
