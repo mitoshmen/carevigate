@@ -9,7 +9,9 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; ch
 const server=http.createServer((req,res)=>{
  if(!['GET','HEAD'].includes(req.method||'')){res.writeHead(405,{'Allow':'GET, HEAD'}).end();return;}
  let pathname;try{pathname=decodeURIComponent(new URL(req.url||'/', 'http://local').pathname);}catch{res.writeHead(400).end();return;}
- const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+ let asset=pathname.replace(/^\/demo(?=\/|$)/,'')||'/';
+ if(!path.extname(asset))asset='/index.html';
+ const file=path.resolve(root,'.'+(asset==='/'?'/index.html':asset));
  if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
  fs.stat(file,(error,stat)=>{
   if(error||!stat.isFile()){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'}).end('Not found');return;}

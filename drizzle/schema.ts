@@ -11,6 +11,27 @@ import {
   uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
+import type { HospitalMap } from '../shared/hospital-routing';
+
+export const hospitalVisitNotes=mysqlTable('hospital_visit_notes',{
+ appointmentId:varchar('appointmentId',{length:36}).primaryKey().references(()=>appointmentRequests.id,{onDelete:'cascade'}),
+ userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),
+ checklist:json('checklist').$type<string[]>(),rating:int('rating'),feedback:varchar('feedback',{length:500}),feedbackAt:timestamp('feedbackAt'),updatedAt:timestamp('updatedAt').defaultNow().onUpdateNow().notNull(),
+},t=>({userIndex:index('hospital_visit_notes_user_idx').on(t.userId)}));
+
+export const hospitalProfiles=mysqlTable('hospital_profiles',{
+ clinicId:varchar('clinicId',{length:36}).primaryKey().references(()=>bookingClinics.id,{onDelete:'cascade'}),
+ kind:mysqlEnum('kind',['hospital','clinic','oncology']).default('hospital').notNull(),
+ queueEnabled:boolean('queueEnabled').default(false).notNull(),checkInBefore:int('checkInBefore').default(60).notNull(),checkInAfter:int('checkInAfter').default(120).notNull(),published:boolean('published').default(false).notNull(),
+ map:json('map').$type<HospitalMap>(),verifiedAt:timestamp('verifiedAt'),updatedAt:timestamp('updatedAt').defaultNow().onUpdateNow().notNull(),
+});
+export const hospitalQueue=mysqlTable('hospital_queue',{
+ id:varchar('id',{length:36}).primaryKey(),appointmentId:varchar('appointmentId',{length:36}).notNull().unique().references(()=>appointmentRequests.id,{onDelete:'cascade'}),
+ userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),clinicId:varchar('clinicId',{length:36}).notNull().references(()=>bookingClinics.id,{onDelete:'cascade'}),
+ ticket:varchar('ticket',{length:16}).notNull().unique(),visitDate:varchar('visitDate',{length:10}).notNull(),visitTime:varchar('visitTime',{length:5}).notNull(),
+ status:mysqlEnum('status',['waiting','called','completed','skipped','cancelled']).default('waiting').notNull(),priority:int('priority').default(0).notNull(),destination:varchar('destination',{length:40}),lastActor:varchar('lastActor',{length:36}),
+ createdAt:timestamp('createdAt').defaultNow().notNull(),updatedAt:timestamp('updatedAt').defaultNow().onUpdateNow().notNull(),
+},t=>({dayIndex:index('hospital_queue_day_idx').on(t.clinicId,t.visitDate),userIndex:index('hospital_queue_user_idx').on(t.userId)}));
 
 /** Existing Manus-authenticated users table from the starter. Kept intact. */
 export const users = mysqlTable("users", {
@@ -165,7 +186,7 @@ export const notificationSettings=mysqlTable('notification_settings',{
  userId:varchar('userId',{length:36}).primaryKey().references(()=>socialUsers.id,{onDelete:'cascade'}),emailEnabled:boolean('emailEnabled').default(false).notNull(),telegramEnabled:boolean('telegramEnabled').default(false).notNull(),hourBefore:boolean('hourBefore').default(true).notNull(),dayBefore:boolean('dayBefore').default(false).notNull(),telegramChatId:varchar('telegramChatId',{length:40}),telegramLinkHash:varchar('telegramLinkHash',{length:64}).unique(),telegramLinkExpiresAt:timestamp('telegramLinkExpiresAt'),consentedAt:timestamp('consentedAt').defaultNow().notNull(),
 });
 export const notificationEvents=mysqlTable('notification_events',{
- id:varchar('id',{length:36}).primaryKey(),eventKey:varchar('eventKey',{length:255}).notNull().unique(),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),channel:mysqlEnum('channel',['email','telegram']).notNull(),kind:mysqlEnum('kind',['hour','day','appointment','plan','reply','test']).notNull(),referenceId:varchar('referenceId',{length:36}),snapshot:varchar('snapshot',{length:100}),state:mysqlEnum('state',['pending','sending','sent','failed','skipped']).default('pending').notNull(),createdAt:timestamp('createdAt').defaultNow().notNull(),sentAt:timestamp('sentAt'),
+ id:varchar('id',{length:36}).primaryKey(),eventKey:varchar('eventKey',{length:255}).notNull().unique(),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),channel:mysqlEnum('channel',['email','telegram']).notNull(),kind:mysqlEnum('kind',['hour','day','appointment','plan','reply','test','queue']).notNull(),referenceId:varchar('referenceId',{length:36}),snapshot:varchar('snapshot',{length:100}),state:mysqlEnum('state',['pending','sending','sent','failed','skipped']).default('pending').notNull(),createdAt:timestamp('createdAt').defaultNow().notNull(),sentAt:timestamp('sentAt'),
 });
 
 export const roleAudit=mysqlTable('role_audit',{id:varchar('id',{length:36}).primaryKey(),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),fromRole:varchar('fromRole',{length:10}).notNull(),toRole:varchar('toRole',{length:10}).notNull(),reason:varchar('reason',{length:300}).notNull(),createdAt:timestamp('createdAt').defaultNow().notNull()});

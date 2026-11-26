@@ -13,6 +13,9 @@ import {
   clinicalPlans,
   clinicalMessages,
   clinicalGrants,
+  hospitalQueue,
+  hospitalProfiles,
+  bookingClinics,
 } from "../drizzle/schema";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export const notificationConfigured = () => ({
@@ -44,9 +47,10 @@ const message = (kind: string) =>
     day: "Напоминание: до вашего визита осталось около суток.",
     appointment:
       "Статус или время записи изменились. Проверьте актуальную запись в аккаунте.",
-    plan: "В вашем аккаунте появился план от врача. Откройте Dental X AI.",
+    plan: "В вашем аккаунте появился план от врача. Откройте EmQadam.",
     reply: "В обсуждении плана появилось новое сообщение.",
-    test: "Это проверка уведомлений Dental X AI.",
+    test: "Это проверка уведомлений EmQadam.",
+    queue: "Вас пригласили по электронному талону. Откройте EmQadam и проверьте актуальный статус и кабинет.",
   })[kind] || "В аккаунте есть обновления.";
 export function appointmentSnapshot(a: {
   updatedAt: Date;
@@ -96,7 +100,7 @@ export function bookingNotificationText(
   if (a.status === "cancelled")
     return "Ваша запись отменена. Напоминания об этом приёме больше не отправляются.";
   if (a.status === "completed")
-    return "Визит отмечен завершённым. История и материалы доступны в аккаунте Dental X AI.";
+    return "Визит отмечен завершённым. История и материалы доступны в аккаунте EmQadam.";
   return "Статус записи обновлён. Уточните дату и время в аккаунте.";
 }
 let botName = "",
@@ -160,6 +164,15 @@ export async function notificationEventValid(
 ) {
   const d = await db();
   if (event.kind === "test") return true;
+  if (event.kind === 'queue') {
+    const [row] = await d.select({q:hospitalQueue,a:appointmentRequests,enabled:hospitalProfiles.queueEnabled,active:bookingClinics.active,agreement:bookingClinics.agreementConfirmed})
+      .from(hospitalQueue).innerJoin(appointmentRequests,eq(hospitalQueue.appointmentId,appointmentRequests.id))
+      .innerJoin(hospitalProfiles,eq(hospitalQueue.clinicId,hospitalProfiles.clinicId))
+      .innerJoin(bookingClinics,eq(hospitalQueue.clinicId,bookingClinics.id))
+      .where(and(eq(hospitalQueue.id,event.referenceId!),eq(hospitalQueue.userId,event.userId))).limit(1);
+    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Almaty',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
+    return !!row&&row.enabled&&row.active&&row.agreement&&row.q.status==='called'&&row.a.status==='confirmed'&&row.q.visitDate===today&&row.a.confirmedDate===row.q.visitDate&&row.a.confirmedTime===row.q.visitTime&&queueNotificationSnapshot(row.q)===event.snapshot;
+  }
   if (["hour", "day", "appointment"].includes(event.kind)) {
     const [a] = await d
       .select()
@@ -260,7 +273,8 @@ export async function dispatchNotification(
     const origin = process.env.APP_PUBLIC_ORIGIN || "",
       url = new URL("/demo/", origin);
     if (url.protocol !== "https:") throw Error("invalid_origin");
-    url.hash = "clinical";
+    url.hash = event.kind==='queue'?'hospitals':"clinical";
+    if(event.kind==='queue')url.searchParams.set('view','queue');
     let notice = message(event.kind);
     if (["appointment", "hour", "day"].includes(event.kind)) {
       const [a] = await d
@@ -309,7 +323,7 @@ export async function dispatchNotification(
         body: JSON.stringify({
           from: process.env.RESEND_FROM,
           to: [email],
-          subject: "Dental X AI — уведомление",
+          subject: "EmQadam — уведомление",
           text,
         }),
         signal: AbortSignal.timeout(10000),
@@ -459,6 +473,8 @@ async function generateEvents(now: number) {
           "reminder:" + a.id + ":" + snapshot + ":" + n
         );
   }
+  const called=await d.select().from(hospitalQueue).where(and(inArray(hospitalQueue.userId,users),eq(hospitalQueue.status,'called'),eq(hospitalQueue.visitDate,today),gte(hospitalQueue.updatedAt,since))).limit(1000);
+  for(const q of called){const p=byUser.get(q.userId);if(p&&q.updatedAt>=p.consentedAt){const snapshot=queueNotificationSnapshot(q);await enqueue(q.userId,'queue',q.id,snapshot,'queue:'+q.id+':'+snapshot);}}
   const plans = await d
     .select()
     .from(clinicalPlans)
@@ -487,6 +503,7 @@ async function generateEvents(now: number) {
       await enqueue(to, "reply", m.id, null, "reply:" + m.id + ":" + to);
   }
 }
+export function queueNotificationSnapshot(q: Pick<typeof hospitalQueue.$inferSelect,'updatedAt'|'status'|'visitDate'|'visitTime'|'destination'>){return hash(JSON.stringify([q.updatedAt.toISOString(),q.status,q.visitDate,q.visitTime,q.destination]));}
 export async function notificationTick(now = Date.now()) {
   if (workerRunning || !process.env.DATABASE_URL) return;
   const cfg = notificationConfigured();

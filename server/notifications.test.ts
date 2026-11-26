@@ -10,6 +10,7 @@ vi.mock("./socialAuth", () => ({
 }));
 import {
   notificationConfigured,
+  queueNotificationSnapshot,
   bookingNotificationText,
   appointmentSnapshot,
   dueReminderMinutes,
@@ -253,5 +254,20 @@ describe("Opt-in reminders and delivery channels", () => {
         snapshot: "2026-11-20T10:00",
       } as any)
     ).toBe(false);
+  });
+});
+
+describe('EmQadam queue notifications',()=>{
+  it('invalidates a queued invitation after cancellation, reschedule, completion or disabled clinic',async()=>{
+    const now=Date.parse('2026-11-25T05:00:00Z'),q={updatedAt:new Date(now),status:'called',visitDate:'2026-11-25',visitTime:'10:00',destination:'room'};
+    const a={status:'confirmed',confirmedDate:'2026-11-25',confirmedTime:'10:00'},event:any={kind:'queue',userId:'account-A',referenceId:'ticket',snapshot:queueNotificationSnapshot(q as any)};
+    queue=[[{q,a,enabled:true,active:true,agreement:true}]];expect(await notificationEventValid(event,now)).toBe(true);
+    for(const change of [{q:{...q,status:'cancelled'}},{q:{...q,status:'completed'}},{a:{...a,confirmedTime:'11:00'}},{a:{...a,status:'cancelled'}},{enabled:false},{active:false}]){queue=[[{q,a,enabled:true,active:true,agreement:true,...change}]];expect(await notificationEventValid(event,now)).toBe(false);}
+  });
+  it('invalidates yesterday invitations and changed room snapshots',async()=>{
+    const now=Date.parse('2026-11-25T05:00:00Z'),q={updatedAt:new Date(now),status:'called',visitDate:'2026-11-24',visitTime:'10:00',destination:'room'};
+    const event:any={kind:'queue',userId:'account-A',referenceId:'ticket',snapshot:queueNotificationSnapshot(q as any)};
+    queue=[[{q,a:{status:'confirmed',confirmedDate:q.visitDate,confirmedTime:q.visitTime},enabled:true,active:true,agreement:true}]];expect(await notificationEventValid(event,now)).toBe(false);
+    expect(queueNotificationSnapshot({...q,destination:'other'} as any)).not.toBe(event.snapshot);
   });
 });

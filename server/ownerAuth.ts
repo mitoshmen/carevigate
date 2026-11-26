@@ -1,4 +1,6 @@
 import {registerOwnerDetector} from './ownerDetector';
+import {registerHospitalOwner} from './hospital';
+import {registerVisitCompanionOwner} from './visitCompanion';
 import {registerOwnerUsers} from './ownerUsers';
 import {registerClinicalOwnerRoutes} from './clinicalWorkflow';
 import {registerCareOwnerRoutes} from './patientCare';
@@ -27,6 +29,8 @@ export function registerOwnerRoutes(app:Express){
  registerClinicalOwnerRoutes(app,authorized,sameOrigin);
  registerOwnerUsers(app,authorized,sameOrigin);
  registerOwnerDashboard(app,authorized);
+ registerHospitalOwner(app,authorized,sameOrigin);
+ registerVisitCompanionOwner(app,authorized);
  registerOwnerDetector(app,authorized,sameOrigin);
  app.get('/api/owner/session',(req,res)=>res.json({configured:configured(),authenticated:authorized(req)}));
  app.post('/api/owner/login',(req,res)=>{

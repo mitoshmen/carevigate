@@ -1,4 +1,6 @@
 import {registerPublicRoutes} from '../publicRoutes';
+import {registerHospitalRoutes} from '../hospital';
+import {registerVisitCompanion} from '../visitCompanion';
 import {userDetector,userDetectorConfig,userDetectorEnabled} from '../userDetector';
 import{registerFamilySchedule}from'../familySchedule';
 import {createApiLimiter,createApiConcurrency,securityHeaders,blockPrivateFiles} from '../security';
@@ -65,6 +67,8 @@ async function startServer() {
   registerPublicRoutes(app);
   registerClinicFinderRoutes(app);
   registerAppointmentRoutes(app);
+  registerHospitalRoutes(app);
+  registerVisitCompanion(app);
   registerCareRoutes(app);
   registerClinicalRoutes(app);
   registerSmileRoutes(app);

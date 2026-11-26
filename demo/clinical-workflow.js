@@ -348,7 +348,7 @@
               "/api/clinical/plans/" + b.dataset.clinicalPlanDelete,
               "DELETE",
               undefined,
-              "Удалить этот план и переписку из Dental X AI? Копии, сохранённые клиникой, это не удалит."
+              "Удалить этот план и переписку из EmQadam? Копии, сохранённые клиникой, это не удалит."
             ))
       );
     host

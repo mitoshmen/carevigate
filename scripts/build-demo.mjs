@@ -5,9 +5,11 @@ import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const source=path.join(root,'demo');
 await import('./build-legal.mjs');
-const scripts=['store.js','avatar.js','directory.js','clinic-finder.js','billing.js','legal-config.js','legal.js','journey.js','live-services.js','visit-planner.js','care-services.js','clinical-workflow.js','notifications.js','smile.js','family-schedule-model.js','family-schedule.js','life-plan.js','owner-users.js','image-review.js','symptom-diary.js','app.js','account.js','owner-detector.js','owner-dashboard.js','voice-input.js','patient-ai.js','navigation.js','pwa.js'];
-const extraStyles=['profile.css','directory.css','billing.css','navigation.css','legal.css','journey.css','live-services.css','image-review.css','symptom-diary.css','minimal.css','smile.css','life-plan.css','family-schedule.css','owner-detector.css','liquid-glass.css'];
-const files=['brand-logo-transparent.png','brand-logo.png','index.html','app.css',...extraStyles,...scripts,'sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+const {build}=await import('esbuild');
+await build({entryPoints:[path.join(root,'shared/hospital-routing.ts')],bundle:true,format:'iife',globalName:'EmQadamModel',outfile:path.join(source,'hospital-routing.js')});
+const scripts=['pages.js','store.js','avatar.js','directory.js','clinic-finder.js','billing.js','legal-config.js','legal.js','journey.js','live-services.js','visit-planner.js','care-services.js','clinical-workflow.js','notifications.js','smile.js','family-schedule-model.js','family-schedule.js','life-plan.js','owner-users.js','image-review.js','symptom-diary.js','vendor/qrcode.js','hospital-routing.js','route-experience.js','hospitals.js','hospital-admin.js','comfort.js','visit-companion.js','app.js','account.js','owner-detector.js','owner-dashboard.js','voice-input.js','patient-ai.js','navigation.js','pwa.js'];
+const extraStyles=['profile.css','directory.css','billing.css','navigation.css','legal.css','journey.css','live-services.css','image-review.css','symptom-diary.css','minimal.css','smile.css','life-plan.css','family-schedule.css','owner-detector.css','liquid-glass.css','hospitals.css'];
+const files=['carevigate-logo.webp','carevigate-logo.png','emqadam-logo.svg','brand-logo-transparent.png','brand-logo.png','index.html','app.css',...extraStyles,...scripts,'sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 for(const lang of ['ru','en','kk'])for(const page of ['terms','privacy','copyright'])files.push(page+(lang==='ru'?'':'-'+lang)+'.html');
 if(fs.existsSync(path.join(source,'legacy-hero.jpg')))files.push('legacy-hero.jpg');
 for(const file of files)if(!fs.existsSync(path.join(source,file)))throw new Error('Missing demo source: '+file);
@@ -26,7 +28,7 @@ for(const destination of destinations){
   } else fs.copyFileSync(path.join(source,file),out);
  }
 }
-let html=fs.readFileSync(path.join(source,'index.html'),'utf8');
+let html=fs.readFileSync(path.join(source,'index.html'),'utf8').replace('<base href="/demo/">','');
 html=html.replace(/<link\b[^>]*rel=["']manifest["'][^>]*>/gi,'');
 let css=fs.readFileSync(path.join(source,'app.css'),'utf8').replace(/<\/style/gi,'<'+String.fromCharCode(92)+'/style');
 if(files.includes('legacy-hero.jpg')){const photo='data:image/jpeg;base64,'+fs.readFileSync(path.join(source,'legacy-hero.jpg')).toString('base64');css=':root{--dx-legacy-photo:url("'+photo+'")}'+css.replace(/url\(\s*["']?(?:\.\/)?legacy-hero\.jpg["']?\s*\)/g,'var(--dx-legacy-photo)');html=html.replace(/(?:\.\/)?legacy-hero\.jpg/g,photo);}
@@ -41,6 +43,8 @@ for(const file of scripts){
  const escaped=file.replaceAll('.','\\.');
  html=html.replace(new RegExp('<script[^>]*src=["\\\']\\./'+escaped+'["\\\'][^>]*>\\s*</script>','i'),()=>'<script>'+js+'</script>');
 }
+html=html.replaceAll('./carevigate-logo.webp','data:image/webp;base64,'+fs.readFileSync(path.join(source,'carevigate-logo.webp')).toString('base64'));
+html=html.replaceAll('./emqadam-logo.svg','data:image/svg+xml;base64,'+fs.readFileSync(path.join(source,'emqadam-logo.svg')).toString('base64'));
 html=html.replaceAll('./brand-logo-transparent.png','data:image/png;base64,'+fs.readFileSync(path.join(source,'brand-logo-transparent.png')).toString('base64'));
 html=html.replaceAll('./brand-logo.png','data:image/png;base64,'+fs.readFileSync(path.join(source,'brand-logo.png')).toString('base64'));
 html=html.replace('<head>','<head><script>window.DENTALX_DEMO_SINGLE_FILE=true;</script>');
@@ -50,7 +54,7 @@ fs.mkdirSync(delivery,{recursive:true});
 fs.writeFileSync(path.join(delivery,'Dental-X-Demo.html'),html);
 fs.writeFileSync(path.join(delivery,'Dental-X-Demo-code.txt'),html);
 const drop=path.join(delivery,'Dental-X-Demo');fs.mkdirSync(drop,{recursive:true});fs.writeFileSync(path.join(drop,'index.html'),html);
-const downloads=path.join(root,'client/public/downloads');fs.mkdirSync(downloads,{recursive:true});fs.writeFileSync(path.join(downloads,'Dental-X-Demo.html'),html);
+const downloads=path.join(root,'client/public/downloads');fs.mkdirSync(downloads,{recursive:true});fs.writeFileSync(path.join(downloads,'Dental-X-Demo.html'),html);fs.writeFileSync(path.join(downloads,'EmQadam.html'),html);
 for(const file of ['Dental-X-AI-presentation.pdf','Dental-X-AI-presentation.pptx']){
  const source=path.join(root,'docs/presentation',file);if(fs.existsSync(source))fs.copyFileSync(source,path.join(downloads,file));
 }
@@ -58,6 +62,7 @@ const analysis=path.join(root,'docs/PROJECT-ANALYSIS-RU.md');if(fs.existsSync(an
 const guide=path.join(root,'mobile-store/README-RU.md');if(fs.existsSync(guide)){const text=fs.readFileSync(guide,'utf8').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));fs.writeFileSync(path.join(downloads,'Dental-X-AI-store-guide.html'),'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dental X AI — мобильный выпуск</title><style>body{max-width:820px;margin:auto;padding:24px;font:16px/1.7 system-ui;background:#f5f6f8;color:#18212f}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}</style><a href="/demo/">← Dental X AI</a><pre>'+text+'</pre></html>');}
 const mobileArchive=path.join(root,'mobile-store/Dental-X-AI-mobile-source.zip');if(fs.existsSync(mobileArchive))fs.copyFileSync(mobileArchive,path.join(downloads,'Dental-X-AI-mobile-source.zip'));
 const research=path.join(root,'docs/PATIENT-RESEARCH-2026-11-10.md');if(fs.existsSync(research)){const text=fs.readFileSync(research,'utf8').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));fs.writeFileSync(path.join(downloads,'Dental-X-AI-patient-research.html'),'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dental X AI — анализ отзывов</title><style>body{max-width:860px;margin:auto;padding:24px;font:16px/1.7 system-ui;background:#f5f6f8;color:#18212f}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}nav{display:flex;gap:16px;flex-wrap:wrap}</style><a href="/demo/">← Dental X AI</a><h1>Что улучшить для пациента</h1><nav><a href="https://www.trustpilot.com/review/www.zocdoc.com" rel="noopener noreferrer" target="_blank">Отзывы Zocdoc</a><a href="https://www.trustpilot.com/review/www.doctolib.fr" rel="noopener noreferrer" target="_blank">Отзывы Doctolib</a><a href="https://www.trustpilot.com/review/www.opencare.com" rel="noopener noreferrer" target="_blank">Отзывы OpenCare</a></nav><pre>'+text+'</pre></html>');}
+fs.writeFileSync(path.join(delivery,'EmQadam.html'),html);
 console.log(JSON.stringify({demoVersion:version,singleHtmlBytes:Buffer.byteLength(html),nativeWebStaged:destinations.length>1}));
 
 const careGuide=path.join(root,'docs/PATIENT-CARE-RU.md');if(fs.existsSync(careGuide)){const escaped=fs.readFileSync(careGuide,'utf8').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));fs.writeFileSync(path.join(downloads,'Dental-X-AI-care-guide.html'),'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dental X AI — семья и забота о визите</title><style>body{max-width:850px;margin:auto;padding:24px;font:16px/1.7 system-ui;background:#f5f6f8;color:#18212f}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}</style><a href="/demo/">← Dental X AI</a><pre>'+escaped+'</pre></html>');}

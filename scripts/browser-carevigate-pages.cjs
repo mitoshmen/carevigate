@@ -1,0 +1,30 @@
+const {chromium}=require('/workspace/browser-tools/node_modules/playwright');const assert=require('assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+ const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/**',r=>r.fulfill({json:{hospitals:[],user:null,google:false,telegram:false}}));
+ await page.addInitScript(()=>{window.voiceCalls=[];window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},speak(u){window.voiceCalls.push(u.text)}}});});
+ await page.goto('http://127.0.0.1:4177/demo/');
+ await page.locator('[data-page-link="about"]').first().click();assert.match(page.url(),/\/demo\/about$/);await page.getByRole('heading',{name:'О нас',exact:true}).waitFor();
+ await page.reload();await page.getByRole('heading',{name:'О нас',exact:true}).waitFor();
+ await page.locator('[data-page-tab="route"]').click();assert.match(page.url(),/\/demo\/navigation$/);
+ await page.locator('.cv-scene').waitFor();assert.equal(await page.locator('[data-cv-outdoor]').count(),0);assert.equal(await page.locator('[name=mode]').count(),0);
+ assert.equal(await page.locator('[data-cv-view="2d"]').getAttribute('aria-pressed'),'true');
+ await page.locator('[data-cv-view="3d"]').click();assert((await page.locator('.cv-wall').count())>4);
+ const before=await page.locator('.cv-scene').innerHTML();await page.getByRole('button',{name:'Повернуть вправо',exact:true}).click();assert.notEqual(await page.locator('.cv-scene').innerHTML(),before);
+ await page.locator('[data-cv-speak]').click();assert.equal((await page.evaluate(()=>voiceCalls)).length,1);
+ await page.locator('[data-cv-next]').click();assert.equal((await page.evaluate(()=>voiceCalls)).length,2);
+ await page.locator('[data-cv-prev]').click();assert(await page.locator('[data-cv-prev]').isDisabled());
+ await page.locator('[name=stepFree]').check();await page.getByRole('button',{name:'Построить маршрут',exact:true}).click();
+ await page.locator('.cv-flat-details summary').click();assert.match(await page.locator('.eq-steps').innerText(),/Лифт/);assert(!((await page.locator('.eq-steps').innerText()).includes('Лестница')));
+ await page.getByRole('tab',{name:'Мой талон',exact:true}).click();assert.match(page.url(),/\/demo\/queue$/);await page.goBack();await page.locator('.cv-scene').waitFor();assert.match(page.url(),/\/demo\/navigation$/);
+ await page.getByRole('button',{name:'Пример по опубликованному плану NHS',exact:true}).click();await page.locator('.cv-scene').waitFor();assert.match(await page.locator('[data-eq-route-result]').innerText(),/Forth Valley/);assert(!((await page.locator('.eq-route-summary').innerText()).includes(' м ')));
+ await page.getByRole('button',{name:'Посмотреть пример маршрута',exact:true}).click();await page.locator('[data-cv-view="3d"]').click();
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:1000});assert(!(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)),'overflow '+width);}
+ await page.setViewportSize({width:1440,height:1000});await page.locator('.cv-navigator').screenshot({path:'/tmp/carevigate-indoor/3d-pc.png'});
+ await page.setViewportSize({width:390,height:844});await page.locator('.cv-navigator').screenshot({path:'/tmp/carevigate-indoor/3d-phone.png'});
+ await page.locator('[data-cv-view="2d"]').click();await page.locator('#theme-toggle').click();await page.getByRole('tab',{name:'Маршрут внутри',exact:true}).click();await page.getByRole('button',{name:'Посмотреть пример маршрута',exact:true}).click();await page.locator('.cv-navigator').screenshot({path:'/tmp/carevigate-indoor/plan-phone.png'});
+ await page.reload();assert.match(page.url(),/\/demo\/navigation$/);await page.locator('.cv-scene').waitFor();
+ assert.deepEqual(errors,[]);console.log('PASS: separate about/navigation/queue URLs, reload, Back, voice and auto step speech, default plan, 3D walls + rotate, lift route, official-source attribution, no outdoor UI, widths 320/390/768/1440, light theme.');await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});
