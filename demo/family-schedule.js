@@ -41,7 +41,7 @@
       year: "numeric",
     }).format(new Date(month + "-01T00:00:00Z"));
   function render() {
-    return '<div class="page-head"><div><span class="eyebrow">ВАШИ РЕАЛЬНЫЕ ЗАПИСИ</span><h1>Семейное расписание</h1><p>Приёмы для себя и близких — в одном календаре. Проверьте время, дорогу и необходимость сопровождения.</p></div></div><div data-family-schedule><p role="status">Загрузка…</p></div>';
+    return '<div class="page-head"><div><span class="eyebrow">ВАШИ РЕАЛЬНЫЕ ЗАПИСИ</span><h1>Календарь визитов</h1><p>Приёмы для себя и близких — в одном календаре. Проверьте время, дорогу и необходимость сопровождения.</p></div></div><div data-family-schedule><p role="status">Загрузка…</p></div>';
   }
   const personName = a =>
     data.members.find(m => m.id === a.familyId)?.name ||

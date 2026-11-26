@@ -8,7 +8,7 @@ const {chromium}=require('/workspace/browser-tools/node_modules/playwright');con
  await page.goto('http://127.0.0.1:4177/demo/');
  assert.equal(await page.locator('[data-page-link="about"]').count(),0);
  assert.equal(await page.locator('.cv-home-brand .eq-logo-lockup').count(),1);
- assert.equal(await page.locator('.cv-home-action').count(),5);
+ assert.equal(await page.locator('.cv-home-action').count(),6);
  await page.locator('[data-page-tab="route"]').click();assert.match(page.url(),/\/demo\/navigation$/);
  await page.locator('.cv-scene').waitFor();assert.equal(await page.locator('[data-cv-outdoor]').count(),0);assert.equal(await page.locator('[name=mode]').count(),0);
  assert.equal(await page.locator('[data-cv-view="2d"]').getAttribute('aria-pressed'),'true');

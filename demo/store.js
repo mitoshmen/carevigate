@@ -2,7 +2,7 @@
  'use strict';
  // Keep the existing key so upgrading the demo does not discard saved plans.
  const KEY='dentalx_demo_v1';
- const LANGS=['ru','en','kk'],THEMES=['dark','light'],ROUTES=['about','hospitals','terms','privacy','copyright','home','services','life','family','cases','plan','help','product','settings','profile','dentists','billing','booking','visits','clinic'];
+ const LANGS=['ru','en','kk'],THEMES=['dark','light'],ROUTES=['care','about','hospitals','terms','privacy','copyright','home','services','life','family','cases','plan','help','product','settings','profile','dentists','billing','booking','visits','clinic'];
  const AVATARS=Object.freeze(['blue','mint','violet','amber']);
  const MAX_PHOTO_LENGTH=120000;
  let mode='persistent',issue=null;
