@@ -7,7 +7,7 @@ const {chromium}=require('/workspace/browser-tools/node_modules/playwright');con
  await page.addInitScript(()=>{window.voiceCalls=[];window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},speak(u){window.voiceCalls.push(u.text)}}});});
  await page.goto('http://127.0.0.1:4177/demo/');
  assert.equal(await page.locator('[data-page-link="about"]').count(),0);
- assert.equal(await page.locator('.legacy-onboarding-copy .eq-logo-lockup').count(),0);
+ assert.equal(await page.locator('.cv-home-brand .eq-logo-lockup').count(),1);
  assert.equal(await page.locator('.cv-home-action').count(),5);
  await page.locator('[data-page-tab="route"]').click();assert.match(page.url(),/\/demo\/navigation$/);
  await page.locator('.cv-scene').waitFor();assert.equal(await page.locator('[data-cv-outdoor]').count(),0);assert.equal(await page.locator('[name=mode]').count(),0);
@@ -27,5 +27,5 @@ const {chromium}=require('/workspace/browser-tools/node_modules/playwright');con
  await page.setViewportSize({width:390,height:844});await page.locator('.cv-navigator').screenshot({path:'/tmp/carevigate-indoor/3d-phone.png'});
  await page.locator('[data-cv-view="2d"]').click();await page.locator('#theme-toggle').click();await page.getByRole('tab',{name:'Маршрут внутри',exact:true}).click();await page.getByRole('button',{name:'Посмотреть пример маршрута',exact:true}).click();await page.locator('.cv-navigator').screenshot({path:'/tmp/carevigate-indoor/plan-phone.png'});
  await page.reload();assert.match(page.url(),/\/demo\/navigation$/);await page.locator('.cv-scene').waitFor();
- assert.deepEqual(errors,[]);console.log('PASS: clear homepage actions, no About/hero logo, separate navigation/queue URLs, reload, Back, voice and auto step speech, default plan, 3D walls + rotate, lift route, official-source attribution, no outdoor UI, widths 320/390/768/1440, light theme.');await browser.close();
+ assert.deepEqual(errors,[]);console.log('PASS: clear homepage actions, no About, restored central brand, separate navigation/queue URLs, reload, Back, voice and auto step speech, default plan, 3D walls + rotate, lift route, official-source attribution, no outdoor UI, widths 320/390/768/1440, light theme.');await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

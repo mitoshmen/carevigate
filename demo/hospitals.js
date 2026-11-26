@@ -103,6 +103,7 @@
   }
   function visits(host) {
     host.innerHTML = `<div class="eq-grid"><article class="panel"><h2>${text("Записаться на приём", "Book an appointment", "Қабылдауға жазылу")}</h2><p>${text("Отправьте пожелания по времени. Запись появится после подтверждения клиникой.", "Request a time. Your appointment is booked after the clinic confirms it.", "Қалаған уақытыңызды жіберіңіз. Клиника растағаннан кейін қабылдау бекітіледі.")}</p><button class="button" data-eq-action="book">${text("Запись и мои заявки", "Book and view requests", "Жазылу және өтініштерім")}</button></article><article class="panel"><h2>${text("Освободилось время?", "An earlier opening?", "Бос уақыт пайда болды ма?")}</h2><p>${text("Оставьте удобные даты в листе ожидания. Предложение клиники ещё нужно принять и подтвердить.", "Join a waiting list for your preferred dates. A clinic offer still needs acceptance and confirmation.", "Күту тізіміне ыңғайлы күндерді қалдырыңыз. Ұсынысты қабылдап, уақытты растау қажет.")}</p>${actionButton(text("Лист ожидания", "Waiting list", "Күту тізімі"), "care")}</article></div><p class="notice">${text("EmQadam не заменяет экстренную помощь. Срочность и порядок приёма определяет медперсонал.", "EmQadam is not an emergency service. Clinical staff determine urgency and order of care.", "EmQadam жедел жәрдемді алмастырмайды. Қабылдау кезегін медицина қызметкерлері анықтайды.")}</p>`;
+    host.insertAdjacentHTML("beforeend", `<article class="panel cv-care-connect"><h2>${text("Подготовка к стоматологу", "Prepare for a dental visit", "Стоматологқа дайындық")}</h2><p>${text("Снимки, вопросы врачу и ежедневный уход — в Dental X AI. Запись и визиты доступны в общих разделах Carevigate.", "Images, questions for your clinician and daily care are in Dental X AI. Appointments and visits are shared Carevigate sections.", "Суреттер, дәрігерге сұрақтар және күнделікті күтім — Dental X AI бөлімінде. Жазылу мен қабылдаулар Carevigate бөлімдерінде.")}</p><button type="button" class="button secondary" data-eq-action="dentistry">${text("Открыть стоматологию", "Open dentistry", "Стоматологияны ашу")}</button></article>`);
     window.EmQadamVisit?.mount(host);
   }
   function prepare(host) {
@@ -366,6 +367,7 @@
     if (!button.dataset.eqAction && !button.dataset.eqCheckin && !button.dataset.eqCancel && !button.dataset.eqTicketRoute) return;
     try {
       const action = button.dataset.eqAction;
+      if (action === "dentistry") window.DentalDemo.navigate("services");
       if (action === "book") window.DentalLiveServices.open();
       if (action === "care") window.DentalCare.open();
       if (action === "clinical") window.DentalClinical.open();

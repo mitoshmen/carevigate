@@ -685,3 +685,17 @@ html[data-theme="light"] .cv-scene text { fill:#182a42; stroke:#f0f5fc; }
 .cv-home-action strong { display:block; font-size:15px; line-height:1.4; }
 .cv-home-action small { display:block; margin-top:5px; font-size:12px; line-height:1.5; font-weight:400; color:inherit; opacity:.86; }
 @media(max-width:680px) { .cv-home-actions { grid-template-columns:1fr; } .cv-home-actions .cv-home-action { min-height:90px; padding:16px; } .cv-home-action strong { font-size:16px; } .cv-home-action small { font-size:13px; } }
+
+/* Transparent art must stay transparent through every nested logo wrapper. */
+.project-logo.project-logo-symbol,
+.brand .brand-mark .project-logo-symbol { background:transparent!important; border:0!important; box-shadow:none!important; border-radius:0!important; }
+.cv-home-brand { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; margin:0 0 28px; }
+.cv-home-brand .eq-logo-lockup { flex-direction:column; justify-content:center; gap:12px; margin:0; }
+.cv-home-brand .eq-logo-lockup img { width:100px; height:100px; object-fit:contain; background:transparent; }
+.cv-home-brand .eq-logo-lockup strong { font-size:2rem; }
+.cv-home-brand > p { margin-top:12px; font-size:14px; }
+.cv-care-connect { margin:20px 0; }
+.cv-care-connect h2 { margin:10px 0; }
+.cv-care-connect > p { margin:12px 0; }
+html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+@media(max-width:600px) { .cv-home-brand { margin-bottom:24px; } .cv-home-brand .eq-logo-lockup img { width:86px; height:86px; } .cv-home-brand .eq-logo-lockup strong { font-size:1.7rem; } input,textarea,select.input { font-size:16px; } }
