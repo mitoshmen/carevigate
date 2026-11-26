@@ -673,3 +673,15 @@ html[data-theme="light"] .cv-scene text { fill:#182a42; stroke:#f0f5fc; }
 @media(max-width:600px) { .cv-scene text { font-size:16px; } .cv-scene .cv-room-name { font-size:13px; } }
 
 @media(max-width:600px) { .cv-scene text { font-size:24px; } .cv-scene .cv-room-name { font-size:21px; } }
+
+/* Keep the first screen focused on useful actions, without a separate logo tile. */
+.legacy-onboarding-copy { background:transparent!important; border:0!important; box-shadow:none!important; backdrop-filter:none!important; -webkit-backdrop-filter:none!important; }
+.brand .brand-mark { background:transparent!important; border:0!important; box-shadow:none!important; }
+.cv-home-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:24px 0; }
+.cv-home-actions .cv-home-action { display:flex; gap:14px; align-items:center; justify-content:flex-start; min-height:106px; padding:18px; text-align:left; white-space:normal; text-decoration:none; }
+.cv-home-action > .icon { width:23px; height:23px; flex:none; }
+.cv-home-action > .icon:last-child { width:18px; height:18px; margin-left:auto; }
+.cv-home-action > span { min-width:0; display:block; }
+.cv-home-action strong { display:block; font-size:15px; line-height:1.4; }
+.cv-home-action small { display:block; margin-top:5px; font-size:12px; line-height:1.5; font-weight:400; color:inherit; opacity:.86; }
+@media(max-width:680px) { .cv-home-actions { grid-template-columns:1fr; } .cv-home-actions .cv-home-action { min-height:90px; padding:16px; } .cv-home-action strong { font-size:16px; } .cv-home-action small { font-size:13px; } }

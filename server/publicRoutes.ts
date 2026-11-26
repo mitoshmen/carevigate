@@ -8,6 +8,7 @@ export function registerPublicRoutes(app: Express, documentPath?: string) {
   const file=documentPath || path.resolve(process.cwd(),process.env.NODE_ENV==='production'?'dist/public/demo/index.html':'client/public/demo/index.html');
   app.get(['/demo/:section','/demo/:section/'],(req,res,next)=>{
     if(!PUBLIC_SECTIONS.has(req.params.section))return next();
+    if(req.params.section==='about')return res.set('Cache-Control','no-store').redirect(302,'/demo/');
     if(['owner','notifications','clinical'].includes(req.params.section)){
       const query=req.originalUrl.includes('?')?req.originalUrl.slice(req.originalUrl.indexOf('?')):'';
       return res.set('Cache-Control','no-store').redirect(302,'/demo/'+query+'#'+req.params.section);
