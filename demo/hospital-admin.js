@@ -336,7 +336,7 @@
       const a = document.createElement("a");
       a.className = "button secondary";
       a.textContent = "Скачать QR-код · SVG";
-      a.download = "EmQadam-" + id + ".svg";
+      a.download = "Carevigate-" + id + ".svg";
       a.href =
         "data:image/svg+xml;charset=utf-8," +
         encodeURIComponent(new XMLSerializer().serializeToString(svg));

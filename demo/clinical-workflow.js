@@ -348,7 +348,7 @@
               "/api/clinical/plans/" + b.dataset.clinicalPlanDelete,
               "DELETE",
               undefined,
-              "Удалить этот план и переписку из EmQadam? Копии, сохранённые клиникой, это не удалит."
+              "Удалить этот план и переписку из Carevigate? Копии, сохранённые клиникой, это не удалит."
             ))
       );
     host
@@ -449,7 +449,7 @@
   function mount() {
     const main = document.querySelector("#main"),
       tools = main && window.DentalWorkspaceTools?.(main);
-    if (tools && !tools.querySelector("[data-clinical-open]")) {
+    if (tools && !main.querySelector(".cv-shared-tools") && !tools.querySelector("[data-clinical-open]")) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "button secondary";

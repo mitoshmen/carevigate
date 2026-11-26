@@ -47,10 +47,10 @@ const message = (kind: string) =>
     day: "Напоминание: до вашего визита осталось около суток.",
     appointment:
       "Статус или время записи изменились. Проверьте актуальную запись в аккаунте.",
-    plan: "В вашем аккаунте появился план от врача. Откройте EmQadam.",
+    plan: "В вашем аккаунте появился план от врача. Откройте Carevigate.",
     reply: "В обсуждении плана появилось новое сообщение.",
-    test: "Это проверка уведомлений EmQadam.",
-    queue: "Вас пригласили по электронному талону. Откройте EmQadam и проверьте актуальный статус и кабинет.",
+    test: "Это проверка уведомлений Carevigate.",
+    queue: "Вас пригласили по электронному талону. Откройте Carevigate и проверьте актуальный статус и кабинет.",
   })[kind] || "В аккаунте есть обновления.";
 export function appointmentSnapshot(a: {
   updatedAt: Date;
@@ -100,7 +100,7 @@ export function bookingNotificationText(
   if (a.status === "cancelled")
     return "Ваша запись отменена. Напоминания об этом приёме больше не отправляются.";
   if (a.status === "completed")
-    return "Визит отмечен завершённым. История и материалы доступны в аккаунте EmQadam.";
+    return "Визит отмечен завершённым. История и материалы доступны в аккаунте Carevigate.";
   return "Статус записи обновлён. Уточните дату и время в аккаунте.";
 }
 let botName = "",
@@ -323,7 +323,7 @@ export async function dispatchNotification(
         body: JSON.stringify({
           from: process.env.RESEND_FROM,
           to: [email],
-          subject: "EmQadam — уведомление",
+          subject: "Carevigate — уведомление",
           text,
         }),
         signal: AbortSignal.timeout(10000),

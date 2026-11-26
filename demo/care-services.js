@@ -123,7 +123,7 @@
         .map(a => {
           const editable = ["requested", "confirmed"].includes(a.status);
           const r = records.find(r => r.appointmentId === a.id)?.intake || {};
-          return `<form data-care-form="intake" data-id="${esc(a.id)}"><h3>${esc(a.clinicName)} · ${esc(a.name)}</h3><p>${esc(a.confirmedDate || a.requestedDate)} · ${esc(a.confirmedTime || a.requestedTime)}</p>${editable ? "" : "<p>Визит закрыт: анкету можно скачать или удалить.</p>"}<fieldset class="care-intake-fields" ${editable ? "" : "disabled"}>${label("Аллергии и реакции — если известно", area("allergies", 1200, r.allergies))}${label("Принимаемые лекарства — если известно", area("medications", 1200, r.medications))}${label("Что беспокоит и что хотите обсудить", area("concerns", 2000, r.concerns))}${check("consent", "Разрешаю хранить эту анкету и предоставить её администратору EmQadam для подготовки приёма. Для передачи клинике свяжусь с ней самостоятельно. Для близкого имею необходимое согласие/полномочия.")}${button("Сохранить анкету")}</fieldset>${r.consent ? `<button class="button secondary" type="button" data-intake-download="${esc(a.id)}">Скачать анкету для своей клиники</button><p class="small">Файл содержит медицинские сведения. Передавайте его только выбранной клинике по согласованному с ней каналу.</p><button class="text-button" type="button" data-intake-delete="${esc(a.id)}">Удалить анкету и отозвать доступ</button>` : ""}</form>`;
+          return `<form data-care-form="intake" data-id="${esc(a.id)}"><h3>${esc(a.clinicName)} · ${esc(a.name)}</h3><p>${esc(a.confirmedDate || a.requestedDate)} · ${esc(a.confirmedTime || a.requestedTime)}</p>${editable ? "" : "<p>Визит закрыт: анкету можно скачать или удалить.</p>"}<fieldset class="care-intake-fields" ${editable ? "" : "disabled"}>${label("Аллергии и реакции — если известно", area("allergies", 1200, r.allergies))}${label("Принимаемые лекарства — если известно", area("medications", 1200, r.medications))}${label("Что беспокоит и что хотите обсудить", area("concerns", 2000, r.concerns))}${check("consent", "Разрешаю хранить эту анкету и предоставить её администратору Carevigate для подготовки приёма. Для передачи клинике свяжусь с ней самостоятельно. Для близкого имею необходимое согласие/полномочия.")}${button("Сохранить анкету")}</fieldset>${r.consent ? `<button class="button secondary" type="button" data-intake-download="${esc(a.id)}">Скачать анкету для своей клиники</button><p class="small">Файл содержит медицинские сведения. Передавайте его только выбранной клинике по согласованному с ней каналу.</p><button class="text-button" type="button" data-intake-delete="${esc(a.id)}">Удалить анкету и отозвать доступ</button>` : ""}</form>`;
         })
         .join("") || "<p>Сначала отправьте заявку на приём.</p>"
     }</details><details><summary>После визита</summary><p>Здесь будут рекомендации, переданные администратором со слов/документа вашего врача. Это не ответы ИИ; проверяйте их с клиникой.</p>${
@@ -371,7 +371,7 @@
   function mount() {
     const main = document.querySelector("#main"),
       tools = main && window.DentalWorkspaceTools?.(main, "patient");
-    if (tools && !tools.querySelector("[data-care-open]")) {
+    if (tools && !main.querySelector(".cv-shared-tools") && !tools.querySelector("[data-care-open]")) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "button secondary";

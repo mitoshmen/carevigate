@@ -81,7 +81,22 @@
       ? "https://www.google.com/maps/dir/?api=1&destination=" +
         encodeURIComponent(a.clinicName + ", " + a.clinicAddress)
       : "";
-    return `<article class="panel" style="margin-top:12px"><strong>${esc(a.clinicName)}</strong><p>${esc(labels[a.status])}</p><p>Пожелание: ${esc(a.requestedDate)} · ${esc(a.requestedTime)} (Алматы)</p>${a.confirmedDate ? `<p>Согласовано: ${esc(a.confirmedDate)} · ${esc(a.confirmedTime)} (Алматы)</p>` : ""}${pending ? '<p class="notice">Это заявка, а не запись. Дождитесь согласования даты и времени; перед поездкой уточните детали у клиники.</p>' : confirmed ? '<p class="small">Администратор отметил согласование. Это не автоматическая синхронизация с расписанием клиники. Перед поездкой проверьте детали.</p>' : ""}${owner ? `<p>${esc(a.name)} · ${esc(a.phone)}</p>` : ""}${!owner && (pending || confirmed) ? `<div class="appointment-contact"><p>${esc(a.clinicAddress || "Точный адрес уточните у клиники.")}</p><div class="actions">${phone ? `<a class="button secondary" href="tel:${esc(phone)}">Позвонить в клинику</a>` : ""}${route ? `<a class="button secondary" href="${esc(route)}" target="_blank" rel="noopener noreferrer">Проверить маршрут ↗</a>` : ""}<button class="button secondary" type="button" data-visit-questions="${esc(a.id)}">Что уточнить у клиники</button></div><p class="small">Контакты указаны администратором. Проверьте адрес и условия приёма.</p><details hidden data-visit-question-text="${esc(a.id)}"><summary>Вопросы для связи с клиникой</summary><pre style="white-space:pre-wrap;font:inherit"></pre><button type="button" class="button secondary" data-visit-copy="${esc(a.id)}">Скопировать вопросы</button><p role="status"></p></details></div>` : ""}<small>Заявка № ${esc(a.id)}</small><div class="actions" style="margin-top:12px">${!owner && confirmed && a.confirmedDate && a.confirmedTime ? `<label>Напоминание в календаре<select class="input" data-visit-reminder="${esc(a.id)}"><option value="60">За 1 час</option><option value="1440">За 1 сутки</option><option value="both">За сутки и за час</option><option value="none">Без напоминания</option></select></label><button class="button secondary" type="button" data-visit-calendar="${esc(a.id)}">Добавить в календарь</button>` : ""}${owner && pending ? `<button class="button" data-confirm="${esc(a.id)}" data-date="${esc(a.requestedDate)}" data-time="${esc(a.requestedTime)}">Согласовать и подтвердить</button>` : ""}${["requested", "confirmed"].includes(a.status) ? `<button class="button secondary" data-cancel="${esc(a.id)}">Отменить</button>` : ""}${owner && confirmed ? `<button class="button secondary" data-complete="${esc(a.id)}">Завершить визит</button>` : ""}</div>${!owner && confirmed ? '<p class="appointment-calendar-note">Скачиваемый календарь не обновляется автоматически. При отмене / переносе измените событие вручную; после импорта проверьте выбранные напоминания и разрешение уведомлений календаря. Это не push-уведомления сайта. Длительность приёма уточните у клиники.</p>' : ""}</article>`;
+    return `<article class="panel" style="margin-top:12px"><strong>${esc(a.clinicName)}</strong><p>${esc(labels[a.status])}</p><p>Пожелание: ${esc(a.requestedDate)} · ${esc(a.requestedTime)} (Алматы)</p>${a.confirmedDate ? `<p>Согласовано: ${esc(a.confirmedDate)} · ${esc(a.confirmedTime)} (Алматы)</p>` : ""}${pending ? '<p class="notice">Это заявка, а не запись. Дождитесь согласования даты и времени; перед поездкой уточните детали у клиники.</p>' : confirmed ? '<p class="small">Администратор отметил согласование. Это не автоматическая синхронизация с расписанием клиники. Перед поездкой проверьте детали.</p>' : ""}${owner ? `<p>${esc(a.name)} · ${esc(a.phone)}</p>` : ""}${!owner && (pending || confirmed) ? `<div class="appointment-contact"><p>${esc(a.clinicAddress || "Точный адрес уточните у клиники.")}</p><div class="actions">${phone ? `<a class="button secondary" href="tel:${esc(phone)}">Позвонить в клинику</a>` : ""}${route ? `<a class="button secondary" href="${esc(route)}" target="_blank" rel="noopener noreferrer">Проверить маршрут ↗</a>` : ""}<button class="button secondary" type="button" data-visit-questions="${esc(a.id)}">Что уточнить у клиники</button></div><p class="small">Контакты указаны администратором. Проверьте адрес и условия приёма.</p><details hidden data-visit-question-text="${esc(a.id)}"><summary>Вопросы для связи с клиникой</summary><pre style="white-space:pre-wrap;font:inherit"></pre><button type="button" class="button secondary" data-visit-copy="${esc(a.id)}">Скопировать вопросы</button><p role="status"></p></details></div>` : ""}<small>Заявка № ${esc(a.id)}</small><div class="actions" style="margin-top:12px">${!owner && confirmed && a.confirmedDate && a.confirmedTime ? `<button type="button" class="button secondary" data-visit-pass="${esc(a.id)}">Карточка для регистратуры</button><label>Напоминание в календаре<select class="input" data-visit-reminder="${esc(a.id)}"><option value="60">За 1 час</option><option value="1440">За 1 сутки</option><option value="both">За сутки и за час</option><option value="none">Без напоминания</option></select></label><button class="button secondary" type="button" data-visit-calendar="${esc(a.id)}">Добавить в календарь</button>` : ""}${owner && pending ? `<button class="button" data-confirm="${esc(a.id)}" data-date="${esc(a.requestedDate)}" data-time="${esc(a.requestedTime)}">Согласовать и подтвердить</button>` : ""}${["requested", "confirmed"].includes(a.status) ? `<button class="button secondary" data-cancel="${esc(a.id)}">Отменить</button>` : ""}${owner && confirmed ? `<button class="button secondary" data-complete="${esc(a.id)}">Завершить визит</button>` : ""}</div>${!owner && confirmed ? '<p class="appointment-calendar-note">Скачиваемый календарь не обновляется автоматически. При отмене / переносе измените событие вручную; после импорта проверьте выбранные напоминания и разрешение уведомлений календаря. Это не push-уведомления сайта. Длительность приёма уточните у клиники.</p>' : ""}</article>`;
+  }
+  async function openVisitPass(id, generation) {
+    const fresh = await api("/api/booking/appointments", { cache: "no-store" });
+    if (generation !== accountGeneration) return;
+    const a = fresh.appointments.find(a => a.id === id);
+    if (!a || a.status !== "confirmed" || !a.confirmedDate || !a.confirmedTime)
+      throw Error("Подтверждённая запись не найдена. Обновите список: статус мог измениться.");
+    const host = shell("Карточка для регистратуры");
+    const date = new Intl.DateTimeFormat("ru-RU", {timeZone:"Asia/Almaty",day:"numeric",month:"long",year:"numeric"}).format(new Date(a.confirmedDate+"T12:00:00+05:00"));
+    host.innerHTML = `<article class="visit-pass"><span class="eyebrow">Carevigate</span><p class="visit-pass-state">Запись подтверждена администратором</p><h2>${esc(a.clinicName)}</h2><p class="visit-pass-time">${esc(date)}<br>${esc(a.confirmedTime)} · Алматы</p><p>${esc(a.name||"")}</p>${a.clinicAddress?`<p>${esc(a.clinicAddress)}</p>`:""}<p class="small">Заявка № ${esc(a.id)}</p><p class="small">Статус проверен: ${esc(new Intl.DateTimeFormat("ru-RU",{timeZone:"Asia/Almaty",hour:"2-digit",minute:"2-digit"}).format(new Date()))}. Покажите карточку сотруднику. Электронный талон, если он доступен, оформляется отдельно.</p><button type="button" class="button secondary" data-pass-refresh>Проверить статус ещё раз</button><p role="status" data-pass-status></p></article>`;
+    host.querySelector("[data-pass-refresh]").onclick = async e => {
+      e.target.disabled = true;
+      try { await openVisitPass(id,generation); }
+      catch(error) { if(host.isConnected) { host.querySelector(".visit-pass-state").textContent="Требуется проверка актуальной записи";host.querySelector(".visit-pass-state").style.color="var(--warn)";host.querySelector(".visit-pass-time").textContent="Уточните дату и время записи";host.querySelector("[data-pass-status]").textContent=error.message;host.querySelector("[data-pass-refresh]").disabled=false; } }
+    };
   }
   let accountGeneration = 0;
   async function patient(host) {
@@ -93,7 +108,7 @@
         api("/api/booking/appointments"),
       ]);
       if (!host.isConnected || generation !== accountGeneration) return;
-      host.innerHTML = `<p>Отправьте заявку администратору EmQadam. Он свяжется с клиникой для согласования. До подтверждения дата и время — ваши пожелания, а не свободный слот.</p><p class="small">Время указано по Алматы (UTC+5). При острой боли не ждите ответа на заявку: обратитесь в клинику напрямую.</p>${clinics.length ? `<form data-request-form><label>Клиника<select class="input" name="clinicId" required>${clinics.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(c.address)}</option>`).join("")}</select></label><div data-care-booking-extra></div><label>Имя<input class="input" name="name" maxlength="80" autocomplete="name" required></label><label>Телефон для связи<input class="input" name="phone" type="tel" maxlength="25" autocomplete="tel" required></label><div class="form-grid"><label>Желаемая дата<input class="input" name="date" type="date" min="${dateToday()}" required></label><label>Желаемое время<input class="input" name="time" type="time" required></label></div><label class="check-row"><input type="checkbox" name="consent" required><span>Согласен на обработку имени и телефона администратором EmQadam и передачу выбранной клинике для организации визита. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></span></label><div data-booking-notify></div><button class="button full" type="submit">Отправить заявку</button></form>` : '<div class="notice">Клиники для записи ещё не подключены. Выберите реальную клинику на карте и свяжитесь с ней напрямую. Здесь появятся только клиники, согласившиеся принимать заявки.</div>'}<p role="status" data-service-status></p><button type="button" class="button secondary" data-care-open>Семья · Анкета · Лист ожидания · После визита</button><h3>Мои заявки</h3>${appointments.length ? appointments.map(a => visitCard(a, false)).join("") : "<p>У вас пока нет заявок.</p>"}<button class="button secondary" data-refresh>Обновить статусы</button>`;
+      host.innerHTML = `<p>Отправьте заявку администратору Carevigate. Он свяжется с клиникой для согласования. До подтверждения дата и время — ваши пожелания, а не свободный слот.</p><p class="small">Время указано по Алматы (UTC+5). При острой боли не ждите ответа на заявку: обратитесь в клинику напрямую.</p>${clinics.length ? `<form data-request-form><label>Клиника<select class="input" name="clinicId" required>${clinics.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(c.address)}</option>`).join("")}</select></label><div data-care-booking-extra></div><label>Имя<input class="input" name="name" maxlength="80" autocomplete="name" required></label><label>Телефон для связи<input class="input" name="phone" type="tel" maxlength="25" autocomplete="tel" required></label><div class="form-grid"><label>Желаемая дата<input class="input" name="date" type="date" min="${dateToday()}" required></label><label>Желаемое время<input class="input" name="time" type="time" required></label></div><label class="check-row"><input type="checkbox" name="consent" required><span>Согласен на обработку имени и телефона администратором Carevigate и передачу выбранной клинике для организации визита. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></span></label><div data-booking-notify></div><button class="button full" type="submit">Отправить заявку</button></form>` : '<div class="notice">Клиники для записи ещё не подключены. Выберите реальную клинику на карте и свяжитесь с ней напрямую. Здесь появятся только клиники, согласившиеся принимать заявки.</div>'}<p role="status" data-service-status></p><button type="button" class="button secondary" data-care-open>Семья · Анкета · Лист ожидания · После визита</button><h3>Мои заявки</h3>${appointments.length ? appointments.map(a => visitCard(a, false)).join("") : "<p>У вас пока нет заявок.</p>"}<button class="button secondary" data-refresh>Обновить статусы</button>`;
       const f = host.querySelector("form");
       if (f) {
         f.elements.name.value =
@@ -163,6 +178,14 @@
           }
         };
       }
+      host.querySelectorAll("[data-visit-pass]").forEach(button => {
+        button.onclick = async () => {
+          button.disabled = true;
+          try { await openVisitPass(button.dataset.visitPass,generation); }
+          catch(error) { if(host.isConnected && generation === accountGeneration) message(host,error.message); }
+          finally { if(button.isConnected) button.disabled=false; }
+        };
+      });
       host.querySelectorAll("[data-visit-calendar]").forEach(
         button =>
           (button.onclick = async () => {
@@ -356,7 +379,7 @@
   }
   const billing = {
     render: () =>
-      `<section class="panel live-services-page"><span class="eyebrow">Тарифы EmQadam</span><h1>Выберите подходящий тариф</h1><p>Онлайн-оплата готовится к подключению. Сейчас можно сохранить выбор в аккаунте: это не покупка, деньги не списываются и платная подписка не активируется.</p><div class="profile-cards">${[
+      `<section class="panel live-services-page"><span class="eyebrow">Тарифы Carevigate</span><h1>Выберите подходящий тариф</h1><p>Онлайн-оплата готовится к подключению. Сейчас можно сохранить выбор в аккаунте: это не покупка, деньги не списываются и платная подписка не активируется.</p><div class="profile-cards">${[
         ["patient", "Пациент", "Бесплатно"],
         ["doctor", "Врач Pro", "9 900 ₸ / месяц"],
         ["clinic", "Клиника", "29 900 ₸ / месяц"],
@@ -410,8 +433,8 @@
   window.DentalLiveServices = {
     open,
     owner,
-    render: () =>
-      '<section class="panel live-services-page"><h1>Запись в клинику</h1><div data-live-appointments></div></section>',
+    render: (title = "Мои визиты") =>
+      `<section class="panel live-services-page"><h1>${esc(title)}</h1><div data-live-appointments></div></section>`,
   };
   window.DentalDemoBilling = billing;
   document.addEventListener("click", e => {
@@ -430,7 +453,7 @@
       });
     const main = document.querySelector("#main");
     const tools = main && window.DentalWorkspaceTools(main, "patient");
-    if (tools && !main.querySelector("[data-real-booking]")) {
+    if (tools && !main.querySelector(".cv-shared-tools") && !main.querySelector("[data-real-booking]")) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "button secondary";

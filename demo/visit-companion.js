@@ -280,7 +280,7 @@
           ?.addEventListener("click", () => window.EmQadam.open("queue"));
         host.querySelector("[data-eq-visit-export]").onclick = () => {
           const text = [
-            "EmQadam",
+            "Carevigate",
             a.clinicName,
             format(a),
             statusName(a.status),
@@ -301,7 +301,7 @@
             ),
             link = document.createElement("a");
           link.href = url;
-          link.download = "EmQadam-visit.txt";
+          link.download = "Carevigate-visit.txt";
           link.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         };
