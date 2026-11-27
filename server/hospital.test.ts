@@ -49,6 +49,14 @@ const map: HospitalMap = {
   ],
 };
 describe("hospital routing and queue policy", () => {
+  it("accepts checked room geometry and rejects out-of-bounds areas and invalid doors",()=>{
+    const area={floor:1,x:5,y:5,w:30,h:30,label:"Кабинет",tone:"mint" as const,door:20};
+    expect(hospitalMapInput.safeParse({...map,areas:[area]}).success).toBe(true);
+    expect(hospitalMapInput.safeParse({...map,areas:[{...area,x:95}]}).success).toBe(false);
+    expect(hospitalMapInput.safeParse({...map,areas:[{...area,floor:99}]}).success).toBe(false);
+    expect(hospitalMapInput.safeParse({...map,areas:[{...area,door:0}]}).success).toBe(false);
+  });
+
   it("finds the shorter stairs path and the longer step-free lift route", () => {
     expect(findHospitalRoute(map, "a", "b")?.meters).toBe(15);
     expect(

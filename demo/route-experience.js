@@ -42,79 +42,51 @@
     ],
     edges:[['entry','hall'],['hall','north'],['north','pharmacy'],['north','oncology'],['hall','outpatients'],['hall','south'],['south','xray']].map(([from,to])=>({from,to,meters:1,stairs:false})),
   };
-  function navigatorShell() {
-    return `<section class="cv-navigator" data-cv-navigator><div class="cv-toolbar"><h3>${words('Маршрут перед вами','Your indoor route','Ішкі бағыт')}</h3><div class="eq-actions" role="group" aria-label="Вид схемы"><button class="button secondary" type="button" data-cv-view="3d" aria-pressed="false">Объёмный вид</button><button class="button secondary" type="button" data-cv-view="2d" aria-pressed="true">План этажа</button></div></div><div class="eq-actions" data-cv-floors role="group" aria-label="Этаж"></div><div class="eq-actions" data-cv-camera hidden><button type="button" class="button secondary" data-cv-rotate="-30" aria-label="Повернуть влево">↶</button><button type="button" class="button secondary" data-cv-rotate="30" aria-label="Повернуть вправо">↷</button><button type="button" class="button secondary" data-cv-zoom="0.2" aria-label="Увеличить">＋</button><button type="button" class="button secondary" data-cv-zoom="-0.2" aria-label="Уменьшить">−</button></div><div data-cv-scene></div><p class="small">${words('Зелёная точка — отмеченный вами шаг, синяя линия — маршрут. Этаж меняется при переходе по лестнице или лифту. Это не GPS-слежение.','Spatial route diagram, not an architectural 3D model. You mark your progress; indoor GPS is not used.','Көлемді бағыт сызбасы, ғимараттың 3D-моделі емес. Қадамдарды өзіңіз белгілейсіз; ішкі GPS қолданылмайды.')}</p><div class="cv-step-card" aria-live="polite" data-cv-step></div><div class="eq-actions"><button class="button secondary" type="button" data-cv-prev>${words('Назад','Back','Артқа')}</button><button class="button" type="button" data-cv-next>${words('Я здесь · дальше','I’m here · next','Осындамын · әрі қарай')}</button><button class="button secondary" type="button" data-cv-speak aria-pressed="false">${words('Озвучивать шаги','Speak directions','Қадамдарды дыбыстау')}</button></div><p class="small" role="status" data-cv-voice-status></p></section>`;
-  }
-  function mountNavigator(host,map,route,preview) {
-    const root=host.querySelector('[data-cv-navigator]');
-    if (!root) return;
-    let step=0,view='2d',floor=route.nodes[0].floor,angle=-30,zoom=1,voiceEnabled=false;
-    const floors=[...new Set(map.nodes.map(n=>n.floor))].sort((a,b)=>a-b);
-    const path=route.nodes.map(n=>n.id);
-    const selectedEdge=(a,b)=>path.some((id,i)=>(id===a&&path[i+1]===b)||(id===b&&path[i+1]===a));
-    const project=(n,level,z=0)=>{if(view==='2d')return {x:n.x*5,y:n.y*5};const r=angle*Math.PI/180,dx=(n.x-50)*4.1,dy=(n.y-50)*4.1;return {x:250+dx*Math.cos(r)-dy*Math.sin(r),y:270+(dx*Math.sin(r)+dy*Math.cos(r))*.58-level*170-z*2.4};};
-    const poly=(ps,cls)=>`<polygon class="${cls}" points="${ps.map(p=>p.x+','+p.y).join(' ')}"/>`;
-    const segment=(a,b,cls)=>`<line class="${cls}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
-    const wall=(a,b,level)=>poly([project(a,level),project(b,level),project(b,level,8),project(a,level,8)],'cv-wall');
-    const message=()=>{
-      const n=route.nodes[step],previous=route.nodes[step-1];
-      const instruction=step===0?words('Начните здесь. Далее: ','Start here. Next: ','Осы жерден бастаңыз. Келесі: ')+(route.nodes[1]?.label||n.label):previous.floor!==n.floor?(n.kind==='lift'?words('На лифте на этаж','Take the lift to floor','Лифтпен қабатқа көтеріліңіз'):words('По лестнице на этаж','Take the stairs to floor','Баспалдақпен қабатқа көтеріліңіз'))+' '+n.floor:words('От точки «','From “','Бастапқы нүкте: «')+previous.label+words('» следуйте по синей линии','” follow the blue line','» көк сызықпен жүріңіз');
-      return {n,instruction};
-    };
-    function paint() {
-      const {n,instruction}=message();
-      root.querySelector('[data-cv-floors]').innerHTML=floors.map(f=>`<button class="button secondary" type="button" data-cv-floor="${f}" aria-pressed="${floor===f}">${f===0?'Ground / 0':f} ${words('этаж','floor','қабат')}</button>`).join('');
-      const points=map.nodes.filter(n=>n.floor===floor).map(n=>({...n,...project(n,0)}));
-      const corners=[{x:2,y:2},{x:98,y:2},{x:98,y:98},{x:2,y:98}];
-      let shapes='';
-      if(view==='3d')shapes+=poly(corners.map(p=>project(p,0,-4)),'cv-slab-side');
-      shapes+=poly(corners.map(p=>project(p,0)),'cv-floor-plate');
-      for(const a of (map.areas||[]).filter(a=>a.floor===floor)){
-        const corners=[{x:a.x,y:a.y},{x:a.x+a.w,y:a.y},{x:a.x+a.w,y:a.y+a.h},{x:a.x,y:a.y+a.h}];
-        shapes+=poly(corners.map(p=>project(p,0)),'cv-room-floor cv-room-'+a.tone);
-        if(view==='3d'){
-          shapes+=wall(corners[0],corners[1],0)+wall(corners[0],corners[3],0)+wall(corners[1],corners[2],0);
-          const y=a.y+a.h;
-          if(a.door)shapes+=wall({x:a.x,y},{x:a.door-4,y},0)+wall({x:a.door+4,y},{x:a.x+a.w,y},0);
-          else shapes+=wall(corners[2],corners[3],0);
-        }
-        const c=project({x:a.x+a.w/2,y:a.y+a.h/2},0);
-        shapes+=`<text class="cv-room-name" x="${c.x}" y="${c.y}" text-anchor="middle">${esc(a.label)}</text>`;
+  function navigatorShell(){return `<section class="cv-navigator cv-navigation-v2" data-cv-navigator><div class="cv-nav-toolbar"><div><span class="eyebrow">${words('ВАШ МАРШРУТ','YOUR ROUTE','СІЗДІҢ БАҒЫТЫҢЫЗ')}</span><h3 data-cv-goal></h3></div><div class="cv-view-switch" role="group" aria-label="Вид карты"><button type="button" data-cv-view="2d" aria-pressed="true">2D · ${words('План','Plan','Жоспар')}</button><button type="button" data-cv-view="3d" aria-pressed="false">3D · ${words('Объём','Spatial','Көлем')}</button></div></div><div class="cv-nav-body"><div class="cv-map-workspace"><div class="cv-map-top"><div data-cv-floors role="group" aria-label="Этаж"></div><div data-cv-camera class="cv-camera-controls" hidden><button type="button" data-cv-rotate="-30" aria-label="Повернуть влево">↶</button><button type="button" data-cv-rotate="30" aria-label="Повернуть вправо">↷</button><button type="button" data-cv-zoom="0.2" aria-label="Увеличить">＋</button><button type="button" data-cv-zoom="-0.2" aria-label="Уменьшить">−</button></div></div><div data-cv-scene></div><div class="cv-map-legend"><span><i class="cv-dot here"></i>${words('Вы здесь','You are here','Сіз осындасыз')}</span><span><i class="cv-dot goal"></i>${words('Кабинет','Destination','Кабинет')}</span><span><i class="cv-legend-path"></i>${words('Путь','Route','Жол')}</span></div><p class="small" data-cv-map-hint></p><p role="status" class="small" data-cv-render-status></p></div><aside class="cv-guidance"><div class="cv-step-card" aria-live="polite" data-cv-step></div><div class="cv-step-actions"><button type="button" class="button" data-cv-next>${words('Я у ориентира · далее','At the landmark · next','Бағдарға жеттім · әрі қарай')}</button><button type="button" class="button secondary" data-cv-prev>${words('Предыдущий шаг','Previous step','Алдыңғы қадам')}</button><button type="button" class="button secondary" data-cv-speak aria-pressed="false">${words('Голосовые подсказки','Voice guidance','Дауыстық нұсқау')}</button></div><button type="button" class="text-button" data-cv-show-map>Показать карту</button><p class="small" data-cv-voice-status role="status"></p><p class="small">${words('Отмечайте пройденный шаг сами. Положение внутри здания не отслеживается.','Mark your progress yourself. Your indoor location is not tracked.','Қадамды өзіңіз белгілеңіз. Ішкі орналасу бақыланбайды.')}</p></aside></div></section>`;}
+  function mountNavigator(host,map,route,preview){
+    const root=host.querySelector('[data-cv-navigator]');if(!root)return;
+    let step=0,view='2d',floor=route.nodes[0].floor,angle=-35,zoom=1,voice=false,renderer=null;
+    const floors=[...new Set(map.nodes.map(n=>n.floor))].sort((a,b)=>a-b),path=route.nodes.map(n=>n.id),goal=route.nodes.at(-1),scene=root.querySelector('[data-cv-scene]');
+    const short=n=>n.kind==='lift'?'Лифт':n.kind==='stairs'?'Лестница':n.kind==='reception'?'Стойка регистрации':n.label.split(' / ')[0];
+    const xy=n=>({x:n.x*5,y:n.y*5});
+    const line=(a,b,cls)=>`<line class="${cls}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+    const chosen=(a,b)=>path.some((id,i)=>(id===a&&path[i+1]===b)||(id===b&&path[i+1]===a));
+    function directions(){const current=route.nodes[step],next=route.nodes[step+1];if(!next)return {current,title:words('Вы у цели','You have arrived','Мақсатқа жеттіңіз'),instruction:words('Сверьте номер кабинета и время записи.','Check your room number and appointment time.','Кабинет пен қабылдау уақытын тексеріңіз.')};return {current,title:short(next),instruction:next.floor!==current.floor?(next.kind==='lift'?words('Поднимитесь на лифте на этаж ','Take the lift to floor ','Лифтпен қабатқа көтеріліңіз: '):words('Перейдите по лестнице на этаж ','Take the stairs to floor ','Баспалдақпен қабатқа өтіңіз: '))+next.floor:words('Следуйте по синей линии к следующему ориентиру.','Follow the blue line to the next landmark.','Көк сызықпен келесі бағдарға өтіңіз.')};}
+    function chooseDestination(id){const f=host.closest('#eq-content').querySelector('[data-eq-map-form]');f.elements.from.value=route.nodes[step].id;f.elements.to.value=id;f.requestSubmit();const target=host.querySelector('[data-cv-dest="'+CSS.escape(id)+'"]');(target||f.elements.to).focus({preventScroll:true});}
+    function plan(){
+      let content='<rect class="cv-plan-base" x="5" y="5" width="490" height="490" rx="12"/>';
+      for(const area of (map.areas||[]).filter(a=>a.floor===floor)){
+        content+=`<rect class="cv-room-floor cv-room-${area.tone}" x="${area.x*5}" y="${area.y*5}" width="${area.w*5}" height="${area.h*5}" rx="3"/>`;
+        const words=area.label.split(' '),lines=area.label.length>12&&words.length>1?[words.slice(0,-1).join(' '),words.at(-1)]:[area.label],x=(area.x+area.w/2)*5,y=(area.y+area.h/2)*5;
+        content+=`<text class="cv-room-name" text-anchor="middle" x="${x}" y="${y-(lines.length-1)*10}">${lines.map((t,i)=>`<tspan x="${x}" dy="${i?23:0}">${esc(t)}</tspan>`).join('')}</text>`;
+        if(area.door)content+=line({x:(area.door-4)*5,y:(area.y+area.h)*5},{x:(area.door+4)*5,y:(area.y+area.h)*5},'cv-plan-door');
       }
-      const controls=root.querySelector('[data-cv-camera]');if(controls)controls.hidden=view!=='3d';
-      const lookup=new Map(points.map(n=>[n.id,n]));
-      for(const e of map.edges){const a=lookup.get(e.from),b=lookup.get(e.to);if(!a||!b)continue;shapes+=`<line class="${e.closed?'cv-closed':selectedEdge(e.from,e.to)?'cv-active-path':'cv-hall'}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;}
-      for(const p of points){const active=p.id===n.id;if(p.kind==='corridor'&&!active)continue;shapes+=`<g role="button" tabindex="0" data-cv-dest="${esc(p.id)}" aria-label="${esc(p.label)}"><title>${esc(p.label)}</title><circle class="cv-hit" cx="${p.x}" cy="${p.y}" r="18"/><circle class="${active?'cv-current':'cv-point'}" cx="${p.x}" cy="${p.y}" r="${active?8:5}"/><text x="${p.kind==='reception'||p.x>350?p.x-14:p.x+14}" y="${p.y+19}" text-anchor="${p.kind==='reception'||p.x>350?'end':'start'}">${esc(map.areas&&p.kind==='room'?'':p.kind==='room'?(p.label.match(/\d+/)?.[0]||p.label.split(' / ')[0]):p.kind==='lift'?'Лифт':p.kind==='stairs'?'Лестница':p.kind==='reception'?'Стойка':p.kind==='corridor'?'Поворот':p.label)}</text></g>`;}
-      const bounds=corners.map(p=>project(p,0)),minX=Math.min(...bounds.map(p=>p.x))-45,minY=Math.min(...bounds.map(p=>p.y))-45,width=Math.max(...bounds.map(p=>p.x))-minX+45,height=Math.max(...bounds.map(p=>p.y))-minY+45;
-      root.querySelector('[data-cv-scene]').innerHTML=`<svg class="cv-scene" viewBox="${minX+(width-width/zoom)/2} ${minY+(height-height/zoom)/2} ${width/zoom} ${height/zoom}" role="group" aria-label="${preview?words('Условная схема','Illustrative map','Шартты сызба'):words('Маршрут по проверенной схеме','Route on verified map','Расталған сызбадағы бағыт')}">${shapes}</svg>`;
-      root.querySelector('[data-cv-step]').innerHTML=`<span class="eyebrow">${preview?words('Пример · ','Example · ','Үлгі · '):''}${words('Шаг','Step','Қадам')} ${step+1} / ${route.nodes.length}</span><h3>${esc(n.label)}</h3><p>${esc(instruction)} · ${n.floor} ${words('этаж','floor','қабат')}</p>${step===route.nodes.length-1?'<p>'+words('Вы дошли до выбранной точки. Сверьте номер кабинета с записью.','You reached your destination. Check the room against your appointment.','Таңдалған нүктеге жеттіңіз. Кабинетті жазылумен салыстырыңыз.')+'</p>':''}`;
-      root.querySelector('[data-cv-prev]').disabled=step===0;root.querySelector('[data-cv-next]').disabled=step===route.nodes.length-1;
-      root.querySelectorAll('[data-cv-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cvView===view)));
-      root.querySelectorAll('[data-cv-dest]').forEach(p=>{
-        const select=()=>{const form=host.closest('#eq-content').querySelector('[data-eq-map-form]');form.elements.to.value=p.dataset.cvDest;form.requestSubmit();};
-        p.onclick=select;p.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();select();}};
-      });
+      for(const e of map.edges){const a=map.nodes.find(n=>n.id===e.from),b=map.nodes.find(n=>n.id===e.to);if(a.floor!==floor||b.floor!==floor)continue;content+=line(xy(a),xy(b),e.closed?'cv-closed':chosen(e.from,e.to)?'cv-active-path':'cv-hall');}
+      for(const n of map.nodes.filter(n=>n.floor===floor&&(n.kind!=='corridor'||n.id===route.nodes[step].id))){const p=xy(n),current=n.id===route.nodes[step].id,target=n.id===goal.id;content+=`<g role="button" tabindex="0" data-cv-dest="${esc(n.id)}" aria-label="${esc(n.label)}"><title>${esc(n.label)}</title><circle class="cv-hit" cx="${p.x}" cy="${p.y}" r="20"/><circle class="${current?'cv-current':target?'cv-destination':'cv-point'}" cx="${p.x}" cy="${p.y}" r="${current||target?8:5}"/>${map.areas&&n.kind==='room'?'':`<text x="${p.x>300||n.kind==='reception'?p.x-12:p.x+12}" y="${p.y+20}" text-anchor="${p.x>300||n.kind==='reception'?'end':'start'}">${esc(n.kind==='corridor'?'Поворот':n.kind==='reception'?'Стойка':short(n))}</text>`}</g>`;}
+      scene.innerHTML=`<svg class="cv-scene cv-plan-v2" viewBox="-20 -20 540 540" role="group" aria-label="2D план этажа ${floor}">${content}</svg>`;
+      scene.querySelectorAll('[data-cv-dest]').forEach(p=>{p.onclick=()=>chooseDestination(p.dataset.cvDest);p.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();chooseDestination(p.dataset.cvDest);}};});
     }
-    root.onclick=e=>{
-      const b=e.target.closest('button');if(!b)return;
-      if(b.dataset.cvView){view=b.dataset.cvView;zoom=1;paint();}
-      if(b.dataset.cvFloor){floor=Number(b.dataset.cvFloor);paint();}
-      if(b.dataset.cvRotate){angle+=Number(b.dataset.cvRotate);paint();}
-      if(b.dataset.cvZoom){zoom=Math.max(.8,Math.min(1.8,zoom+Number(b.dataset.cvZoom)));paint();}
-      if(b.hasAttribute('data-cv-next')||b.hasAttribute('data-cv-prev')){step=Math.max(0,Math.min(route.nodes.length-1,step+(b.hasAttribute('data-cv-next')?1:-1)));floor=route.nodes[step].floor;paint();}
-      if(b.hasAttribute('data-cv-speak')){voiceEnabled=!voiceEnabled;b.setAttribute('aria-pressed',String(voiceEnabled));if(!voiceEnabled)window.speechSynthesis?.cancel();}
-      if(voiceEnabled&&(b.hasAttribute('data-cv-speak')||b.hasAttribute('data-cv-next')||b.hasAttribute('data-cv-prev'))){
-        const status=root.querySelector('[data-cv-voice-status]');
-        if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status.textContent=words('Озвучка недоступна в этом браузере.','Speech is unavailable in this browser.','Бұл браузерде дыбыстау қолжетімсіз.');return;}
-        const {n,instruction}=message(),u=new SpeechSynthesisUtterance(n.label+'. '+instruction+'. '+n.floor+' этаж.');
-        u.lang=({ru:'ru-RU',en:'en-US',kk:'kk-KZ'})[window.DentalDemo?.getState().lang||'ru'];
-        u.onerror=()=>{if(root.isConnected)status.textContent=words('Не удалось озвучить. Следуйте текстовым подсказкам.','Speech failed. Follow the text directions.','Дыбыстау сәтсіз. Мәтіндік нұсқауды қолданыңыз.');};
-        speechSynthesis.cancel();speechSynthesis.speak(u);
-        status.textContent=words('Озвучка включена. Следующий шаг прочитается автоматически после вашего нажатия.','Speech enabled. Each step is read after you advance.','Дыбыстау қосылды. Әр қадам батырманы басқаннан кейін оқылады.');
-      }
-    };
-    document.addEventListener("dental-before-navigate",()=>window.speechSynthesis?.cancel(),{once:true});
-    paint();
+    function paint(){
+      renderer?.dispose();renderer=null;
+      root.querySelector('[data-cv-goal]').textContent=goal.label+' · '+words('этаж ','floor ','қабат ')+goal.floor;
+      root.querySelector('[data-cv-floors]').innerHTML=floors.map(f=>`<button type="button" data-cv-floor="${f}" aria-pressed="${floor===f}">${words('Этаж ','Floor ','Қабат ')}${f}</button>`).join('');
+      if(view==='3d'){
+        try{renderer=window.CarevigateIndoor3D?.mount(scene,{map,route,floor,current:route.nodes[step],angle,zoom,onCamera:(a,z)=>{angle=a;zoom=z;}});}catch{renderer=null;}
+        if(!renderer){view='2d';root.querySelector('[data-cv-render-status]').textContent=words('3D недоступен в этом браузере. Открыт план 2D.','3D is unavailable in this browser. Showing 2D.','Бұл браузерде 3D қолжетімсіз. 2D жоспары ашылды.');plan();}
+      }else plan();
+      root.querySelector('[data-cv-camera]').hidden=view!=='3d';
+      root.querySelectorAll('[data-cv-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cvView===view)));
+      root.querySelector('[data-cv-map-hint]').textContent=view==='3d'?words('Поверните модель пальцем или мышью. Масштаб меняется кнопками + и −.'+(map.areas?.length?'':' Геометрия комнат не предоставлена: показана схема связей.'),'Drag to rotate. Use + and − to zoom.','Бұру үшін саусақпен жылжытыңыз. Масштабты + және − арқылы өзгертіңіз.'):words('Нажмите на точку на плане, чтобы выбрать новое место назначения.','Select a point on the plan to change your destination.','Мақсатты өзгерту үшін жоспардағы нүктені таңдаңыз.');
+      const d=directions(),last=step===route.nodes.length-1,total=Math.max(1,route.nodes.length-1);
+      root.querySelector('[data-cv-step]').innerHTML=`<span class="eyebrow">${last?words('МАРШРУТ ЗАВЕРШЁН','ROUTE COMPLETE','БАҒЫТ АЯҚТАЛДЫ'):words('ШАГ ','STEP ','ҚАДАМ ')+(step+1)+' / '+total}</span><p class="cv-you-are">${words('Сейчас: ','Now: ','Қазір: ')}${esc(short(d.current))} · ${words('этаж ','floor ','қабат ')}${d.current.floor}</p><h3>${esc(d.title)}</h3><p>${esc(d.instruction)}</p>`;
+      root.querySelector('[data-cv-prev]').disabled=step===0;root.querySelector('[data-cv-next]').disabled=last;
+      root.querySelector('[data-cv-next]').textContent=step===route.nodes.length-2?words('Я у кабинета','At the room','Кабинетке жеттім'):words('Я у ориентира · далее','At the landmark · next','Бағдарға жеттім · әрі қарай');
+    }
+    function speak(){if(!voice)return;const status=root.querySelector('[data-cv-voice-status]');if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status.textContent=words('Озвучка недоступна. Используйте текстовые подсказки.','Speech unavailable. Follow the text directions.','Дыбыстау қолжетімсіз. Мәтіндік нұсқауды қолданыңыз.');return;}const d=directions(),u=new SpeechSynthesisUtterance(d.title+'. '+d.instruction);u.lang=({ru:'ru-RU',en:'en-US',kk:'kk-KZ'})[window.DentalDemo?.getState().lang||'ru'];u.onerror=e=>{if(root.isConnected&&!['canceled','interrupted'].includes(e.error))status.textContent=words('Не удалось озвучить шаг.','Could not read this step.','Қадамды дыбыстау сәтсіз.');};speechSynthesis.cancel();speechSynthesis.speak(u);status.textContent=words('Голосовые подсказки включены.','Voice guidance is on.','Дауыстық нұсқау қосылды.');}
+    root.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-cv-show-map')){root.querySelector('.cv-map-workspace').scrollIntoView({block:'start',behavior:'smooth'});}if(b.dataset.cvView){view=b.dataset.cvView;zoom=1;root.querySelector('[data-cv-render-status]').textContent='';paint();}if(b.dataset.cvFloor){floor=Number(b.dataset.cvFloor);paint();root.querySelector('[data-cv-floor="'+floor+'"]')?.focus({preventScroll:true});}if(b.dataset.cvRotate){angle+=Number(b.dataset.cvRotate);paint();}if(b.dataset.cvZoom){zoom=Math.max(.8,Math.min(1.8,zoom+Number(b.dataset.cvZoom)));paint();}if(b.hasAttribute('data-cv-next')||b.hasAttribute('data-cv-prev')){step=Math.max(0,Math.min(route.nodes.length-1,step+(b.hasAttribute('data-cv-next')?1:-1)));floor=route.nodes[step].floor;paint();speak();}if(b.hasAttribute('data-cv-speak')){voice=!voice;b.setAttribute('aria-pressed',String(voice));if(voice)speak();else{window.speechSynthesis?.cancel();root.querySelector('[data-cv-voice-status]').textContent='';}}};
+    root.addEventListener('carevigate-3d-unavailable',()=>{view='2d';root.querySelector('[data-cv-render-status]').textContent='3D временно недоступен. Открыт 2D план.';paint();});
+    const cleanup=new AbortController();let printDetailsOpen;window.addEventListener('beforeprint',()=>{if(view==='3d'){view='2d';paint();}const details=host.querySelector('.cv-flat-details');if(details){printDetailsOpen=details.open;details.open=true;}},{signal:cleanup.signal});window.addEventListener('afterprint',()=>{const details=host.querySelector('.cv-flat-details');if(details&&printDetailsOpen!==undefined)details.open=printDetailsOpen;},{signal:cleanup.signal});document.addEventListener('dental-before-navigate',()=>{renderer?.dispose();renderer=null;window.speechSynthesis?.cancel();},{signal:cleanup.signal});
+    const observer=new MutationObserver(()=>{if(!root.isConnected){renderer?.dispose();renderer=null;observer.disconnect();cleanup.abort();window.speechSynthesis?.cancel();}});observer.observe(document.getElementById('app'),{subtree:true,childList:true});paint();
   }
   window.CarevigateRoute=Object.freeze({exampleMap,referenceMap,navigatorShell,mountNavigator});
 })();

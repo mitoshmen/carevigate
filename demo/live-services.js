@@ -98,17 +98,23 @@
       catch(error) { if(host.isConnected) { host.querySelector(".visit-pass-state").textContent="Требуется проверка актуальной записи";host.querySelector(".visit-pass-state").style.color="var(--warn)";host.querySelector(".visit-pass-time").textContent="Уточните дату и время записи";host.querySelector("[data-pass-status]").textContent=error.message;host.querySelector("[data-pass-refresh]").disabled=false; } }
     };
   }
-  let accountGeneration = 0;
+  let accountGeneration = 0, pendingNotice = "";
   async function patient(host) {
     const generation = accountGeneration;
     host.innerHTML = '<p role="status">Загружаем ваши записи…</p>';
     try {
+      const mode=host.dataset.liveView||'visits';
       const [{ clinics }, { appointments }] = await Promise.all([
-        api("/api/booking/clinics"),
-        api("/api/booking/appointments"),
+        mode==='booking'?api("/api/booking/clinics"):Promise.resolve({clinics:[]}),
+        mode==='visits'?api("/api/booking/appointments"):Promise.resolve({appointments:[]}),
       ]);
       if (!host.isConnected || generation !== accountGeneration) return;
-      host.innerHTML = `<p>Отправьте заявку администратору Carevigate. Он свяжется с клиникой для согласования. До подтверждения дата и время — ваши пожелания, а не свободный слот.</p><p class="small">Время указано по Алматы (UTC+5). При острой боли не ждите ответа на заявку: обратитесь в клинику напрямую.</p>${clinics.length ? `<form data-request-form><label>Клиника<select class="input" name="clinicId" required>${clinics.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(c.address)}</option>`).join("")}</select></label><div data-care-booking-extra></div><label>Имя<input class="input" name="name" maxlength="80" autocomplete="name" required></label><label>Телефон для связи<input class="input" name="phone" type="tel" maxlength="25" autocomplete="tel" required></label><div class="form-grid"><label>Желаемая дата<input class="input" name="date" type="date" min="${dateToday()}" required></label><label>Желаемое время<input class="input" name="time" type="time" required></label></div><label class="check-row"><input type="checkbox" name="consent" required><span>Согласен на обработку имени и телефона администратором Carevigate и передачу выбранной клинике для организации визита. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></span></label><div data-booking-notify></div><button class="button full" type="submit">Отправить заявку</button></form>` : '<div class="notice">Клиники для записи ещё не подключены. Выберите реальную клинику на карте и свяжитесь с ней напрямую. Здесь появятся только клиники, согласившиеся принимать заявки.</div>'}<p role="status" data-service-status></p><button type="button" class="button secondary" data-care-open>Семья · Анкета · Лист ожидания · После визита</button><h3>Мои заявки</h3>${appointments.length ? appointments.map(a => visitCard(a, false)).join("") : "<p>У вас пока нет заявок.</p>"}<button class="button secondary" data-refresh>Обновить статусы</button>`;
+      host.innerHTML = mode==='booking' ? `<p>Отправьте заявку администратору Carevigate. Он свяжется с клиникой для согласования. До подтверждения дата и время — ваши пожелания, а не свободный слот.</p><p class="small">Время указано по Алматы (UTC+5). При острой боли не ждите ответа на заявку: обратитесь в клинику напрямую.</p>${clinics.length ? `<form data-request-form><label>Клиника<select class="input" name="clinicId" required>${clinics.map(c => `<option value="${esc(c.id)}">${esc(c.name)} — ${esc(c.address)}</option>`).join("")}</select></label><div data-care-booking-extra></div><label>Имя<input class="input" name="name" maxlength="80" autocomplete="name" required></label><label>Телефон для связи<input class="input" name="phone" type="tel" maxlength="25" autocomplete="tel" required></label><div class="form-grid"><label>Желаемая дата<input class="input" name="date" type="date" min="${dateToday()}" required></label><label>Желаемое время<input class="input" name="time" type="time" required></label></div><label class="check-row"><input type="checkbox" name="consent" required><span>Согласен на обработку имени и телефона администратором Carevigate и передачу выбранной клинике для организации визита. <a href="./privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></span></label><div data-booking-notify></div><button class="button full" type="submit">Отправить заявку</button></form>` : '<div class="notice">Клиники для записи ещё не подключены. Выберите реальную клинику на карте и свяжитесь с ней напрямую. Здесь появятся только клиники, согласившиеся принимать заявки.</div>'}<p role="status" data-service-status></p>` : `<div class="cv-visits-actions"><a class="button" href="${window.CarevigatePages.href('booking')}" data-live-nav="booking">Новая запись</a><a class="button secondary" href="${window.CarevigatePages.href('family')}" data-live-nav="family">Календарь</a><details class="cv-visits-more"><summary>Другие действия</summary><button type="button" class="text-button" data-care-open>Семья и забота о визите</button><button type="button" class="text-button" data-clinical-open>История и связь с клиникой</button><button type="button" class="text-button" data-live-queue>Мой талон</button></details></div><p role="status" data-service-status></p><h3>Мои заявки</h3>${appointments.length ? appointments.map(a => visitCard(a, false)).join("") : "<p>У вас пока нет заявок.</p>"}<button class="button secondary" data-refresh>Обновить статусы</button>${appointments.length?'<details class="cv-preparation-details" data-visit-preparation><summary>Подготовка и итоги визита</summary><div data-visit-preparation-content></div></details>':''}`;
+      host.querySelectorAll('[data-live-nav]').forEach(link=>link.onclick=e=>{if(e.metaKey||e.ctrlKey)return;e.preventDefault();window.DentalDemo.navigate(link.dataset.liveNav);});
+      host.querySelector('[data-live-queue]')?.addEventListener('click',()=>window.EmQadam.open('queue'));
+      host.querySelector('[data-visit-preparation]')?.addEventListener('toggle',event=>{if(event.target.open&&!event.target.dataset.mounted){event.target.dataset.mounted='true';window.EmQadamVisit?.mount(event.target.querySelector('[data-visit-preparation-content]'));}});
+      if(mode==='visits'&&pendingNotice){message(host,pendingNotice);pendingNotice='';}
+
       const f = host.querySelector("form");
       if (f) {
         f.elements.name.value =
@@ -160,18 +166,10 @@
               consent: p.consent === "on",
               requestId,
             });
-            await patient(host);
-            message(
-              host,
-              "Заявка получена. Дождитесь подтверждения даты и времени клиникой. " +
-                (notice?.warning || notice?.enabled
-                  ? notice?.warning ||
-                    "Подтверждение отправится автоматически в выбранный канал." +
-                      (notice?.hour
-                        ? " За час до приёма отправится напоминание."
-                        : "")
-                  : "Уведомления можно подключить в настройках.")
-            );
+            pendingNotice = "Заявка получена. Дождитесь подтверждения даты и времени клиникой. " + (notice?.warning || "");
+            if(window.DentalDemo){document.getElementById('live-services-dialog')?.close();window.DentalDemo.navigate('visits');}
+            else {await patient(host);message(host,pendingNotice);pendingNotice='';}
+
           } catch (e) {
             message(host, e.message);
             b.disabled = false;
@@ -253,7 +251,7 @@
             }
           })
       );
-      host.querySelector("[data-refresh]").onclick = () => patient(host);
+      host.querySelector("[data-refresh]")?.addEventListener("click", () => patient(host));
       host.querySelectorAll("[data-cancel]").forEach(
         b =>
           (b.onclick = async () => {
@@ -421,7 +419,7 @@
     sync: () => {},
   };
   function open() {
-    patient(shell("Запись в клинику"));
+    window.DentalDemo.navigate("booking");
   }
   document.addEventListener("dental-account-logout", () => {
     accountGeneration++;
@@ -433,11 +431,12 @@
   window.DentalLiveServices = {
     open,
     owner,
-    render: (title = "Мои визиты") =>
-      `<section class="panel live-services-page"><h1>${esc(title)}</h1><div data-live-appointments></div></section>`,
+    render: (title = "Мои визиты", mode = "visits") =>
+      `<section class="panel live-services-page"><h1>${esc(title)}</h1><div data-live-appointments data-live-view="${mode==='booking'?'booking':'visits'}"></div></section>`,
   };
   window.DentalDemoBilling = billing;
   document.addEventListener("click", e => {
+    const action=e.target.closest('[data-visit-preparation-content] [data-eq-action]');if(action){if(action.dataset.eqAction==='book')window.DentalDemo.navigate('booking');if(action.dataset.eqAction==='login')window.DentalAccount.open();}
     const b = e.target.closest("[data-real-booking],[data-real-owner]");
     if (b) {
       e.preventDefault();
@@ -453,7 +452,7 @@
       });
     const main = document.querySelector("#main");
     const tools = main && window.DentalWorkspaceTools(main, "patient");
-    if (tools && !main.querySelector(".cv-shared-tools") && !main.querySelector("[data-real-booking]")) {
+    if (tools && !["services","home"].includes(main.dataset.route) && !main.querySelector("[data-real-booking]")) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "button secondary";

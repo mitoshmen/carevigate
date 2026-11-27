@@ -13,7 +13,8 @@ export type HospitalEdge = {
   stairs: boolean;
   closed?: boolean;
 };
-export type HospitalMap = { nodes: HospitalNode[]; edges: HospitalEdge[] };
+export type HospitalArea = {floor:number;x:number;y:number;w:number;h:number;label:string;tone:"mint"|"blue"|"lavender"|"neutral";door?:number};
+export type HospitalMap = { nodes: HospitalNode[]; edges: HospitalEdge[]; areas?:HospitalArea[] };
 
 export const preparationItems = [
   "documents",

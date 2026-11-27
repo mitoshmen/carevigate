@@ -371,7 +371,7 @@
   function mount() {
     const main = document.querySelector("#main"),
       tools = main && window.DentalWorkspaceTools?.(main, "patient");
-    if (tools && !main.querySelector(".cv-shared-tools") && !tools.querySelector("[data-care-open]")) {
+    if (tools && !["services","home"].includes(main.dataset.route) && !tools.querySelector("[data-care-open]")) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "button secondary";

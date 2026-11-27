@@ -22,7 +22,7 @@
       day: "2-digit",
     }).format(new Date());
   let generation = 0,
-    tab = "visit",
+    tab = "route",
     polling,
     chosen = "",
     hospitals = [],
@@ -65,82 +65,20 @@
   }
   const post = (url, body, method = "POST") =>
     api(url, { method, body: JSON.stringify(body) });
-  function render() {
-    return `<section class="eq-page" data-eq-page><div class="eq-intro"><span class="eyebrow">Carevigate</span><h1>${text("Ваш путь к приёму", "Your path to care", "Қабылдауға апарар жол")}</h1><p>${text("Запись, подготовка и маршрут — в одном месте.", "Appointments, preparation and directions in one place.", "Жазылу, дайындық және бағыт — бір жерде.")}</p></div><div class="eq-tabs" role="tablist" aria-label="Carevigate">${[
-      ["visit", text("Запись", "Appointments", "Жазылу")],
-      [
-        "route",
-        text("Маршрут внутри", "Indoor directions", "Ғимарат ішіндегі бағыт"),
-      ],
-      ["queue", text("Мой талон", "My ticket", "Менің талоным")],
-      [
-        "prepare",
-        text("До и после приёма", "Before and after", "Қабылдауға дайындық"),
-      ],
-    ]
-      .map(
-        ([id, title]) =>
-          `<button type="button" class="button secondary" role="tab" aria-controls="eq-content" id="eq-tab-${id}" data-eq-tab="${id}" aria-selected="${tab === id}" tabindex="${tab === id ? 0 : -1}">${title}</button>`
-      )
-      .join(
-        ""
-      )}</div><div id="eq-content" role="tabpanel" tabindex="0" aria-labelledby="eq-tab-${tab}"></div></section>`;
-  }
+  function render(){return `<section class="eq-page eq-navigation-page" data-eq-page><div class="eq-intro"><span class="eyebrow">Carevigate</span><h1>${tab==='queue'?text('Мой электронный талон','My queue ticket','Электронды талоным'):text('Найти кабинет','Find your room','Кабинетті табу')}</h1><p>${tab==='queue'?text('Статус вашего прибытия и приглашение к кабинету.','Your arrival status and invitation to the room.','Келу күйі және кабинетке шақыру.'):text('Выберите схему, точку старта и кабинет. Затем следуйте подсказкам на карте.','Choose a map, starting point and room, then follow the directions.','Сызбаны, бастапқы нүктені және кабинетті таңдап, нұсқауларды орындаңыз.')}</p></div><div id="eq-content"></div></section>`;}
   function status(host, message) {
     const p = host.querySelector("[data-eq-status]");
     if (p) p.textContent = message;
   }
-  function open(action) {
-    window.DentalDemo.navigate("hospitals");
-    if (action) {
-      tab = action;
-      window.CarevigatePages.push("hospitals",tab);
-      mountContent();
-    }
-  }
-  function actionButton(label, action) {
-    return `<button type="button" class="button secondary" data-eq-action="${action}">${label}</button>`;
-  }
-  function visits(host) {
-    host.innerHTML = `<div class="eq-grid"><article class="panel"><h2>${text("Записаться на приём", "Book an appointment", "Қабылдауға жазылу")}</h2><p>${text("Отправьте пожелания по времени. Запись появится после подтверждения клиникой.", "Request a time. Your appointment is booked after the clinic confirms it.", "Қалаған уақытыңызды жіберіңіз. Клиника растағаннан кейін қабылдау бекітіледі.")}</p><button class="button" data-eq-action="book">${text("Запись и мои заявки", "Book and view requests", "Жазылу және өтініштерім")}</button></article><article class="panel"><h2>${text("Освободилось время?", "An earlier opening?", "Бос уақыт пайда болды ма?")}</h2><p>${text("Оставьте удобные даты в листе ожидания. Предложение клиники ещё нужно принять и подтвердить.", "Join a waiting list for your preferred dates. A clinic offer still needs acceptance and confirmation.", "Күту тізіміне ыңғайлы күндерді қалдырыңыз. Ұсынысты қабылдап, уақытты растау қажет.")}</p>${actionButton(text("Лист ожидания", "Waiting list", "Күту тізімі"), "care")}</article></div><p class="notice">${text("Carevigate не заменяет экстренную помощь. Срочность и порядок приёма определяет медперсонал.", "Carevigate is not an emergency service. Clinical staff determine urgency and order of care.", "Carevigate жедел жәрдемді алмастырмайды. Қабылдау кезегін медицина қызметкерлері анықтайды.")}</p>`;
-    host.insertAdjacentHTML("beforeend", `<article class="panel cv-care-connect"><h2>${text("Подготовка к стоматологу", "Prepare for a dental visit", "Стоматологқа дайындық")}</h2><p>${text("Снимки, вопросы врачу и ежедневный уход — в Dental X AI. Запись и визиты доступны в общих разделах Carevigate.", "Images, questions for your clinician and daily care are in Dental X AI. Appointments and visits are shared Carevigate sections.", "Суреттер, дәрігерге сұрақтар және күнделікті күтім — Dental X AI бөлімінде. Жазылу мен қабылдаулар Carevigate бөлімдерінде.")}</p><button type="button" class="button secondary" data-eq-action="dentistry">${text("Открыть стоматологию", "Open dentistry", "Стоматологияны ашу")}</button></article>`);
-    window.EmQadamVisit?.mount(host);
-  }
-  function prepare(host) {
-    host.innerHTML = `<div class="eq-grid"><article class="panel"><h2>${text("Подготовка и близкие", "Preparation and family", "Дайындық және жақындар")}</h2><p>${text("Анкета, запись близкого с согласием, лист ожидания и заметки после визита.", "Intake, family appointments with consent, waiting list and after-visit notes.", "Сауалнама, келісіммен жақыныңызды жазу, күту тізімі және қабылдаудан кейінгі жазбалар.")}</p>${actionButton(text("Открыть", "Open", "Ашу"), "care")}</article><article class="panel"><h2>${text("Документы и план врача", "Documents and clinician plan", "Құжаттар және дәрігер жоспары")}</h2><p>${text("Прикрепите документ к записи и дайте доступ проверенному врачу своей клиники. Решение о достаточности документов принимает сотрудник.", "Attach documents and grant access to a verified clinician at your clinic. Staff confirm document requirements.", "Құжат тіркеп, өз клиникаңыздың расталған дәрігеріне қолжетімділік беріңіз. Құжаттың жеткіліктілігін қызметкер тексереді.")}</p>${actionButton(text("Документы и план", "Documents and plan", "Құжаттар және жоспар"), "clinical")}</article></div><p class="small">${text("Напоминания отправляются автоматически после согласия, если больница подключила email или Telegram. Способ входа Telegram сам по себе не включает уведомления бота.", "Automatic reminders require consent and a configured email or Telegram provider. Telegram sign-in alone does not enable bot notifications.", "Еске салулар келісім берілгенде және email немесе Telegram қосылғанда автоматты жіберіледі.")}</p>`;
-  }
-  function routeShell(host) {
-    host.innerHTML = `<section class="panel"><h2>${text("От входа до кабинета", "From entrance to room", "Кіреберістен кабинетке дейін")}</h2><p>${text("Начальную точку можно выбрать или открыть по QR-коду у входа. Это схема, а не отслеживание GPS.", "Choose a starting point or scan an entrance QR code. This is a route map, not GPS tracking.", "Бастапқы нүктені таңдаңыз немесе кіреберістегі QR-кодты ашыңыз. Бұл GPS бақылауы емес.")}</p><form class="eq-form" data-eq-map-form><label>${text("Больница", "Hospital", "Аурухана")}<select class="input" name="hospital"><option value="">${text("Загружаем…", "Loading…", "Жүктелуде…")}</option></select></label><div data-eq-route-fields></div></form><p data-eq-status class="eq-status" role="status"></p><div data-eq-route-result aria-live="polite"></div><button class="button secondary" data-eq-action="sample">${text("Посмотреть пример маршрута", "Try an example route", "Бағыт үлгісін көру")}</button><button type="button" class="button secondary" data-eq-action="source">Пример по опубликованному плану NHS</button><p class="small">${text("План реальной больницы появится после проверки её сотрудником. Для онкологии направление и медицинский приоритет определяются отдельно.", "Real hospital maps require staff verification. Oncology referrals and clinical priority are managed separately.", "Нақты аурухана жоспары қызметкер тексергеннен кейін жарияланады.")}</p></section>`;
-  }
-  async function routes(host, g) {
-    preview = false;
-    const startingMapEpoch = ++mapEpoch;
-    routeShell(host);
-    try {
-      ({ hospitals } = await api("/api/hospitals"));
-      if (g !== generation || !host.isConnected) return;
-      const f = host.querySelector("[data-eq-map-form]");
-      f.elements.hospital.innerHTML =
-        `<option value="">${hospitals.length ? text("Выберите больницу", "Choose hospital", "Аурухананы таңдаңыз") : text("Подключённых больниц пока нет", "No hospitals connected yet", "Ауруханалар әлі қосылмаған")}</option>` +
-        hospitals
-          .map(h => `<option value="${esc(h.id)}">${esc(h.name)}</option>`)
-          .join("");
-      f.elements.hospital.value = preview ? "" : chosen;
-      f.elements.hospital.onchange = () => {
-        chosen = f.elements.hospital.value;
-        routeDraft = null;
-        loadMap(host, g);
-      };
-      if (!chosen && !hospitals.length && !preview) host.querySelector('[data-eq-action="sample"]').click();
-      if (chosen && mapEpoch === startingMapEpoch && !preview)
-        await loadMap(host, g);
-    } catch (e) {
-      if (g === generation && host.isConnected) {
-        host.querySelector("[data-eq-map-form] select").innerHTML =
-          '<option value="">Не удалось загрузить больницы</option>';
-        status(host, e.message);
-      }
-    }
+  function open(action){if(action==='visit'){window.DentalDemo.navigate('booking');return;}if(action==='prepare'){window.DentalDemo.navigate('visits');return;}tab=action==='queue'?'queue':'route';window.DentalDemo.navigate('hospitals');}
+  function routeShell(host){host.innerHTML=`<div class="cv-route-planner"><form class="eq-form cv-route-form" data-eq-map-form><label>${text('Схема здания','Building map','Ғимарат сызбасы')}<select class="input" name="hospital"><optgroup label="Примеры"><option value="__example">Учебная схема · 2 этажа</option><option value="__source">Forth Valley Royal · Шотландия · пример по плану NHS</option></optgroup></select></label><div data-eq-route-fields></div></form><p class="eq-status cv-map-status" data-eq-status role="status"></p><div data-eq-route-result></div><details class="cv-map-info"><summary>${text('О схемах и ограничениях','About maps and limitations','Сызбалар мен шектеулер туралы')}</summary><p>${text('Учебная схема не является планом больницы Алматы. Реальные маршруты появляются после проверки плана сотрудником больницы. Это не GPS и не схема эвакуации.','The example is not an Almaty hospital map. Real routes need a hospital-verified plan. This is not GPS or an evacuation map.','Үлгі Алматы ауруханасының жоспары емес. Нақты бағыт қызметкер тексергеннен кейін жарияланады. Бұл GPS немесе эвакуация сызбасы емес.')}</p><a href="https://nhsforthvalley.com/hospitals/forth-valley-royal-hospital/about-the-hospital/floor-plans/" target="_blank" rel="noopener noreferrer">Источник открытого плана NHS</a></details></div>`;}
+  function showExample(host,source=false){mapEpoch++;preview=true;chosen=source?'__source':'__example';mapData=structuredClone(source?window.CarevigateRoute.referenceMap:sample);host.querySelector('[data-eq-map-form]').elements.hospital.value=chosen;routeFields(host);drawRoute(host);status(host,source?mapData.source.name+': актуальность проходов на месте не подтверждена.':'Учебная схема. Не используйте её для поиска реального кабинета.');}
+  async function routes(host,g){
+    preview=false;routeShell(host);const f=host.querySelector('[data-eq-map-form]');
+    f.elements.hospital.onchange=()=>{routeDraft=null;chosen=f.elements.hospital.value;if(chosen==='__example'||chosen==='__source')showExample(host,chosen==='__source');else loadMap(host,g);};
+    if(!chosen||chosen.startsWith('__'))showExample(host,chosen==='__source');else{const waiting=document.createElement('option');waiting.value='';waiting.disabled=true;waiting.textContent='Загружаем проверенную схему…';f.elements.hospital.prepend(waiting);f.elements.hospital.value='';}
+    try{const response=await api('/api/hospitals');if(g!==generation||!host.isConnected)return;hospitals=(response.hospitals||[]).filter(h=>h.mapPublished);if(hospitals.length){const group=document.createElement('optgroup');group.label='Проверенные схемы';for(const h of hospitals){const option=document.createElement('option');option.value=h.id;option.textContent=h.name;group.append(option);}f.elements.hospital.prepend(group);}if(chosen&&!chosen.startsWith('__')){if(hospitals.some(h=>h.id===chosen)){f.elements.hospital.value=chosen;await loadMap(host,g);}else status(host,'Проверенная схема этой больницы пока не опубликована. Выберите пример или другую больницу.');}}
+    catch(error){if(g===generation&&host.isConnected&&!preview)status(host,error.message);}
   }
   async function loadMap(host, g) {
     const fields = host.querySelector("[data-eq-route-fields]"),
@@ -172,6 +110,7 @@
           ". Ориентируйтесь также на указатели и инструкции сотрудников."
       );
       routeFields(host);
+      drawRoute(host);
     } catch (e) {
       if (g === generation && request === chosen && requestEpoch === mapEpoch)
         status(host, e.message);
@@ -183,12 +122,13 @@
     const options = mapData.nodes
       .map(
         n =>
-          `<option value="${esc(n.id)}">${esc(n.label)} · ${n.floor} этаж</option>`
+          `<option value="${esc(n.id)}">${esc(n.label.replace(/\s*·\s*\d+\s*этаж$/u,""))} · этаж ${n.floor}</option>`
       )
       .join("");
-    area.innerHTML = `<div class="form-grid"><label>Откуда<select class="input" name="from">${options}</select></label><label>Куда<select class="input" name="to">${options}</select></label></div><label class="check-row"><input type="checkbox" name="stepFree"><span>Без лестниц · путь через лифт, если доступен</span></label><button class="button" type="submit">Построить маршрут</button>`;
+    const destinations=mapData.nodes.filter(n=>n.kind!=='corridor'||n.id===new URLSearchParams(location.search).get('to')).sort((a,b)=>a.floor-b.floor||a.label.localeCompare(b.label,'ru',{numeric:true})).map(n=>`<option value="${esc(n.id)}">${esc(n.label)} · этаж ${n.floor}</option>`).join('');
+    area.innerHTML = `<div class="form-grid"><label>Откуда<select class="input" name="from">${options}</select></label><label>Куда<select class="input" name="to"><option value="">Выберите кабинет или ориентир</option>${destinations}</select></label></div><label class="check-row"><input type="checkbox" name="stepFree"><span>Без лестниц · путь через лифт, если доступен</span></label><button class="button" type="submit">Показать путь</button>`;
     const params = new URLSearchParams(location.search),
-      useLink = params.get("hospital") === chosen && !preview;
+      useLink = params.get("hospital") === chosen;
     if (useLink && mapData.nodes.some(n => n.id === params.get("from")))
       f.elements.from.value = params.get("from");
     else
@@ -198,9 +138,7 @@
     if (useLink && mapData.nodes.some(n => n.id === params.get("to")))
       f.elements.to.value = params.get("to");
     else
-      f.elements.to.value =
-        mapData.nodes.find(n => n.kind === "room")?.id ||
-        mapData.nodes.at(-1).id;
+      f.elements.to.value = preview ? (mapData.nodes.find(n=>n.kind==='room')?.id||mapData.nodes.at(-1).id) : '';
     if (routeDraft?.from && mapData.nodes.some(n => n.id === routeDraft.from))
       f.elements.from.value = routeDraft.from;
     if (routeDraft?.to && mapData.nodes.some(n => n.id === routeDraft.to))
@@ -210,82 +148,29 @@
       (useLink && params.has("stepFree")
         ? params.get("stepFree") === "1"
         : (window.EmQadamComfort?.get().stepFree ?? false));
-    f.onchange = () => {
+    f.onchange = event => {
+      if(event.target.name==='hospital'||!f.elements.from||!f.elements.to)return;
       routeDraft = {
         from: f.elements.from.value,
         to: f.elements.to.value,
         stepFree: f.elements.stepFree.checked,
       };
+      if(mapData)drawRoute(host);
     };
     f.onsubmit = e => {
       e.preventDefault();
       drawRoute(host);
     };
   }
-  function drawRoute(host) {
-    const f = host.querySelector("[data-eq-map-form]"),
-      result = host.querySelector("[data-eq-route-result]");
-    routeDraft = {
-      from: f.elements.from.value,
-      to: f.elements.to.value,
-      stepFree: f.elements.stepFree.checked,
-    };
-    const route = window.EmQadamModel.findHospitalRoute(
-      mapData,
-      routeDraft.from,
-      routeDraft.to,
-      routeDraft.stepFree
-    );
-    if (!route) {
-      result.innerHTML =
-        '<p class="notice">Подходящий путь не найден. Проход может быть закрыт или отсутствует путь без лестниц. Уточните маршрут в регистратуре.</p>';
-      return;
-    }
-    const path = route.nodes.map(n => n.id),
-      floors = [...new Set(route.nodes.map(n => n.floor))];
-    const diagrams = floors
-      .map(
-        floor =>
-          `<section><h3 class="eq-floor">${floor} этаж</h3><svg class="eq-map" viewBox="0 0 100 100" role="group" aria-label="Схема маршрута, этаж ${floor}">${mapData.edges
-            .map(e => {
-              const a = mapData.nodes.find(n => n.id === e.from),
-                b = mapData.nodes.find(n => n.id === e.to);
-              if (a.floor !== floor || b.floor !== floor) return "";
-              const selected = path.some(
-                (id, i) =>
-                  (id === a.id && path[i + 1] === b.id) ||
-                  (id === b.id && path[i + 1] === a.id)
-              );
-              return `<line class="${e.closed ? "eq-closed" : selected ? "eq-path" : "eq-edge"}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
-            })
-            .join("")}${mapData.nodes
-            .filter(n => n.floor === floor)
-            .map(
-              n =>
-                `<g role="button" tabindex="0" data-eq-map-dest="${esc(n.id)}" aria-label="Маршрут к точке: ${esc(n.label)}"><title>${esc(n.label)}</title><circle class="eq-map-hit" cx="${n.x}" cy="${n.y}" r="7"/><circle cx="${n.x}" cy="${n.y}" r="${path.includes(n.id) ? 2 : 1.2}"/><text x="${n.x > 50 ? n.x - 3 : n.x + 3}" text-anchor="${n.x > 50 ? "end" : "start"}" y="${n.y > 88 || ["lift", "stairs"].includes(n.kind) ? n.y - 5 : n.y + 7}">${esc(n.label.length > 19 ? n.label.slice(0, 18) + "…" : n.label)}</text></g>`
-            )
-            .join("")}</svg></section>`
-      )
-      .join("");
-    result.innerHTML = `${preview ? (mapData.source ? '<p class="notice">Адаптация открытой схемы: '+esc(mapData.source.name)+'. Не проверено на месте. Это не больница Алматы. <a href="'+esc(mapData.source.url)+'" target="_blank" rel="noopener noreferrer">Оригинальный план NHS</a></p>' : '<p class="notice">Условная схема для знакомства. Это не план действующей больницы.</p>') : ""}<p class="eq-route-summary">${esc(route.nodes[0].label)} → ${esc(route.nodes.at(-1).label)} ·${mapData.source ? "по опубликованной схеме" : "около " + route.meters + " м по условной схеме"}</p><p class="small">Выберите точку на схеме, чтобы построить путь к ней. Пунктиром отмечены закрытые проходы.</p>${window.CarevigateRoute.navigatorShell()}<details class="cv-flat-details"><summary>Схемы этажей и все шаги</summary><div class="eq-route-layout"><div>${diagrams}</div><aside><h3>Шаги маршрута</h3><ol class="eq-steps">${route.nodes.map((n, i) => `<li>${i === 0 ? "Начните: " : route.nodes[i - 1].floor !== n.floor ? (n.kind === "lift" ? "На лифте перейдите: " : "По лестнице перейдите: ") : "Пройдите к точке: "}<strong>${esc(n.label)}</strong> · ${n.floor} этаж</li>`).join("")}</ol><p class="small">Доступность лифта и проходов уточните у сотрудников. Маршрут не предназначен для эвакуации.</p><div class="eq-actions"><button class="button secondary" data-eq-action="print">Распечатать</button>${!preview ? '<button class="button secondary" data-eq-action="link">Скопировать ссылку</button><button class="button secondary" data-eq-action="map-refresh">Обновить схему</button>' : ""}</div></aside></div></details>`;
+  function drawRoute(host){
+    if(!mapData)return;
+    const f=host.querySelector('[data-eq-map-form]'),result=host.querySelector('[data-eq-route-result]');routeDraft={from:f.elements.from.value,to:f.elements.to.value,stepFree:f.elements.stepFree.checked};window.CarevigatePages.replace('hospitals','route',{hospital:chosen,from:routeDraft.from,to:routeDraft.to,stepFree:routeDraft.stepFree?'1':'0'});
+    if(!routeDraft.to){result.innerHTML='<p class="notice">Выберите кабинет или ориентир из списка, чтобы увидеть путь. Номер кабинета уточните в записи или у сотрудника.</p>';return;}
+    const route=window.EmQadamModel.findHospitalRoute(mapData,routeDraft.from,routeDraft.to,routeDraft.stepFree);
+    if(!route){result.innerHTML='<p class="notice">Путь не найден. Проход может быть закрыт или на схеме нет доступного лифта. Обратитесь в регистратуру.</p>';return;}
+    const floors=[...new Set(route.nodes.map(n=>n.floor))];
+    result.innerHTML=`<p class="eq-route-summary">${esc(route.nodes[0].label)} → ${esc(route.nodes.at(-1).label)} <span>· ${floors.length} ${text('эт.','floors','қабат')}</span></p>${window.CarevigateRoute.navigatorShell()}<details class="cv-flat-details"><summary>${text('Все шаги и печать','All steps and print','Барлық қадамдар және басып шығару')}</summary><ol class="eq-steps">${route.nodes.map(n=>`<li>${esc(n.label)} · этаж ${n.floor}</li>`).join('')}</ol><p class="small">${mapData.source?'Масштаб открытого плана неизвестен; расстояние не вычисляется.':preview?'Расстояния в учебном примере не являются измерениями здания.':'Следуйте указателям и инструкциям сотрудников.'}</p><div class="eq-actions"><button type="button" class="button secondary" data-eq-action="print">Распечатать</button>${preview?'':'<button type="button" class="button secondary" data-eq-action="link">Скопировать ссылку</button><button type="button" class="button secondary" data-eq-action="map-refresh">Обновить схему</button>'}</div></details>`;
     window.CarevigateRoute.mountNavigator(host,mapData,route,preview);
-    result.querySelectorAll("[data-eq-map-dest]").forEach(point => {
-      const select = () => {
-        const id = point.dataset.eqMapDest;
-        f.elements.to.value = id;
-        drawRoute(host);
-        result
-          .querySelector('[data-eq-map-dest="' + CSS.escape(id) + '"]')
-          ?.focus({ preventScroll: true });
-      };
-      point.onclick = select;
-      point.onkeydown = e => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          select();
-        }
-      };
-    });
   }
   async function queue(host, g) {
     host.innerHTML = '<p role="status">Загружаем ваши талоны…</p>';
@@ -343,13 +228,13 @@
     if (!host) return;
     generation++;
     const g = generation;
-    host.setAttribute("aria-labelledby", "eq-tab-" + tab);
+
     document.querySelectorAll("[data-eq-tab]").forEach(b => {
       b.setAttribute("aria-selected", String(b.dataset.eqTab === tab));
       b.tabIndex = b.dataset.eqTab === tab ? 0 : -1;
     });
-    if (tab === "visit") visits(host);
-    if (tab === "prepare") prepare(host);
+
+
     if (tab === "route") routes(host, g);
     if (tab === "queue") queue(host, g);
   }
@@ -368,7 +253,7 @@
     try {
       const action = button.dataset.eqAction;
       if (action === "dentistry") window.DentalDemo.navigate("services");
-      if (action === "book") window.DentalLiveServices.open();
+      if (action === "book") window.DentalDemo.navigate("booking");
       if (action === "care") window.DentalCare.open();
       if (action === "clinical") window.DentalClinical.open();
       if (action === "login") window.DentalAccount.open();
@@ -376,19 +261,7 @@
       if (action === "print") window.print();
       if (action === "map-refresh" && !preview && chosen)
         loadMap(host, generation);
-      if (action === "sample" || action === "source") {
-        mapEpoch++;
-        routeDraft = null;
-        mapData = structuredClone(action === "source" ? window.CarevigateRoute.referenceMap : sample);
-        host.querySelector("[data-eq-map-form]").elements.hospital.value = "";
-        preview = true;
-        routeFields(host);
-        drawRoute(host);
-        status(
-          host,
-          mapData.source ? "Открытый план NHS: проверка актуальности и проходов на месте не выполнена." : "Пример: вымышленная схема. Не используйте для поиска реального кабинета."
-        );
-      }
+      if(action==='sample'||action==='source'){routeDraft=null;showExample(host,action==='source');}
       if (action === "link") {
         const f = host.querySelector("[data-eq-map-form]"),
           url = new URL(location.href);
@@ -423,14 +296,8 @@
         mountContent();
       }
       if (button.dataset.eqTicketRoute) {
-        chosen = button.dataset.eqTicketRoute;
-        const url = new URL(location.href);
-        url.searchParams.set("hospital", chosen);
-        url.searchParams.set("to", button.dataset.destination);
-        history.replaceState(null, "", url);
-        tab = "route";
-        window.CarevigatePages.push("hospitals",tab);
-        mountContent();
+        routeDraft=null;chosen=button.dataset.eqTicketRoute;tab='route';
+        window.DentalDemo.navigate('hospitals',{query:{hospital:chosen,to:button.dataset.destination}});
       }
     } catch (error) {
       status(host, error.message);
@@ -501,19 +368,20 @@
   const initialPage=window.CarevigatePages?.read();
   if(initialPage?.tab)tab=initialPage.tab;
   chosen = initial.get("hospital") || "";
-  if (chosen) tab = "route";
+  if (chosen && initialPage?.tab!=="queue") tab = "route";
   else if (initial.get("view") === "queue") tab = "queue";
   window.EmQadam = Object.freeze({
     render,
     currentTab: () => tab,
-    setTab: value => { if (["visit","route","queue","prepare"].includes(value)) tab=value; },
+    applyLocation: () => {routeDraft=null;chosen=new URLSearchParams(location.search).get("hospital")||"";},
+    setTab: value => { tab=value==='queue'?'queue':'route'; },
     open,
     sample,
     openRoute: id => {
-      if (chosen !== id) routeDraft = null;
+      routeDraft = null;
       chosen = id;
       tab = "route";
-      window.DentalDemo.navigate("hospitals");
+      window.DentalDemo.navigate("hospitals",{query:{hospital:id}});
     },
   });
   mount();

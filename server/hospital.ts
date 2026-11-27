@@ -40,6 +40,7 @@ const node = z
 export const hospitalMapInput = z
   .object({
     nodes: z.array(node).min(2).max(200),
+    areas: z.array(z.object({floor:node.shape.floor,x:node.shape.x,y:node.shape.y,w:z.number().positive().max(100),h:z.number().positive().max(100),label:text(100),tone:z.enum(["mint","blue","lavender","neutral"]),door:z.number().min(0).max(100).optional()}).strict()).max(200).optional(),
     edges: z
       .array(
         z
@@ -57,6 +58,9 @@ export const hospitalMapInput = z
   })
   .strict()
   .superRefine((m, ctx) => {
+    for(const a of m.areas||[]) {
+      if(a.x+a.w>100||a.y+a.h>100||!m.nodes.some(n=>n.floor===a.floor)||a.door!==undefined&&(a.door<a.x+4||a.door>a.x+a.w-4))ctx.addIssue({code:"custom",message:"Проверьте границы помещений, этаж и положение двери"});
+    }
     const ids = new Set(m.nodes.map(n => n.id)),
       pairs = new Set<string>();
     if (ids.size !== m.nodes.length)
