@@ -11,7 +11,7 @@ describe('public section bookmarks', () => {
     await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));
     const base='http://127.0.0.1:'+(server.address() as any).port;
     try {
-      for(const url of ['/demo/booking','/demo/product','/demo/navigation?hospital=test','/demo/family','/demo/profile/']) {
+      for(const url of ['/demo/facilities','/demo/booking','/demo/product','/demo/navigation?hospital=test','/demo/family','/demo/profile/']) {
         const r=await fetch(base+url,{redirect:'manual'});expect(r.status).toBe(200);expect(await r.text()).toContain('<base href="/demo/">');
       }
       const alias=await fetch(base+'/demo/care',{redirect:'manual'});expect(alias.status).toBe(302);expect(alias.headers.get('location')).toBe('/demo/visits');

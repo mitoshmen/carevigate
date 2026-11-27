@@ -5,6 +5,7 @@
  const standalone=()=>!!window.DENTALX_DEMO_SINGLE_FILE||location.protocol==='file:';
  function read(){
   const slug=location.pathname.replace(/\/$/,'').split('/').pop();
+  if(slug==='facilities')return {route:'dentists'};
   if(slug==='appointments'||slug==='booking')return {route:'booking'};
   if(slug==='care'||slug==='preparation')return {route:'visits'};
   if(location.pathname.startsWith('/demo/')&&aliases[slug])return {route:'hospitals',tab:aliases[slug]};
@@ -13,7 +14,7 @@
  }
  function href(route,tab){
   if(route==='care')route='visits';
-  const name=route==='hospitals'?(Object.keys(aliases).find(k=>aliases[k]===tab)||'navigation'):route;
+  const name=route==='dentists'?'facilities':route==='hospitals'?(Object.keys(aliases).find(k=>aliases[k]===tab)||'navigation'):route;
   return standalone()?'#'+route:(name==='home'?'/demo/':'/demo/'+name);
  }
  function write(route,tab,replace=false,query){

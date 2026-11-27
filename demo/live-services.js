@@ -30,16 +30,14 @@
   async function api(path, options = {}) {
     if (window.DENTALX_DEMO_SINGLE_FILE)
       throw Error("Откройте опубликованный сайт для записи.");
-    const r = await fetch(path, {
-      ...options,
-      headers: { "Content-Type": "application/json", ...options.headers },
-    });
-    const d = await r.json();
-    if (!r.ok)
-      throw Object.assign(Error(d.error || "Не удалось выполнить запрос."), {
-        status: r.status,
-      });
-    return d;
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+    try{
+      const r=await fetch(path,{cache:'no-store',...options,signal:controller.signal,headers:{'Content-Type':'application/json',...options.headers}});
+      const d=await r.json();
+      if(!r.ok)throw Object.assign(Error(d.error||'Не удалось выполнить запрос.'),{status:r.status});
+      return d;
+    }catch(error){if(error.name==='AbortError')throw Error('Сервер отвечает дольше обычного. Повторите запрос. Первая загрузка после простоя может занять больше времени.');throw error;}
+    finally{clearTimeout(timer);}
   }
   const post = (url, body, method = "POST") =>
     api(url, { method, body: JSON.stringify(body) });
@@ -98,7 +96,7 @@
       catch(error) { if(host.isConnected) { host.querySelector(".visit-pass-state").textContent="Требуется проверка актуальной записи";host.querySelector(".visit-pass-state").style.color="var(--warn)";host.querySelector(".visit-pass-time").textContent="Уточните дату и время записи";host.querySelector("[data-pass-status]").textContent=error.message;host.querySelector("[data-pass-refresh]").disabled=false; } }
     };
   }
-  let accountGeneration = 0, pendingNotice = "";
+  let accountGeneration = 0, pendingNotice = "", selectedClinic="";
   async function patient(host) {
     const generation = accountGeneration;
     host.innerHTML = '<p role="status">Загружаем ваши записи…</p>';
@@ -117,6 +115,8 @@
 
       const f = host.querySelector("form");
       if (f) {
+        if(selectedClinic&&clinics.some(c=>c.id===selectedClinic))f.elements.clinicId.value=selectedClinic;
+        selectedClinic='';
         f.elements.name.value =
           window.DentalAccount?.current()?.profile?.name || "";
         window.DentalCare?.enhanceBooking?.(f);
@@ -430,6 +430,7 @@
   });
   window.DentalLiveServices = {
     open,
+    selectClinic:id=>{selectedClinic=String(id||"");},
     owner,
     render: (title = "Мои визиты", mode = "visits") =>
       `<section class="panel live-services-page"><h1>${esc(title)}</h1><div data-live-appointments data-live-view="${mode==='booking'?'booking':'visits'}"></div></section>`,
@@ -476,14 +477,10 @@
       ownerHost.prepend(b);
     }
   }
-  new MutationObserver(mount).observe(document.getElementById("app"), {
-    childList: true,
-    subtree: true,
-  });
   new MutationObserver(mount).observe(document.body, {
     childList: true,
     subtree: true,
   });
-  document.addEventListener("click", () => setTimeout(mount, 50));
+
   mount();
 })();

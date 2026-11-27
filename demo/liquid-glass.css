@@ -67,3 +67,6 @@ html[data-theme=light] .mobile-quick-nav button{color:#40546e}
 html[data-theme=light] .mobile-quick-nav button.active,html[data-theme=light] .mobile-quick-nav button[aria-current=page]{color:#104fa9;background:#d4e4fa}
 html[data-theme=light] .input,html[data-theme=light] input.control,html[data-theme=light] textarea.control,html[data-theme=light] select.control{background:#f5f8fd;color:#17263f;border-color:#96aac7}
 html[data-theme=light] input::placeholder,html[data-theme=light] textarea::placeholder{color:#586b84;opacity:1}
+/* Keep the glass character without large scrolling backdrop filters on phones. */
+@media(max-width:900px){body{background-attachment:scroll}.app-header,.mobile-quick-nav{backdrop-filter:blur(10px) saturate(115%);-webkit-backdrop-filter:blur(10px) saturate(115%)}.section-menu,.account-dialog,.patient-ai-dialog{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--panel)}dialog::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media(prefers-reduced-transparency:reduce){.app-header,.mobile-quick-nav{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}}

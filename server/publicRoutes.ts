@@ -2,7 +2,7 @@ import type { Express } from 'express';
 import path from 'node:path';
 export const PUBLIC_SECTIONS = new Set([
   'home','about','care','hospitals','appointments','navigation','queue','preparation','services','life','family','cases','plan','help','product',
-  'settings','profile','dentists','billing','booking','visits','clinic','terms','privacy','copyright','owner','notifications','clinical',
+  'facilities','settings','profile','dentists','billing','booking','visits','clinic','terms','privacy','copyright','owner','notifications','clinical',
 ]);
 export function registerPublicRoutes(app: Express, documentPath?: string) {
   const file=documentPath || path.resolve(process.cwd(),process.env.NODE_ENV==='production'?'dist/public/demo/index.html':'client/public/demo/index.html');

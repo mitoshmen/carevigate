@@ -1,8 +1,8 @@
 import type {Express} from 'express';
 import {z} from 'zod';
 
-const searchSchema=z.object({city:z.string().trim().max(80).default(''),specialty:z.enum(['general','orthodontics','children','implants']).default('general'),lat:z.coerce.number().min(-90).max(90).optional(),lon:z.coerce.number().min(-180).max(180).optional()}).strict().refine(v=>(v.city.length>=2)||(v.lat!==undefined&&v.lon!==undefined));
-const names={general:'стоматология',orthodontics:'стоматология ортодонт',children:'детская стоматология',implants:'стоматология имплантация'};
+const searchSchema=z.object({city:z.string().trim().max(80).default(''),specialty:z.enum(['hospitals','polyclinic','medical','oncology','general','orthodontics','children','implants']).default('general'),lat:z.coerce.number().min(-90).max(90).optional(),lon:z.coerce.number().min(-180).max(180).optional()}).strict().refine(v=>(v.city.length>=2)||(v.lat!==undefined&&v.lon!==undefined));
+const names={hospitals:'больница',polyclinic:'поликлиника',medical:'медицинский центр',oncology:'онкологический центр',general:'стоматология',orthodontics:'стоматология ортодонт',children:'детская стоматология',implants:'стоматология имплантация'};
 export function parseClinicQuery(query:unknown){return searchSchema.safeParse(query);}
 export function normalizeClinics(data:unknown){
  const rows=(data as {result?:{items?:unknown[]}})?.result?.items;

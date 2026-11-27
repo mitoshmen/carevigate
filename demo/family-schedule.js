@@ -55,13 +55,16 @@
     );
   }
   async function load(host) {
+    const ready=await window.DentalAccount?.ready;
+    if(!host.isConnected)return;
+    if(!window.DentalAccount?.current()?.profile){host.innerHTML=`<section class="panel"><h2>${ready===false?'Не удалось проверить вход':'Ваш календарь визитов'}</h2><p>${ready===false?'Сервер не ответил. Повторите вход или вернитесь позже.':'Войдите, чтобы увидеть записи для себя и близких. Календарь показывает ваши заявки и подтверждения, а не свободные слоты клиник.'}</p><button class="button" data-account-open>Войти / открыть профиль</button></section>`;return;}
     controller?.abort();
     const current = new AbortController();
     controller = current;
     const n = ++epoch,
       owner = window.DentalAccount?.current()?.id;
     host.innerHTML = '<p role="status">Обновляем расписание…</p>';
-    const timeout = setTimeout(() => current.abort(), 15000);
+    const timeout = setTimeout(() => current.abort(), 8000);
     try {
       if (window.DENTALX_DEMO_SINGLE_FILE)
         throw Error(
@@ -138,7 +141,7 @@
           ? "[data-fs-buffer]"
           : null;
     const rows = visible();
-    host.innerHTML = `<section class="fs-toolbar"><div class="fs-month"><button type="button" class="control" data-fs-shift="-1" aria-label="Предыдущий месяц" ${month === "2000-01" ? "disabled" : ""}>‹</button><h2>${esc(monthTitle())}</h2><button type="button" class="control" data-fs-shift="1" aria-label="Следующий месяц" ${month === "2099-12" ? "disabled" : ""}>›</button></div><button class="text-button" type="button" data-fs-today>Текущий месяц</button><label>Кого показать<select class="input" data-fs-person><option value="all">Вся семья</option><option value="self" ${person === "self" ? "selected" : ""}>Записи без семейного профиля</option>${data.members.map(m => `<option value="${esc(m.id)}" ${person === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><button class="button secondary" type="button" data-fs-reload>Обновить</button></section><p class="small">Обновлено: ${new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" }).format(new Date(fetchedAt))}. Часовой пояс: Казахстан, UTC+5. После изменения записей обновите расписание. Персональные записи не сохраняются в браузере и не передаются в ИИ.</p>${data.truncated ? '<p class="notice">В этом месяце показаны первые 500 записей. Проверка времени не охватывает скрытые записи.</p>' : ""}<div class="fs-layout"><div>${calendar(rows)}${warnings()}</div>${cards(rows)}</div><p role="status" data-fs-status></p>`;
+    host.innerHTML = `<section class="fs-toolbar"><div class="fs-month"><button type="button" class="control" data-fs-shift="-1" aria-label="Предыдущий месяц" ${month === "2000-01" ? "disabled" : ""}>‹</button><h2>${esc(monthTitle())}</h2><button type="button" class="control" data-fs-shift="1" aria-label="Следующий месяц" ${month === "2099-12" ? "disabled" : ""}>›</button></div><button class="text-button" type="button" data-fs-today>Текущий месяц</button><label>Кого показать<select class="input" data-fs-person><option value="all">Вся семья</option><option value="self" ${person === "self" ? "selected" : ""}>Записи без семейного профиля</option>${data.members.map(m => `<option value="${esc(m.id)}" ${person === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><button class="button secondary" type="button" data-fs-reload>Обновить</button></section><p class="small">Обновлено: ${new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" }).format(new Date(fetchedAt))}. Часовой пояс: Казахстан, UTC+5. После изменения записей обновите расписание. Персональные записи не сохраняются в браузере и не передаются в ИИ.</p>${data.truncated ? '<p class="notice">В этом месяце показаны первые 500 записей. Проверка времени не охватывает скрытые записи.</p>' : ""}<div class="fs-layout"><div>${calendar(rows)}${rows.length>1?warnings():''}</div>${cards(rows)}</div><p role="status" data-fs-status></p>`;
     if (focus) host.querySelector(focus)?.focus({ preventScroll: true });
   }
   document.addEventListener("click", async e => {
@@ -242,6 +245,7 @@
     },
     true
   );
+  document.addEventListener("dental-account-profile",()=>{const host=document.querySelector('[data-family-schedule]');if(host)queueMicrotask(()=>{if(host.isConnected)load(host);});});
   document.addEventListener("visibilitychange", () => {
     const host = document.querySelector("[data-family-schedule]");
     if (!document.hidden && host && data && Date.now() - fetchedAt > 60000)
