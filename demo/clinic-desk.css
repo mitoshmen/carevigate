@@ -11,3 +11,6 @@
 .desk-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:480px){.desk-form-grid{grid-template-columns:1fr}.desk-card{padding:16px}.clinic-desk-dialog .actions{display:grid;gap:12px}}
 @media(prefers-reduced-motion:reduce){.clinic-desk-dialog *{animation:none!important;transition:none!important}}
+
+.desk-kpis{display:flex;flex-wrap:wrap;gap:12px;font-size:14px}.desk-kpis span{padding:8px 12px;border-radius:16px;background:var(--panel,rgba(148,163,184,.08));border:1px solid var(--border,rgba(148,163,184,.3))}
+#clinic-schedule-dialog fieldset{display:grid;gap:12px;min-width:0}#clinic-schedule-dialog .actions{display:flex;flex-wrap:wrap;gap:12px}#clinic-schedule-dialog [data-schedule-body]{min-width:0}

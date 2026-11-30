@@ -1,3 +1,4 @@
+vi.mock("./clinicScheduling", async importOriginal => ({...await importOriginal<typeof import("./clinicScheduling")>(),loadClinicSchedule:vi.fn().mockResolvedValue(null),scheduleAssignment:vi.fn().mockResolvedValue({})}));
 import { beforeEach, afterEach, it, describe, expect, vi } from "vitest";
 import express from "express";
 import { createServer, type Server } from "node:http";

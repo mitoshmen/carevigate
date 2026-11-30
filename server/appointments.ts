@@ -4,11 +4,14 @@ import { and, eq, desc, inArray, getTableColumns } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "./db";
 import { getSession, requireSameOrigin } from "./socialAuth";
+import { ScheduleError, loadClinicSchedule, scheduleAssignment, attendanceToken, attendanceCurrent } from "./clinicScheduling";
 import {
   careFamily,
   bookingClinics,
   appointmentRequests,
   subscriptionRequests,
+  appointmentAttendance,
+  clinicDeskAudit,
 } from "../drizzle/schema";
 export const plans = [
   { id: "patient", name: "Пациент", amount: 0, currency: "KZT" },
@@ -68,6 +71,8 @@ export const transitionInput = z
     status: z.enum(["confirmed", "cancelled", "completed"]),
     date: z.string().optional(),
     time: z.string().optional(),
+    providerId: z.string().uuid().optional(),
+    serviceId: z.string().uuid().optional(),
   })
   .strict();
 export const guard =
@@ -76,6 +81,7 @@ export const guard =
     try {
       await fn(req, res);
     } catch (e) {
+      if (e instanceof ScheduleError) { res.status(e.status).json({ error: e.message }); return; }
       if (
         [e, (e as { cause?: unknown })?.cause].some(
           x => (x as { code?: string })?.code === "ER_DUP_ENTRY"
@@ -157,18 +163,31 @@ export function registerAppointmentRoutes(app: Express) {
   app.get(
     "/api/booking/appointments",
     authenticated,
-    guard(async (_req, res) =>
-      res.json({
-        appointments: await (await db())
-          .select({...getTableColumns(appointmentRequests),clinicAddress:bookingClinics.address,clinicPhone:bookingClinics.phone})
+    guard(async (_req, res) => {
+      const rows = await (await db())
+          .select({...getTableColumns(appointmentRequests),clinicAddress:bookingClinics.address,clinicPhone:bookingClinics.phone,attendanceStamp:appointmentAttendance.slotStamp})
           .from(appointmentRequests)
           .leftJoin(bookingClinics,eq(appointmentRequests.clinicId,bookingClinics.id))
+          .leftJoin(appointmentAttendance,eq(appointmentRequests.id,appointmentAttendance.appointmentId))
           .where(eq(appointmentRequests.userId, res.locals.userId))
           .orderBy(desc(appointmentRequests.createdAt))
-          .limit(100),
-      })
-    )
+          .limit(100);
+      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp)})) });
+    })
   );
+  app.post('/api/booking/appointments/:id/attendance', requireSameOrigin, authenticated, guard(async (req,res)=>{
+    const p=z.object({slotStamp:z.string().regex(/^[a-f0-9]{64}$/)}).strict().safeParse(req.body);
+    if(!p.success){res.status(400).json({error:'Обновите карточку записи.'});return;}
+    const result=await(await db()).transaction(async tx=>{
+      const[a]=await tx.select().from(appointmentRequests).where(and(eq(appointmentRequests.id,req.params.id),eq(appointmentRequests.userId,res.locals.userId))).limit(1).for('update');
+      if(!a)return 404;
+      if(attendanceToken(a)!==p.data.slotStamp||+new Date(a.confirmedDate+'T'+a.confirmedTime+':00+05:00')<=Date.now())return 409;
+      await tx.insert(appointmentAttendance).values({appointmentId:a.id,userId:res.locals.userId,slotStamp:p.data.slotStamp})
+        .onDuplicateKeyUpdate({set:{slotStamp:p.data.slotStamp,acceptedAt:new Date()}});
+      return 200;
+    });
+    res.status(result).json(result===200?{ok:true}:{error:result===404?'Запись не найдена.':'Время или статус изменились. Обновите запись и подтвердите новое время.'});
+  }));
   app.post(
     "/api/booking/appointments",
     requireSameOrigin,
@@ -394,15 +413,19 @@ export function registerAppointmentOwnerRoutes(
         return;
       }
       const d = await db(),
-        [a] = await d
+        [initial] = await d
           .select()
           .from(appointmentRequests)
           .where(eq(appointmentRequests.id, req.params.id))
           .limit(1);
-      if (!a) {
+      if (!initial) {
         res.status(404).json({ error: "Заявка не найдена." });
         return;
       }
+      await d.transaction(async tx => {
+      const configuration = await loadClinicSchedule(tx,initial.clinicId);
+      const [a] = await tx.select().from(appointmentRequests).where(eq(appointmentRequests.id,initial.id)).limit(1).for('update');
+      if(!a){res.status(404).json({error:'Заявка не найдена.'});return;}
       const status = p.data.status;
       if (
         (status === "completed" && a.status !== "confirmed") ||
@@ -428,12 +451,14 @@ export function registerAppointmentOwnerRoutes(
           .json({ error: "Укажите согласованную будущую дату и время." });
         return;
       }
-      const result = await d
+      const assignment = status === "confirmed" ? await scheduleAssignment(tx,a,date,time,configuration,p.data) : {};
+      const result = await tx
         .update(appointmentRequests)
         .set({
           status,
           slotKey:
             status === "confirmed" ? `${a.clinicId}:${date}:${time}` : null,
+          ...assignment,
           ...(status === "confirmed"
             ? { confirmedDate: date, confirmedTime: time }
             : {}),
@@ -450,7 +475,9 @@ export function registerAppointmentOwnerRoutes(
           .json({ error: "Статус уже изменился. Обновите список." });
         return;
       }
-      res.json({ ok: true });
+      await tx.insert(clinicDeskAudit).values({id:randomUUID(),clinicId:a.clinicId,actor:'owner',action:`appointment:${a.status}:${status}`,referenceId:a.id});
+      });
+      if(!res.headersSent)res.json({ok:true});
     })
   );
 }

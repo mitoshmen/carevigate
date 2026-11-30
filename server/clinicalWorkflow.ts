@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db, authenticated, guard, validVisitDate } from "./appointments";
 import { requireSameOrigin } from "./socialAuth";
 import { careJsonRows } from "./patientCare";
+import { loadClinicSchedule, scheduleAssignment } from "./clinicScheduling";
 import {
   clinicalStaff,
   clinicalGrants,
@@ -185,6 +186,7 @@ export async function decideReschedule(
       .where(eq(appointmentReschedules.id, id))
       .limit(1);
     if (!r0) fail(404, "Запрос не найден.");
+    const configuration=await loadClinicSchedule(tx,r0.clinicId);
     const [a] = await tx
       .select()
       .from(appointmentRequests)
@@ -210,12 +212,14 @@ export async function decideReschedule(
         +new Date(r.date + "T" + r.time + ":00+05:00") <= Date.now()
       )
         fail(409, "Время визита изменилось или запрос устарел.");
+      const assignment=await scheduleAssignment(tx,a,r.date,r.time,configuration);
       await tx
         .update(appointmentRequests)
         .set({
           confirmedDate: r.date,
           confirmedTime: r.time,
           slotKey: a.clinicId + ":" + r.date + ":" + r.time,
+          ...assignment,
         })
         .where(eq(appointmentRequests.id, a.id));
     }

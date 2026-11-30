@@ -1,3 +1,4 @@
+vi.mock("./clinicScheduling", async importOriginal => ({...await importOriginal<typeof import("./clinicScheduling")>(),loadClinicSchedule:vi.fn().mockResolvedValue(null),scheduleAssignment:vi.fn().mockResolvedValue({})}));
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import express from "express";
 import { createServer, type Server } from "node:http";
@@ -35,7 +36,7 @@ const input = () => ({
   requestId: id,
 });
 function database() {
-  return {
+  const d:any = {
     select: () => {
       const rows = queue.shift() || [];
       const chain: any = {
@@ -46,7 +47,8 @@ function database() {
           return chain;
         },
         orderBy: () => chain,
-        limit: () => Promise.resolve(rows),
+        limit: () => chain,
+        for: () => chain,
         then: (yes: any, no: any) => Promise.resolve(rows).then(yes, no),
       };
       return chain;
@@ -73,6 +75,7 @@ function database() {
       },
     }),
   };
+  d.transaction=(fn:any)=>fn(d);return d;
 }
 const params = () =>
   conditions.map(x => new MySqlDialect().sqlToQuery(x).params);
@@ -200,7 +203,7 @@ describe("Real appointment boundaries", () => {
     expect(writes).toHaveLength(0);
   });
   it("forbids confirmation of cancelled visits and uses optimistic status updates", async () => {
-    queue = [[{ id, clinicId: clinic, status: "cancelled" }]];
+    queue = [[{ id, clinicId: clinic, status: "cancelled" }],[{ id, clinicId: clinic, status: "cancelled" }]];
     expect(
       (
         await request(
@@ -222,6 +225,7 @@ describe("Real appointment boundaries", () => {
         },
       ],
     ];
+    queue.push(queue[0]);
     expect(
       (
         await request(

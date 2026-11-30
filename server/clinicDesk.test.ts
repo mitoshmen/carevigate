@@ -1,3 +1,4 @@
+vi.mock("./clinicScheduling", async importOriginal => ({...await importOriginal<typeof import("./clinicScheduling")>(),loadClinicSchedule:vi.fn().mockResolvedValue(null),scheduleAssignment:vi.fn().mockResolvedValue({})}));
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import express from "express";
 import { createServer, type Server } from "node:http";
@@ -46,7 +47,7 @@ describe("Clinic operations: owner-assigned membership, isolation and booking tr
   });
   it("returns only operational fields, no medical materials or patient account identifiers", async () => {
     queue = [[{ id }], [visit()], []]; const r = await req(`/api/clinic-desk/${clinic}/appointments`);
-    expect(r.status).toBe(200); expect(Object.keys(projections[1])).toEqual(['id','name','phone','status','requestedDate','requestedTime','confirmedDate','confirmedTime','createdAt']);
+    expect(r.status).toBe(200); expect(Object.keys(projections[1])).toEqual(['id','name','phone','status','requestedDate','requestedTime','confirmedDate','confirmedTime','createdAt','providerKey','serviceKey','durationMinutes','attendanceStamp']);
     expect(params()[1]).toContain(clinic); expect((await r.json()).reschedules).toEqual([]);
   });
   it("blocks changes from another origin", async () => {
