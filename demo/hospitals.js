@@ -51,6 +51,7 @@
       throw Error("Для данных аккаунта откройте сайт с сервером.");
     const r = await fetch(url, {
       cache: "no-store",
+      signal:AbortSignal.timeout(12000),
       ...options,
       headers: { "Content-Type": "application/json", ...options.headers },
     });
@@ -65,19 +66,19 @@
   }
   const post = (url, body, method = "POST") =>
     api(url, { method, body: JSON.stringify(body) });
-  function render(){return `<section class="eq-page eq-navigation-page" data-eq-page><div class="eq-intro"><span class="eyebrow">Carevigate</span><h1>${tab==='queue'?text('Мой электронный талон','My queue ticket','Электронды талоным'):text('Найти кабинет','Find your room','Кабинетті табу')}</h1><p>${tab==='queue'?text('Статус вашего прибытия и приглашение к кабинету.','Your arrival status and invitation to the room.','Келу күйі және кабинетке шақыру.'):text('Выберите схему, точку старта и кабинет. Затем следуйте подсказкам на карте.','Choose a map, starting point and room, then follow the directions.','Сызбаны, бастапқы нүктені және кабинетті таңдап, нұсқауларды орындаңыз.')}</p></div><div id="eq-content"></div></section>`;}
+  function render(){return `<section class="eq-page eq-navigation-page" data-eq-page><div class="eq-intro"><span class="eyebrow">Carevigate</span><h1>${tab==='queue'?text('Мой электронный талон','My queue ticket','Электронды талоным'):text('Найти кабинет','Find your room','Кабинетті табу')}</h1><p>${tab==='queue'?text('Талон, прибытие в клинику и приглашение к кабинету.','Your arrival status and invitation to the room.','Келу күйі және кабинетке шақыру.'):text('Выберите схему, точку старта и кабинет. Затем следуйте подсказкам на карте.','Choose a map, starting point and room, then follow the directions.','Сызбаны, бастапқы нүктені және кабинетті таңдап, нұсқауларды орындаңыз.')}</p></div><div id="eq-content"></div></section>`;}
   function status(host, message) {
     const p = host.querySelector("[data-eq-status]");
     if (p) p.textContent = message;
   }
   function open(action){if(action==='visit'){window.DentalDemo.navigate('booking');return;}if(action==='prepare'){window.DentalDemo.navigate('visits');return;}tab=action==='queue'?'queue':'route';window.DentalDemo.navigate('hospitals');}
-  function routeShell(host){host.innerHTML=`<div class="cv-route-planner"><form class="eq-form cv-route-form" data-eq-map-form><label>${text('Схема здания','Building map','Ғимарат сызбасы')}<select class="input" name="hospital"><optgroup label="Примеры"><option value="__example">Учебная схема · 2 этажа</option><option value="__source">Forth Valley Royal · Шотландия · пример по плану NHS</option></optgroup></select></label><div data-eq-route-fields></div></form><p class="eq-status cv-map-status" data-eq-status role="status"></p><div data-eq-route-result></div><details class="cv-map-info"><summary>${text('О схемах и ограничениях','About maps and limitations','Сызбалар мен шектеулер туралы')}</summary><p>${text('Учебная схема не является планом больницы Алматы. Реальные маршруты появляются после проверки плана сотрудником больницы. Это не GPS и не схема эвакуации.','The example is not an Almaty hospital map. Real routes need a hospital-verified plan. This is not GPS or an evacuation map.','Үлгі Алматы ауруханасының жоспары емес. Нақты бағыт қызметкер тексергеннен кейін жарияланады. Бұл GPS немесе эвакуация сызбасы емес.')}</p><a href="https://nhsforthvalley.com/hospitals/forth-valley-royal-hospital/about-the-hospital/floor-plans/" target="_blank" rel="noopener noreferrer">Источник открытого плана NHS</a></details></div>`;}
+  function routeShell(host){host.innerHTML=`<div class="cv-route-planner"><form class="eq-form cv-route-form" data-eq-map-form><label>${text('План клиники','Building map','Ғимарат сызбасы')}<select class="input" name="hospital"><optgroup label="Примеры"><option value="__example">Макет частной клиники · 2 этажа</option><option value="__source">Forth Valley Royal · Шотландия · пример по плану NHS</option></optgroup></select></label><div data-eq-route-fields></div></form><p class="eq-status cv-map-status" data-eq-status role="status"></p><div data-eq-route-result></div><details class="cv-map-info"><summary>${text('О схемах и ограничениях','About maps and limitations','Сызбалар мен шектеулер туралы')}</summary><p>${text('Учебная схема не является планом клиники Алматы. Реальные маршруты появляются после проверки плана сотрудником клиники. Это не GPS и не схема эвакуации.','The example is not an Almaty hospital map. Real routes need a hospital-verified plan. This is not GPS or an evacuation map.','Үлгі Алматы ауруханасының жоспары емес. Нақты бағыт қызметкер тексергеннен кейін жарияланады. Бұл GPS немесе эвакуация сызбасы емес.')}</p><a href="https://nhsforthvalley.com/hospitals/forth-valley-royal-hospital/about-the-hospital/floor-plans/" target="_blank" rel="noopener noreferrer">Источник открытого плана NHS</a></details></div>`;}
   function showExample(host,source=false){mapEpoch++;preview=true;chosen=source?'__source':'__example';mapData=structuredClone(source?window.CarevigateRoute.referenceMap:sample);host.querySelector('[data-eq-map-form]').elements.hospital.value=chosen;routeFields(host);drawRoute(host);status(host,source?mapData.source.name+': актуальность проходов на месте не подтверждена.':'Учебная схема. Не используйте её для поиска реального кабинета.');}
   async function routes(host,g){
     preview=false;routeShell(host);const f=host.querySelector('[data-eq-map-form]');
     f.elements.hospital.onchange=()=>{routeDraft=null;chosen=f.elements.hospital.value;if(chosen==='__example'||chosen==='__source')showExample(host,chosen==='__source');else loadMap(host,g);};
     if(!chosen||chosen.startsWith('__'))showExample(host,chosen==='__source');else{const waiting=document.createElement('option');waiting.value='';waiting.disabled=true;waiting.textContent='Загружаем проверенную схему…';f.elements.hospital.prepend(waiting);f.elements.hospital.value='';}
-    try{const response=await api('/api/hospitals');if(g!==generation||!host.isConnected)return;hospitals=(response.hospitals||[]).filter(h=>h.mapPublished);if(hospitals.length){const group=document.createElement('optgroup');group.label='Проверенные схемы';for(const h of hospitals){const option=document.createElement('option');option.value=h.id;option.textContent=h.name;group.append(option);}f.elements.hospital.prepend(group);}if(chosen&&!chosen.startsWith('__')){if(hospitals.some(h=>h.id===chosen)){f.elements.hospital.value=chosen;await loadMap(host,g);}else status(host,'Проверенная схема этой больницы пока не опубликована. Выберите пример или другую больницу.');}}
+    try{const response=await api('/api/hospitals');if(g!==generation||!host.isConnected)return;hospitals=(response.hospitals||[]).filter(h=>h.mapPublished);if(hospitals.length){const group=document.createElement('optgroup');group.label='Проверенные схемы';for(const h of hospitals){const option=document.createElement('option');option.value=h.id;option.textContent=h.name;group.append(option);}f.elements.hospital.prepend(group);}if(chosen&&!chosen.startsWith('__')){if(hospitals.some(h=>h.id===chosen)){f.elements.hospital.value=chosen;await loadMap(host,g);}else status(host,'Проверенная схема этой клиники пока не опубликована. Выберите пример или другую больницу.');}}
     catch(error){if(g===generation&&host.isConnected&&!preview)status(host,error.message);}
   }
   async function loadMap(host, g) {
@@ -187,25 +188,7 @@
           a.confirmedDate === today() &&
           h.hospitals.some(h => h.id === a.clinicId && h.queueEnabled)
       );
-      host.innerHTML = `<p class="notice">Отметьте прибытие, когда вы уже в больнице. Талон не подтверждает медицинский приоритет. При резком ухудшении самочувствия сразу обратитесь к сотруднику.</p><div class="eq-grid">${q.tickets.map(t => `<article class="panel eq-ticket ${esc(t.status)}"><strong>${esc(t.ticket)}</strong><h2>${esc(labels[t.status])}</h2><p>${esc(a.appointments.find(a => a.id === t.appointmentId)?.clinicName || "Больница")} · запись ${esc(t.visitTime)}</p>${t.ahead !== null ? `<p>Перед вами в общем списке: ${t.ahead}. Это не очередь к конкретному врачу: порядок приёма определяет медперсонал.</p>` : ""}${t.destination ? `<p>Куда пройти: ${esc(t.destinationLabel || "уточните кабинет у сотрудника")}</p><button class="button" data-eq-ticket-route="${esc(t.clinicId)}" data-destination="${esc(t.destination)}">Маршрут к кабинету</button>` : ""}${["waiting", "called"].includes(t.status) ? `<button class="button secondary" data-eq-cancel="${esc(t.id)}">Отменить талон</button>` : ""}</article>`).join("")}</div>${eligible
-        .filter(a => !q.tickets.some(t => t.appointmentId === a.id))
-        .map(a => {
-          const clinic = h.hospitals.find(h => h.id === a.clinicId),
-            w = window.EmQadamModel.checkInWindow(
-              a,
-              clinic.checkInBefore,
-              clinic.checkInAfter
-            ),
-            opens = new Intl.DateTimeFormat("ru-RU", {
-              timeZone: "Asia/Almaty",
-              hour: "2-digit",
-              minute: "2-digit",
-            }).format(new Date(w.opensAt));
-          return `<article class="panel"><h2>${esc(a.clinicName)}</h2><p>Сегодня · ${esc(a.confirmedTime)} (Алматы)</p>${w.state === "early" ? `<p>Отметка прибытия откроется в ${opens} по Алматы.</p>` : w.state === "late" ? "<p>Окно электронной отметки закончилось. Обратитесь в регистратуру.</p>" : ""}<button class="button" data-eq-checkin="${esc(a.id)}" ${w.state === "open" ? "" : "disabled"}>Я в больнице · получить талон</button></article>`;
-        })
-        .join(
-          ""
-        )}${!eligible.length && !q.tickets.length ? '<div class="panel eq-empty"><h2>На сегодня талонов нет</h2><p>Электронный талон доступен по подтверждённой записи на сегодня, если больница включила эту функцию.</p><button class="button secondary" data-eq-action="book">Открыть мои записи</button></div>' : ""}<p data-eq-status class="eq-status" role="status"></p><p class="small">Статус обновляется каждые 30 секунд, пока раздел открыт. При приглашении также придёт сообщение, если подключён выбранный вами email или Telegram. Точное время ожидания не гарантируется.</p><button class="button secondary" data-eq-action="refresh">Обновить</button>`;
+      host.innerHTML=`<ol class="cv-ticket-progress" aria-label="Как работает очередь"><li>Подтверждённая запись</li><li>Талон онлайн</li><li>Прибытие в клинику</li><li>Приглашение</li></ol><p class="small">Талон привязан к записи на сегодня. Получение онлайн не отмечает вас прибывшим и не гарантирует приём раньше назначенного времени.</p><div class="eq-grid">${q.tickets.map(t=>`<article class="panel cv-patient-ticket ${esc(t.status)}"><span class="eyebrow">ЭЛЕКТРОННЫЙ ТАЛОН</span><strong class="cv-ticket-number">${esc(t.ticket)}</strong><h2>${esc(t.status==='waiting'&&!t.arrivedAt?'Талон получен · вы ещё в пути':labels[t.status])}</h2><p>${esc(a.appointments.find(a=>a.id===t.appointmentId)?.clinicName||'Клиника')} · ${esc(t.visitTime)}</p>${t.status==='waiting'&&!t.arrivedAt?'<p>Когда придёте, подтвердите прибытие. После этого сотрудник увидит вас среди ожидающих.</p><button class="button" data-eq-checkin="'+esc(t.appointmentId)+'" data-mode="arrival">Я в клинике · подтвердить прибытие</button>':''}${t.ahead!==null&&t.arrivedAt?`<div class="cv-ticket-ahead"><strong>${t.ahead}</strong><span>перед вами в общем списке. Порядок определяет сотрудник; это не точное время ожидания.</span></div>`:''}${t.destination?`<p>Куда пройти: ${esc(t.destinationLabel||'уточните кабинет у сотрудника')}</p><button class="button" data-eq-ticket-route="${esc(t.clinicId)}" data-destination="${esc(t.destination)}">Открыть путь к кабинету</button>`:''}${['waiting','called'].includes(t.status)?`<button class="text-button" data-eq-cancel="${esc(t.id)}">Отменить талон</button>`:''}</article>`).join('')}</div>${eligible.filter(a=>!q.tickets.some(t=>t.appointmentId===a.id)).map(a=>{const clinic=h.hospitals.find(h=>h.id===a.clinicId),w=window.EmQadamModel.checkInWindow(a,clinic.checkInBefore,clinic.checkInAfter),opens=new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Almaty',hour:'2-digit',minute:'2-digit'}).format(new Date(w.opensAt));return `<article class="panel"><h2>${esc(a.clinicName)}</h2><p>Сегодня · ${esc(a.confirmedTime)} · Казахстан, UTC+5</p>${clinic.remoteQueueEnabled&&w.state!=='late'?`<button class="button" data-eq-checkin="${esc(a.id)}" data-mode="online">Получить талон онлайн</button>`:''}<button class="button secondary" data-eq-checkin="${esc(a.id)}" data-mode="arrival" ${w.state==='open'?'':'disabled'}>Я в клинике · получить талон</button><p class="small">${w.state==='early'?'Подтвердить прибытие можно с '+opens:w.state==='late'?'Окно отметки закончилось. Обратитесь в регистратуру.':'Отмечайте прибытие, когда вы уже на месте.'}</p></article>`;}).join('')}${!eligible.length&&!q.tickets.length?'<section class="panel eq-empty"><h2>На сегодня талонов нет</h2><p>Нужна подтверждённая запись и включённая очередь в выбранной клинике.</p><button class="button secondary" data-eq-action="book">Открыть мои визиты</button></section>':''}<p data-eq-status class="eq-status" role="status"></p><div class="cv-queue-update"><button class="button secondary" data-eq-action="refresh">Обновить статус</button><span class="small">Обновлено в ${new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Almaty',hour:'2-digit',minute:'2-digit'}).format(new Date())} · автообновление раз в 30 секунд</span></div><p class="small">Талон не определяет медицинский приоритет. При ухудшении самочувствия сразу обратитесь к сотруднику.</p>`;
       polling = setTimeout(() => {
         if (
           !document.hidden &&
@@ -253,7 +236,7 @@
     try {
       const action = button.dataset.eqAction;
       if (action === "dentistry") window.DentalDemo.navigate("services");
-      if (action === "book") window.DentalDemo.navigate("booking");
+      if (action === "book") window.DentalDemo.navigate("visits");
       if (action === "care") window.DentalCare.open();
       if (action === "clinical") window.DentalClinical.open();
       if (action === "login") window.DentalAccount.open();
@@ -282,6 +265,7 @@
         await post("/api/hospitals/check-in", {
           appointmentId: button.dataset.eqCheckin,
           consent: true,
+          mode:button.dataset.mode||"arrival",
         });
         mountContent();
       }

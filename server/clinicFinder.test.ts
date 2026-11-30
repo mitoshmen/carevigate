@@ -3,7 +3,7 @@ import {parseClinicQuery,normalizeClinics} from './clinicFinder';
 describe('Clinic finder provider boundary',()=>{
  it('requires a city or a coordinate pair and rejects arbitrary upstream parameters',()=>{
   expect(parseClinicQuery({city:'Алматы'}).success).toBe(true);
-  for(const specialty of ['hospitals','polyclinic','medical','oncology','general'])expect(parseClinicQuery({city:'Алматы',specialty}).success).toBe(true);
+  for(const specialty of ['private','diagnostic','pediatric','hospitals','polyclinic','medical','oncology','general'])expect(parseClinicQuery({city:'Алматы',specialty}).success).toBe(true);
   expect(parseClinicQuery({city:'Алматы',specialty:'injected'}).success).toBe(false);
   expect(parseClinicQuery({lat:'43.2',lon:'76.9'}).success).toBe(true);
   for(const q of [{},{lat:'43.2'},{lat:'NaN',lon:'1'},{city:'Алматы',url:'https://other.example'},{city:'Алматы',key:'injected'}])expect(parseClinicQuery(q).success).toBe(false);

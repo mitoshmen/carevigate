@@ -17,7 +17,7 @@
     config = null,
     clinicId = "",
     owner = false,
-    data = null;
+    data = null, queuePoll;
   const kinds = {
     entrance: "Вход",
     reception: "Регистратура",
@@ -34,8 +34,9 @@
     cancelled: "Отменён",
   };
   const defaults = () => ({
-    kind: "hospital",
+    kind: "clinic",
     queueEnabled: false,
+    remoteQueueEnabled:false,
     published: false,
     map: { nodes: [], edges: [] },
     verifiedByStaff: false,
@@ -62,6 +63,7 @@
   const host = () => dialog.querySelector("[data-eq-admin-body]");
   const base = () => (owner ? "/api/owner/hospitals/" : "/api/hospitals/");
   async function open(asOwner = true) {
+    clearTimeout(queuePoll);
     owner = asOwner;
     epoch++;
     const g = epoch;
@@ -72,7 +74,7 @@
         "width:min(960px,calc(100% - 24px));max-height:90dvh;overflow:auto;padding:24px";
       dialog.setAttribute("aria-labelledby", "eq-admin-title");
       dialog.addEventListener("close", () => {
-        epoch++;
+        epoch++;clearTimeout(queuePoll);
         config = null;
         data = null;
         dialog.replaceChildren();
@@ -80,7 +82,7 @@
       document.body.append(dialog);
     }
     dialog.innerHTML =
-      '<div class="card-head"><h2 id="eq-admin-title">Carevigate · больницы</h2><button type="button" class="control" data-eq-admin-close aria-label="Закрыть">×</button></div><p class="eq-status" data-eq-admin-status role="status"></p><div data-eq-admin-body>Загружаем…</div>';
+      '<div class="card-head"><h2 id="eq-admin-title">Carevigate · клиники</h2><button type="button" class="control" data-eq-admin-close aria-label="Закрыть">×</button></div><p class="eq-status" data-eq-admin-status role="status"></p><div data-eq-admin-body>Загружаем…</div>';
     dialog.querySelector("[data-eq-admin-close]").onclick = () =>
       dialog.close();
     if (!dialog.open) dialog.showModal();
@@ -96,13 +98,13 @@
             .map(m => ({ id: m.clinicId, name: m.clinicName }));
       if (!clinics.length) {
         host().innerHTML =
-          "<p>Нет подключённых больниц с доступом к управлению. Владелец подключает клинику и подтверждает сотрудников.</p>";
+          "<p>Нет подключённых клиник с доступом к управлению. Владелец подключает клинику и подтверждает сотрудников.</p>";
         return;
       }
       clinicId = clinics.some(c => c.id === clinicId)
         ? clinicId
         : clinics[0].id;
-      host().innerHTML = `<label>Больница<select class="input" data-eq-admin-clinic>${clinics.map(c => `<option value="${esc(c.id)}" ${c.id === clinicId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label><div class="eq-actions">${owner ? '<button class="button secondary" data-eq-admin-view="map">Схема и подключение</button>' : ""}<button class="button secondary" data-eq-admin-view="queue">Очередь и загрузка</button>${owner ? '<button class="button secondary" data-eq-admin-view="feedback">Отзывы об организации</button>' : ""}</div><div data-eq-editor class="eq-admin"></div>`;
+      host().innerHTML = `<label>Клиника<select class="input" data-eq-admin-clinic>${clinics.map(c => `<option value="${esc(c.id)}" ${c.id === clinicId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label><div class="eq-actions">${owner ? '<button class="button secondary" data-eq-admin-view="map">Схема и подключение</button>' : ""}<button class="button secondary" data-eq-admin-view="queue">Очередь и загрузка</button>${owner ? '<button class="button secondary" data-eq-admin-view="feedback">Отзывы об организации</button>' : ""}</div><div data-eq-editor class="eq-admin"></div>`;
       host().querySelector("select").onchange = e => {
         clinicId = e.target.value;
         output("");
@@ -143,6 +145,7 @@
     if (f) {
       config.kind = f.elements.kind.value;
       config.queueEnabled = f.elements.queue.checked;
+      config.remoteQueueEnabled=f.elements.remote.checked;
       config.checkInBefore = Number(f.elements.checkInBefore.value);
       config.checkInAfter = Number(f.elements.checkInAfter.value);
       config.published = f.elements.published.checked;
@@ -158,7 +161,7 @@
     drawEditor();
   }
   function drawEditor() {
-    editor().innerHTML = `<p>Сначала добавьте клинику через «Клиники и заявки пациентов». Здесь включается очередь и публикуется её проверенная схема.</p><form data-eq-profile class="eq-form"><label>Направление<select class="input" name="kind"><option value="hospital">Больница</option><option value="clinic">Клиника</option><option value="oncology">Онкология</option></select></label><label class="check-row"><input type="checkbox" name="queue" ${config.queueEnabled ? "checked" : ""}><span>Включить талоны по подтверждённым записям на сегодня</span></label><div class="form-grid"><label>Отметка прибытия: за сколько минут до приёма<input class="input" name="checkInBefore" type="number" min="0" max="240" value="${config.checkInBefore ?? 60}" required></label><label>Сколько минут после времени приёма<input class="input" name="checkInAfter" type="number" min="15" max="360" value="${config.checkInAfter ?? 120}" required></label></div><p class="small">Окно действует только в день записи. Прибытие вне окна оформляется через регистратуру; это организационное правило, не оценка срочности.</p><label class="check-row"><input type="checkbox" name="verified" ${config.verifiedByStaff ? "checked" : ""}><span>Сотрудник больницы проверил точки, проходы, этажи и доступность маршрутов</span></label><label class="check-row"><input type="checkbox" name="published" ${config.published ? "checked" : ""}><span>Опубликовать проверенную схему для пациентов</span></label><button class="button" type="submit">Сохранить настройки и схему</button></form><section><h3>1. Точки на схеме</h3><p class="small">Координаты X и Y — положение на схеме этажа от 0 до 100. Название кабинета должно совпадать с указателями. Эта схема не является эвакуационной.</p><div class="eq-editor-list" data-eq-nodes>${config.map.nodes.map(n => `<div class="eq-editor-row"><span><strong>${esc(n.label)}</strong> · ${n.floor} этаж · ${kinds[n.kind]}<small>${esc(n.id)} · X ${n.x}, Y ${n.y}</small></span><button class="button secondary" data-eq-remove-node="${esc(n.id)}" aria-label="Удалить ${esc(n.label)}">×</button></div>`).join("") || "<p>Точек пока нет.</p>"}</div><form class="eq-form" data-eq-node><label>Название<input class="input" name="label" required maxlength="100" placeholder="Кабинет 201"></label><div class="form-grid"><label>Тип<select class="input" name="kind">${Object.entries(
+    editor().innerHTML = `<p>Сначала добавьте клинику через «Клиники и заявки пациентов». Здесь включается очередь и публикуется её проверенная схема.</p><form data-eq-profile class="eq-form"><label>Направление<select class="input" name="kind"><option value="hospital">Больница</option><option value="clinic">Клиника</option><option value="oncology">Онкология</option></select></label><label class="check-row"><input type="checkbox" name="queue" ${config.queueEnabled ? "checked" : ""}><span>Включить талоны по подтверждённым записям на сегодня</span></label><label class="check-row"><input type="checkbox" name="remote" ${config.remoteQueueEnabled?"checked":""}><span>Разрешить получать талон онлайн до прибытия в клинику</span></label><div class="form-grid"><label>Отметка прибытия: за сколько минут до приёма<input class="input" name="checkInBefore" type="number" min="0" max="240" value="${config.checkInBefore ?? 60}" required></label><label>Сколько минут после времени приёма<input class="input" name="checkInAfter" type="number" min="15" max="360" value="${config.checkInAfter ?? 120}" required></label></div><p class="small">Окно действует только в день записи. Прибытие вне окна оформляется через регистратуру; это организационное правило, не оценка срочности.</p><label class="check-row"><input type="checkbox" name="verified" ${config.verifiedByStaff ? "checked" : ""}><span>Сотрудник больницы проверил точки, проходы, этажи и доступность маршрутов</span></label><label class="check-row"><input type="checkbox" name="published" ${config.published ? "checked" : ""}><span>Опубликовать проверенную схему для пациентов</span></label><button class="button" type="submit">Сохранить настройки и схему</button></form><section><h3>1. Точки на схеме</h3><p class="small">Координаты X и Y — положение на схеме этажа от 0 до 100. Название кабинета должно совпадать с указателями. Эта схема не является эвакуационной.</p><div class="eq-editor-list" data-eq-nodes>${config.map.nodes.map(n => `<div class="eq-editor-row"><span><strong>${esc(n.label)}</strong> · ${n.floor} этаж · ${kinds[n.kind]}<small>${esc(n.id)} · X ${n.x}, Y ${n.y}</small></span><button class="button secondary" data-eq-remove-node="${esc(n.id)}" aria-label="Удалить ${esc(n.label)}">×</button></div>`).join("") || "<p>Точек пока нет.</p>"}</div><form class="eq-form" data-eq-node><label>Название<input class="input" name="label" required maxlength="100" placeholder="Кабинет 201"></label><div class="form-grid"><label>Тип<select class="input" name="kind">${Object.entries(
       kinds
     )
       .map(([k, v]) => `<option value="${k}">${v}</option>`)
@@ -180,6 +183,7 @@
           body: JSON.stringify({
             kind: config.kind,
             queueEnabled: config.queueEnabled,
+            remoteQueueEnabled:config.queueEnabled&&config.remoteQueueEnabled,
             checkInBefore: config.checkInBefore,
             checkInAfter: config.checkInAfter,
             published: config.published,
@@ -410,6 +414,7 @@
     }
   }
   async function loadQueue() {
+    clearTimeout(queuePoll);
     const g = ++epoch,
       selected = clinicId;
     editor().textContent = "Загружаем очередь…";
@@ -420,6 +425,8 @@
           (owner ? "/queue" : "/staff-queue")
       );
       if (g !== epoch || !dialog.open) return;
+      const rank=q=>q.status==='called'?0:q.status==='waiting'?(q.arrivedAt?1:2):3;
+      d.queue.sort((a,b)=>rank(a)-rank(b)||String(a.visitTime).localeCompare(String(b.visitTime)));
       const map = owner
         ? data.profiles.find(p => p.clinicId === selected && p.published)?.map
         : null;
@@ -441,7 +448,7 @@
         d.queue
           .map(
             q =>
-              `<article class="panel"><h3>${esc(q.ticket)} · ${esc(states[q.status])}</h3><p>Запись ${esc(q.visitTime)} · приоритет ${q.priority}</p>${
+              `<article class="panel"><h3>${esc(q.ticket)} · ${esc(states[q.status])}</h3><p>Запись ${esc(q.visitTime)} · ${q.arrivedAt?"Прибытие подтверждено":"Ещё не прибыл"}</p>${
                 ["waiting", "called"].includes(q.status)
                   ? `<form data-eq-ticket="${esc(q.id)}" class="eq-form"><label>Точка назначения ${
                       map
@@ -455,12 +462,14 @@
                             )
                             .join("")}</select>`
                         : '<input class="input" name="destination" maxlength="40" placeholder="ID кабинета на опубликованной схеме (необязательно)">'
-                    }</label><label>Приоритет сотрудника (0–5)<input class="input" name="priority" type="number" min="0" max="5" value="${q.priority}"></label><div class="eq-actions">${q.status === "waiting" ? '<button class="button" name="state" value="called">Пригласить</button>' : '<button class="button" name="state" value="completed">Завершить талон</button>'}<button class="button secondary" name="state" value="skipped">Не подошёл</button><button class="button secondary" name="state" value="cancelled">Отменить талон</button></div></form>`
+                    }</label><label>Приоритет сотрудника (0–5)<input class="input" name="priority" type="number" min="0" max="5" value="${q.priority}"></label><div class="eq-actions">${q.status==='waiting'&&!q.arrivedAt?'<button class="button" name="state" value="arrived">Подтвердить прибытие</button>':''}${q.status === "waiting" ? `<button class="button" name="state" value="called" ${q.arrivedAt?'':'disabled'}>Пригласить</button>` : '<button class="button" name="state" value="completed">Завершить талон</button>'}<button class="button secondary" name="state" value="skipped">Не подошёл</button><button class="button secondary" name="state" value="cancelled">Отменить талон</button></div></form>`
                   : ""
               }</article>`
           )
           .join("") || "<p>Сегодня талонов пока нет.</p>"
       }<button class="button secondary" data-eq-queue-refresh>Обновить очередь</button>`;
+      const overview=document.createElement('p');overview.className='small';overview.textContent=`В клинике ожидают: ${d.queue.filter(q=>q.status==='waiting'&&q.arrivedAt).length} · Ещё в пути: ${d.queue.filter(q=>q.status==='waiting'&&!q.arrivedAt).length} · Приглашены: ${d.queue.filter(q=>q.status==='called').length}`;editor().prepend(overview);
+      const refreshWhenIdle=()=>{if(!dialog?.open||g!==epoch||!editor().querySelector('[data-eq-queue-refresh]'))return;if(document.hidden||editor().contains(document.activeElement)){queuePoll=setTimeout(refreshWhenIdle,30000);return;}loadQueue();};queuePoll=setTimeout(refreshWhenIdle,30000);
       editor().querySelector("[data-eq-queue-refresh]").onclick = loadQueue;
       editor()
         .querySelectorAll("[data-eq-ticket]")
@@ -509,7 +518,7 @@
       b.type = "button";
       b.className = "button secondary";
       b.dataset.eqOwner = "";
-      b.textContent = "Carevigate · схема больницы и очередь";
+      b.textContent = "Carevigate · схема клиники и очередь";
       b.onclick = () => open(true);
       target.append(b);
     }

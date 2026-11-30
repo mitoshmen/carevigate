@@ -92,6 +92,13 @@
       "when": 1795635641898,
       "tag": "0012_visit_companion",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1796030000000,
+      "tag": "0013_private_clinic_queue",
+      "breakpoints": true
     }
   ]
 }

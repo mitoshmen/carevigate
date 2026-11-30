@@ -22,13 +22,13 @@ export const hospitalVisitNotes=mysqlTable('hospital_visit_notes',{
 export const hospitalProfiles=mysqlTable('hospital_profiles',{
  clinicId:varchar('clinicId',{length:36}).primaryKey().references(()=>bookingClinics.id,{onDelete:'cascade'}),
  kind:mysqlEnum('kind',['hospital','clinic','oncology']).default('hospital').notNull(),
- queueEnabled:boolean('queueEnabled').default(false).notNull(),checkInBefore:int('checkInBefore').default(60).notNull(),checkInAfter:int('checkInAfter').default(120).notNull(),published:boolean('published').default(false).notNull(),
+ queueEnabled:boolean('queueEnabled').default(false).notNull(),remoteQueueEnabled:boolean('remoteQueueEnabled').default(false).notNull(),checkInBefore:int('checkInBefore').default(60).notNull(),checkInAfter:int('checkInAfter').default(120).notNull(),published:boolean('published').default(false).notNull(),
  map:json('map').$type<HospitalMap>(),verifiedAt:timestamp('verifiedAt'),updatedAt:timestamp('updatedAt').defaultNow().onUpdateNow().notNull(),
 });
 export const hospitalQueue=mysqlTable('hospital_queue',{
  id:varchar('id',{length:36}).primaryKey(),appointmentId:varchar('appointmentId',{length:36}).notNull().unique().references(()=>appointmentRequests.id,{onDelete:'cascade'}),
  userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),clinicId:varchar('clinicId',{length:36}).notNull().references(()=>bookingClinics.id,{onDelete:'cascade'}),
- ticket:varchar('ticket',{length:16}).notNull().unique(),visitDate:varchar('visitDate',{length:10}).notNull(),visitTime:varchar('visitTime',{length:5}).notNull(),
+ arrivedAt:timestamp('arrivedAt'),ticket:varchar('ticket',{length:16}).notNull().unique(),visitDate:varchar('visitDate',{length:10}).notNull(),visitTime:varchar('visitTime',{length:5}).notNull(),
  status:mysqlEnum('status',['waiting','called','completed','skipped','cancelled']).default('waiting').notNull(),priority:int('priority').default(0).notNull(),destination:varchar('destination',{length:40}),lastActor:varchar('lastActor',{length:36}),
  createdAt:timestamp('createdAt').defaultNow().notNull(),updatedAt:timestamp('updatedAt').defaultNow().onUpdateNow().notNull(),
 },t=>({dayIndex:index('hospital_queue_day_idx').on(t.clinicId,t.visitDate),userIndex:index('hospital_queue_user_idx').on(t.userId)}));

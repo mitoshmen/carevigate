@@ -40,6 +40,7 @@ const node = z
 export const hospitalMapInput = z
   .object({
     nodes: z.array(node).min(2).max(200),
+    zones:z.array(z.object({floor:node.shape.floor,label:text(100),tone:z.enum(["mint","blue","lavender","neutral"]),points:z.array(z.tuple([node.shape.x,node.shape.y])).min(3).max(32)}).strict()).max(80).optional(),
     areas: z.array(z.object({floor:node.shape.floor,x:node.shape.x,y:node.shape.y,w:z.number().positive().max(100),h:z.number().positive().max(100),label:text(100),tone:z.enum(["mint","blue","lavender","neutral"]),door:z.number().min(0).max(100).optional()}).strict()).max(200).optional(),
     edges: z
       .array(
@@ -58,6 +59,7 @@ export const hospitalMapInput = z
   })
   .strict()
   .superRefine((m, ctx) => {
+    for(const zone of m.zones||[])if(!m.nodes.some(n=>n.floor===zone.floor))ctx.addIssue({code:"custom",message:"Неизвестный этаж зоны"});
     for(const a of m.areas||[]) {
       if(a.x+a.w>100||a.y+a.h>100||!m.nodes.some(n=>n.floor===a.floor)||a.door!==undefined&&(a.door<a.x+4||a.door>a.x+a.w-4))ctx.addIssue({code:"custom",message:"Проверьте границы помещений, этаж и положение двери"});
     }
@@ -98,6 +100,7 @@ export const hospitalInput = z
   .object({
     kind: z.enum(["hospital", "clinic", "oncology"]),
     queueEnabled: z.boolean(),
+    remoteQueueEnabled: z.boolean().default(false),
     checkInBefore: z.number().int().min(0).max(240).default(60),
     checkInAfter: z.number().int().min(15).max(360).default(120),
     published: z.boolean(),
@@ -107,10 +110,10 @@ export const hospitalInput = z
   .strict()
   .refine(v => !v.published || (v.map !== null && v.verifiedByStaff), {
     message: "Для публикации нужна проверенная схема",
-  });
+  }).refine(v=>!v.remoteQueueEnabled||v.queueEnabled,{message:"Сначала включите электронную очередь"});
 export const queueTransitionInput = z
   .object({
-    status: z.enum(["called", "completed", "skipped", "cancelled"]),
+    status: z.enum(["arrived", "called", "completed", "skipped", "cancelled"]),
     priority: z.number().int().min(0).max(5).optional(),
     destination: node.shape.id.optional(),
   })
@@ -119,7 +122,7 @@ export function canMoveQueue(from: string, to: string) {
   return (
     (
       {
-        waiting: ["called", "skipped", "cancelled"],
+        waiting: ["arrived", "called", "skipped", "cancelled"],
         called: ["completed", "skipped", "cancelled"],
         skipped: [],
         completed: [],
@@ -163,6 +166,7 @@ async function currentQueue(clinicId: string, d: ReadDatabase) {
       visitTime: hospitalQueue.visitTime,
       createdAt: hospitalQueue.createdAt,
       destination: hospitalQueue.destination,
+      arrivedAt: hospitalQueue.arrivedAt,
       confirmedDate: appointmentRequests.confirmedDate,
       confirmedTime: appointmentRequests.confirmedTime,
       appointmentStatus: appointmentRequests.status,
@@ -204,6 +208,7 @@ export function registerHospitalRoutes(app: Express) {
           phone: bookingClinics.phone,
           kind: hospitalProfiles.kind,
           queueEnabled: hospitalProfiles.queueEnabled,
+          remoteQueueEnabled: hospitalProfiles.remoteQueueEnabled,
           checkInBefore: hospitalProfiles.checkInBefore,
           checkInAfter: hospitalProfiles.checkInAfter,
           mapPublished: hospitalProfiles.published,
@@ -272,7 +277,7 @@ export function registerHospitalRoutes(app: Express) {
         const rows = await currentQueue(q.clinicId, d);
         const valid = rows.find(x => x.id === q.id);
         if (!valid) continue;
-        const { ahead } = queueAhead(rows, q.id);
+        const { ahead } = queueAhead(rows.filter(x=>x.arrivedAt||x.status!=="waiting"), q.id);
         let destinationLabel: string | null = null;
         if (q.destination) {
           const [profile] = await d
@@ -303,7 +308,7 @@ export function registerHospitalRoutes(app: Express) {
     authenticated,
     guard(async (r, s) => {
       const input = z
-        .object({ appointmentId: idInput, consent: z.literal(true) })
+        .object({ appointmentId: idInput, consent: z.literal(true), mode:z.enum(["online","arrival"]).default("arrival") })
         .strict()
         .safeParse(r.body);
       if (!input.success) {
@@ -350,16 +355,15 @@ export function registerHospitalRoutes(app: Express) {
           .from(hospitalQueue)
           .where(eq(hospitalQueue.appointmentId, a.id))
           .limit(1);
-        if (
-          old &&
-          old.visitDate === a.confirmedDate &&
-          old.visitTime === a.confirmedTime
-        )
-          return { ticket: old };
-        if (checkInWindow(a, p.checkInBefore, p.checkInAfter).state !== "open")
-          return {
-            error: `Электронная отметка доступна за ${p.checkInBefore ?? 60} мин до приёма и ${p.checkInAfter ?? 120} мин после, в пределах дня записи. Если вы приехали вне этого времени, обратитесь в регистратуру.`,
-          };
+        const remote=input.data.mode==='online';
+        if(remote&&!p.remoteQueueEnabled)return {error:'Клиника не включила получение талона онлайн. Отметьте прибытие на месте.'};
+        if(old&&old.visitDate===a.confirmedDate&&old.visitTime===a.confirmedTime&&(old.arrivedAt||old.status!=='waiting'))return {ticket:old};
+        const window=checkInWindow(a,p.checkInBefore,p.checkInAfter);
+        if(window.state==='late'||(!remote&&window.state!=='open'))return {error:'Сейчас отметка недоступна. Проверьте время записи или обратитесь в регистратуру.'};
+        if(old&&old.visitDate===a.confirmedDate&&old.visitTime===a.confirmedTime){
+          if(!remote&&!old.arrivedAt&&old.status==='waiting'){const arrivedAt=new Date();await tx.update(hospitalQueue).set({arrivedAt}).where(eq(hospitalQueue.id,old.id));return {ticket:{...old,arrivedAt}};}
+          return {ticket:old};
+        }
         const ticket = {
           id: old?.id || randomUUID(),
           appointmentId: a.id,
@@ -371,6 +375,7 @@ export function registerHospitalRoutes(app: Express) {
           visitDate: a.confirmedDate,
           visitTime: a.confirmedTime,
           destination: null,
+          arrivedAt:remote?null:new Date(),
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -474,11 +479,15 @@ async function moveTicket(
       return "Статус уже изменился. Обновите очередь.";
     if (!(await currentQueue(clinicId, tx)).some(x => x.id === q.id))
       return "Запись отменена, перенесена или устарела.";
+    if(input.data.status==='arrived'){
+      await tx.update(hospitalQueue).set({arrivedAt:q.arrivedAt||new Date(),lastActor:actor}).where(eq(hospitalQueue.id,q.id));return null;
+    }
     if (
       input.data.destination &&
       (!p.published || !p.map?.nodes.some(n => n.id === input.data.destination))
     )
       return "Кабинет не найден на опубликованной схеме.";
+    if (input.data.status === "called" && !q.arrivedAt) return "Пациент ещё не подтвердил прибытие в клинику.";
     if (input.data.status === "called") {
       const others = (await currentQueue(clinicId, tx)).some(
         x =>
@@ -491,7 +500,7 @@ async function moveTicket(
     }
     await tx
       .update(hospitalQueue)
-      .set({ ...input.data, lastActor: actor })
+      .set({ ...input.data, status:input.data.status, lastActor: actor })
       .where(eq(hospitalQueue.id, q.id));
     return null;
   });

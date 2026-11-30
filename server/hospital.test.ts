@@ -105,6 +105,13 @@ describe("hospital routing and queue policy", () => {
     ).toBe(false);
     expect(hospitalMapInput.safeParse(map).success).toBe(true);
   });
+  it("validates departmental polygons and requires queue before remote tickets",()=>{
+    const zone={floor:1,label:'Приём',tone:'blue',points:[[5,5],[40,5],[40,40],[5,40]]};
+    expect(hospitalMapInput.safeParse({...map,zones:[zone]}).success).toBe(true);
+    expect(hospitalMapInput.safeParse({...map,zones:[{...zone,floor:99}]}).success).toBe(false);
+    expect(hospitalMapInput.safeParse({...map,zones:[{...zone,points:[[0,0],[110,0],[0,20]]}]}).success).toBe(false);
+    expect(hospitalInput.safeParse({kind:'clinic',queueEnabled:false,remoteQueueEnabled:true,published:false,map:null,verifiedByStaff:false}).success).toBe(false);
+  });
   it("never labels a stairs endpoint as step-free", () => {
     const altered = structuredClone(map);
     altered.edges[0].stairs = false;
@@ -367,6 +374,7 @@ describe("hospital API access and appointment lifecycle", () => {
     expect(writes).toHaveLength(0);
     const old = {
       id: "issued",
+      arrivedAt:new Date(),
       visitDate: a.confirmedDate,
       visitTime: a.confirmedTime,
       status: "waiting",
@@ -386,6 +394,32 @@ describe("hospital API access and appointment lifecycle", () => {
       ).body.ticket.id
     ).toBe("issued");
     expect(writes).toHaveLength(0);
+  });
+  it("issues a remote ticket only for enabled clinics and marks arrival separately",async()=>{
+    const a={id:appointment,clinicId:clinic,status:'confirmed',confirmedDate:'2026-11-25',confirmedTime:'10:00'};
+    reads.push([a],[{id:clinic}],[{queueEnabled:true,remoteQueueEnabled:false}],[]);
+    expect((await request('/api/hospitals/check-in',{appointmentId:appointment,consent:true,mode:'online'})).status).toBe(409);
+    reads.push([a],[{id:clinic}],[{queueEnabled:true,remoteQueueEnabled:true}],[]);
+    const first=await request('/api/hospitals/check-in',{appointmentId:appointment,consent:true,mode:'online'});
+    expect(first.status).toBe(200);expect(first.body.ticket.arrivedAt).toBeNull();expect(writes).toHaveLength(1);
+    reads.push([a],[{id:clinic}],[{queueEnabled:true,remoteQueueEnabled:true}],[first.body.ticket]);
+    const arrived=await request('/api/hospitals/check-in',{appointmentId:appointment,consent:true,mode:'arrival'});
+    expect(arrived.status).toBe(200);expect(arrived.body.ticket.id).toBe(first.body.ticket.id);expect(arrived.body.ticket.arrivedAt).toBeTruthy();expect(writes).toHaveLength(1);expect(updates).toHaveLength(1);
+  });
+  it("allows an enabled online ticket earlier today but does not mark early arrival",async()=>{
+    const a={id:appointment,clinicId:clinic,status:'confirmed',confirmedDate:'2026-11-25',confirmedTime:'15:00'};
+    const profile={queueEnabled:true,remoteQueueEnabled:true,checkInBefore:60,checkInAfter:120};
+    reads.push([a],[{id:clinic}],[profile],[]);
+    const remote=await request('/api/hospitals/check-in',{appointmentId:appointment,consent:true,mode:'online'});expect(remote.status).toBe(200);
+    reads.push([a],[{id:clinic}],[profile],[remote.body.ticket]);
+    expect((await request('/api/hospitals/check-in',{appointmentId:appointment,consent:true,mode:'arrival'})).status).toBe(409);expect(updates).toHaveLength(0);
+  });
+  it("prevents staff from calling a remote patient before arrival and allows reception to confirm it",async()=>{
+    mocks.staff.mockResolvedValue(true);const q={id:'ticket',status:'waiting',arrivedAt:null,visitDate:'2026-11-25',visitTime:'10:00',confirmedDate:'2026-11-25',confirmedTime:'10:00',appointmentStatus:'confirmed'};
+    reads.push([{}],[q],[q]);
+    expect((await request('/api/hospitals/'+clinic+'/queue/ticket/transition',{status:'called'})).status).toBe(409);expect(updates).toEqual([]);
+    reads.push([{}],[q],[q]);
+    expect((await request('/api/hospitals/'+clinic+'/queue/ticket/transition',{status:'arrived'})).status).toBe(200);expect(updates[0].arrivedAt).toBeTruthy();
   });
   it("hides cancelled and rescheduled tickets without exposing other patients", async () => {
     reads.push(
