@@ -1,0 +1,13 @@
+.clinic-desk-dialog{width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;text-align:left}
+.clinic-desk-dialog form,.clinic-desk-dialog [data-desk-body]{display:grid;gap:16px;min-width:0}
+.clinic-desk-dialog label{display:grid;gap:8px;min-width:0}
+.clinic-desk-dialog label.check-row{display:flex;align-items:flex-start;gap:12px}
+.clinic-desk-dialog .input{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+.clinic-desk-dialog h2{padding-right:40px;font-size:clamp(22px,4vw,28px)}
+.desk-card{border:1px solid var(--border,rgba(148,163,184,.3));border-radius:24px;padding:20px;margin:0 0 16px;background:var(--panel,rgba(148,163,184,.06));overflow-wrap:anywhere}
+.desk-card-heading{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.desk-card-heading h3{font-size:18px;margin:0}
+.desk-state{font-size:13px;border:1px solid var(--border,rgba(148,163,184,.3));border-radius:999px;padding:6px 12px}
+.desk-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:480px){.desk-form-grid{grid-template-columns:1fr}.desk-card{padding:16px}.clinic-desk-dialog .actions{display:grid;gap:12px}}
+@media(prefers-reduced-motion:reduce){.clinic-desk-dialog *{animation:none!important;transition:none!important}}

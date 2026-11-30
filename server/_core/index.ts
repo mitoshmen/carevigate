@@ -1,3 +1,4 @@
+import {registerClinicDesk} from "../clinicDesk";
 import {registerPublicRoutes} from '../publicRoutes';
 import {registerHospitalRoutes} from '../hospital';
 import {registerVisitCompanion} from '../visitCompanion';
@@ -67,6 +68,7 @@ async function startServer() {
   registerPublicRoutes(app);
   registerClinicFinderRoutes(app);
   registerAppointmentRoutes(app);
+  registerClinicDesk(app);
   registerHospitalRoutes(app);
   registerVisitCompanion(app);
   registerCareRoutes(app);

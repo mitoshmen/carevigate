@@ -1,0 +1,57 @@
+/** Isolated local fixtures only. Never reads production credentials or delivers messages. */
+import mysql from 'mysql2/promise';
+import {drizzle} from 'drizzle-orm/mysql2';
+import {migrate} from 'drizzle-orm/mysql2/migrator';
+import {randomUUID,createHash} from 'node:crypto';
+import express from 'express';
+import {createServer} from 'node:http';
+import assert from 'node:assert/strict';
+process.env.DATABASE_URL='mysql://root:clinical-local-test-only@127.0.0.1:13307/dental_clinical_test';
+process.env.DATABASE_CA_CERT='';process.env.DATABASE_CA_CERT_PATH='';process.env.NODE_ENV='test';
+const sql=await mysql.createConnection({host:'127.0.0.1',port:13307,user:'root',password:'clinical-local-test-only',database:'dental_clinical_test'});
+await migrate(drizzle(sql),{migrationsFolder:'./drizzle'});
+const {registerClinicDesk,registerClinicDeskOwner}=await import('../server/clinicDesk');
+const {registerClinicalRoutes}=await import('../server/clinicalWorkflow');
+const {notificationEventValid,appointmentSnapshot}=await import('../server/notifications');
+const manager=randomUUID(),patient=randomUUID(),clinic=randomUUID(),other=randomUUID(),appointment=randomUUID(),token=randomUUID();
+for(const id of [manager,patient]){
+ await sql.execute('INSERT INTO social_users(id,displayName) VALUES (?,?)',[id,'LOCAL-ONLY']);
+ await sql.execute("INSERT INTO social_profiles(userId,name,role,language) VALUES (?,?,'patient','ru')",[id,'LOCAL-ONLY']);
+}
+await sql.execute('INSERT INTO social_sessions(id,userId,tokenHash,expiresAt) VALUES (?,?,?,?)',[randomUUID(),manager,createHash('sha256').update(token).digest('hex'),new Date(Date.now()+3600000)]);
+for(const id of [clinic,other])await sql.execute('INSERT INTO booking_clinics(id,name,address,phone,agreementConfirmed,active) VALUES (?,?,?,?,true,true)',[id,'LOCAL-CLINIC','LOCAL-ADDRESS','+77000000000']);
+const date=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
+await sql.execute("INSERT INTO appointment_requests(id,userId,clinicId,clinicName,name,phone,requestedDate,requestedTime,status,consentAt) VALUES (?,?,?,?,?,?,?,'10:00','requested',NOW())",[appointment,patient,clinic,'LOCAL-CLINIC','LOCAL-PATIENT','+77000000000',date]);
+const app=express();app.use(express.json());registerClinicDesk(app);registerClinicalRoutes(app);
+registerClinicDeskOwner(app,r=>r.headers['x-local-owner']==='yes',(r,s)=>r.headers.origin===process.env.APP_PUBLIC_ORIGIN?true:(s.status(403).end(),false));
+const server=createServer(app);await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));
+const origin='http://127.0.0.1:'+(server.address() as any).port;process.env.APP_PUBLIC_ORIGIN="https://clinic-desk-test.invalid";
+const req=(path:string,method='GET',body?:unknown,owner=false)=>fetch(origin+path,{method,headers:{Origin:process.env.APP_PUBLIC_ORIGIN,Cookie:'dentalx_session='+token,'Content-Type':'application/json',...(owner?{'x-local-owner':'yes'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+const grant={userId:manager,clinicId:clinic,active:true,reason:'LOCAL AUTHORITY CHECK',authorityChecked:true};
+let success=false;
+try{
+ assert.equal((await req(`/api/clinic-desk/${clinic}/appointments`)).status,403);
+ assert.equal((await req('/api/owner/clinic-desk','PUT',grant)).status,401);
+ assert.equal((await req('/api/owner/clinic-desk','PUT',grant,true)).status,200);
+ const list=await (await req(`/api/clinic-desk/${clinic}/appointments`)).json();assert.equal(list.appointments.length,1);assert.equal(list.appointments[0].userId,undefined);
+ assert.equal((await req(`/api/clinic-desk/${other}/appointments`)).status,403);
+ assert.equal((await req(`/api/clinical/appointments/${appointment}`)).status,404);
+ assert.equal((await req(`/api/clinic-desk/${clinic}/appointments/${appointment}`,'PATCH',{status:'confirmed'})).status,200);
+ let [rows]=await sql.execute<any[]>('SELECT * FROM appointment_requests WHERE id=?',[appointment]);const confirmed=rows[0];
+ assert.equal(confirmed.status,'confirmed');assert.equal(confirmed.slotKey,`${clinic}:${date}:10:00`);
+ assert.equal(await notificationEventValid({id:randomUUID(),userId:patient,kind:'appointment',referenceId:appointment,snapshot:appointmentSnapshot(confirmed)} as any),true);
+ assert.equal((await req(`/api/clinic-desk/${clinic}/appointments/${appointment}`,'PATCH',{status:'confirmed'})).status,409);
+ const duplicate=randomUUID();await sql.execute("INSERT INTO appointment_requests(id,userId,clinicId,clinicName,name,phone,requestedDate,requestedTime,status,consentAt) VALUES (?,?,?,?,?,?,?,'10:00','requested',NOW())",[duplicate,patient,clinic,'LOCAL-CLINIC','LOCAL-PATIENT','+77000000000',date]);
+ assert.equal((await req(`/api/clinic-desk/${clinic}/appointments/${duplicate}`,'PATCH',{status:'confirmed'})).status,409);
+ const [audit]=await sql.execute<any[]>("SELECT * FROM clinic_desk_audit WHERE action='appointment:requested:confirmed' AND clinicId=?",[clinic]);assert.equal(audit.length,1,'failed transaction must not add audit');
+ assert.equal((await req(`/api/clinic-desk/${clinic}/appointments/${appointment}`,'PATCH',{status:'cancelled'})).status,200);
+ assert.equal(await notificationEventValid({id:randomUUID(),userId:patient,kind:'appointment',referenceId:appointment,snapshot:appointmentSnapshot(confirmed)} as any),false);
+ assert.equal((await req('/api/owner/clinic-desk','PUT',{...grant,active:false},true)).status,200);
+ assert.equal((await req(`/api/clinic-desk/${clinic}/appointments`)).status,403);
+ assert.equal((await req(`/api/clinic-desk/${clinic}/appointments/${duplicate}`,'PATCH',{status:'confirmed'})).status,403);
+ success=true;console.log('PASS: all migrations, real owner grants, cross-clinic isolation, no clinical access, transactional slot collision rollback, notification invalidation and revocation.');
+}catch(error){console.error(error);}
+finally{
+ await new Promise<void>(r=>server.close(()=>r()));await sql.execute('DELETE FROM booking_clinics WHERE id IN (?,?)',[clinic,other]).catch(()=>{});
+ await sql.execute('DELETE FROM appointment_requests WHERE userId=?',[patient]);await sql.execute('DELETE FROM booking_clinics WHERE id IN (?,?)',[clinic,other]);await sql.execute('DELETE FROM social_users WHERE id IN (?,?)',[manager,patient]);await sql.end();process.exit(success?0:1);
+}
