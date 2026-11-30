@@ -11,7 +11,7 @@ export function createUserDetector(local= inferenceReview,summary=researchSummar
   const d=summary();if(!d.available||d.userExperimentalEnabled!==true){res.status(503).json({error:'Экспериментальная разметка временно недоступна.'});return;}
   if(busy){res.set('Retry-After','10').status(429).json({error:'Дождитесь завершения текущей обработки.'});return;}
   busy=true;
-  try{const r=await local('/review/grid',parsed.data);if(r.status===200&&(r.data.clinicalValidation!==false||r.data.publicDeploymentApproved!==false))throw Error('invalid_research_flags');res.status(r.status).json(r.status===200?{...r.data,audience:'authenticated_experimental',disclaimer:'Экспериментальная разметка, не диагноз. Возможны ложные рамки и пропуски. Отсутствие меток не означает отсутствие проблемы. Не принимайте решения о здоровье по этому результату; покажите снимок стоматологу.'}:r.data);}
+  try{const r=await local('/review/grid',parsed.data);if(r.status===200&&(r.data.clinicalValidation!==false||r.data.publicDeploymentApproved!==false))throw Error('invalid_research_flags');res.status(r.status).json(r.status===200?{...r.data,audience:'authenticated_experimental',medicalReleaseReady:false,requiresClinicianReview:true,modelVersions:d.modelVersions||[],disclaimer:'Экспериментальная разметка, не диагноз. Возможны ложные рамки и пропуски. Отсутствие меток не означает отсутствие проблемы. Не принимайте решения о здоровье по этому результату; покажите снимок стоматологу.'}:r.data);}
   catch{res.status(503).json({error:'Не удалось выполнить экспериментальную разметку. Попробуйте позже.'});}
   finally{busy=false;}
 };}

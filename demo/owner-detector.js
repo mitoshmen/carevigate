@@ -15,6 +15,7 @@
     content.replaceChildren(el('p','Только техническое исследование на обезличенных панорамных снимках. Модель не проверена клинически. Ошибки и пропуски ожидаемы; не используйте результат для решений о здоровье.','notice'));
     if(!data.available){content.append(el('p','Веса ещё обучаются или не прошли техническую проверку.'));return;}
     const guide=el('a',user?'Ограничения и результаты проверки':'Отчёт об обучении и лицензиях');guide.href=data.additionalModels?.length?'/downloads/Dental-X-AI-implant-training.html':data.evaluationProtocol?'/downloads/Dental-X-AI-detector-expansion.html':'/downloads/Dental-X-AI-own-detector.html';guide.target='_blank';guide.rel='noopener';content.append(guide);const modelReview=el('a','Проверка GitHub-моделей и лицензий');modelReview.href='/downloads/Dental-X-AI-model-review.html';modelReview.target='_blank';modelReview.rel='noopener';if(!user)content.append(modelReview);
+    const latest=el('a','Последнее обучение и ограничения выпуска · 30.11.2026');latest.href='/downloads/Carevigate-xray-review.html';latest.target='_blank';latest.rel='noopener';content.append(latest);
     content.append(el('h4',user?'Автоматические метки на панорамном снимке':data.model));const test=data.heldOutTest?.classes?.suspected_caries;
     const missed=Number.isFinite(test?.fn)?test.fn:null,total=missed!==null&&Number.isFinite(test?.tp)?missed+test.tp:null;
     content.querySelector('.notice').textContent='Детекторы не проверены клинически.'+(total?' Детектор кариеса пропустил '+missed+' из '+total+' размеченных областей кариеса.':'')+' Это тест разработки, а не готовый анализ снимка. Не используйте результат для решений о здоровье.';
@@ -47,6 +48,7 @@
       if(result.clinicalValidation!==false||result.publicDeploymentApproved!==false)throw Error('Некорректный исследовательский ответ.');
       if(!Number.isFinite(result.width)||!Number.isFinite(result.height)||result.width<1||result.height<1)throw Error('Некорректный размер результата.');
       if(!Array.isArray(result.detections))throw Error('Сервер вернул некорректный результат модели.');
+      if(result.medicalReleaseReady===true)throw Error('Некорректный статус исследовательской модели.');
       const rows=result.detections.slice(0,60).filter(row=>Object.hasOwn(classes,row.label)&&supported.has(row.label)&&[row.x1,row.x2,row.y1,row.y2,row.conf].every(Number.isFinite)&&row.conf>=0&&row.conf<=1&&row.x1>=0&&row.y1>=0&&row.x2<=result.width&&row.y2<=result.height&&row.x2>row.x1&&row.y2>row.y1);
       if(result.detections.length&&!rows.length)throw Error('Сервер вернул метки, но интерфейс не смог их отобразить. Это ошибка совместимости, а не пустой результат модели.');
       const sx=canvas.width/result.width,sy=canvas.height/result.height;
@@ -73,6 +75,8 @@
        empty.append(el('h4','Результат: 0 меток'),el('p','На этом снимке модель не выделила ни одной области. Это не подтверждает отсутствие кариеса: модель может пропускать изменения. '+(supported.has('implant')?'Импланты и другие объекты тоже могут быть пропущены.':'Импланты эта версия не распознаёт.')));
        output.append(canvas,empty);status.textContent='Результат модели: 0 меток. Распознавание на этом снимке не подтверждено.';
       }
+      const versions=Array.isArray(result.modelVersions)?result.modelVersions.filter(v=>typeof v.sha256==='string'&&/^[a-f0-9]{64}$/.test(v.sha256)):[];
+      if(versions.length){const provenance=el('details',undefined,'od-metrics');provenance.append(el('summary','Версии моделей для проверки результата'));provenance.append(el('p','Снимок должен оценить стоматолог. Эти версии — исследовательские, без клинического допуска.','small'));for(const version of versions)provenance.append(el('p',String(version.architecture||'Модель')+' · SHA-256 '+version.sha256,'small'));output.append(provenance);}
      }catch(error){if(requestEpoch===epoch&&section.isConnected)status.textContent=error.name==='AbortError'?'Проверка отменена или превышено время ожидания.':error.message;}
      finally{clearTimeout(timer);bitmap?.close();if(requestEpoch===epoch)submit.disabled=false;}
     };

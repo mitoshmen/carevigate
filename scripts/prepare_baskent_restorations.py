@@ -15,15 +15,19 @@ def signature(im):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    for name in ['archive','prior-data','record','output']:p.add_argument('--'+name,type=Path,required=True)
+    for name in ['archive','record','output']:p.add_argument('--'+name,type=Path,required=True)
+    p.add_argument('--prior-data',type=Path);p.add_argument('--allow-unavailable-prior',action='store_true')
     a=p.parse_args()
+    if a.prior_data is None and not a.allow_unavailable_prior:p.error('prior-data required unless explicitly recorded as unavailable')
     if a.output.exists():p.error('output must be new')
     if hashlib.file_digest(a.archive.open('rb'),'sha256').hexdigest()!=SHA:raise ValueError('archive checksum mismatch')
     record=json.loads(a.record.read_text())
     if record['license']['name']!='CC BY 4.0':raise ValueError('unexpected primary licence')
-    prior=json.loads(a.prior_data.read_text());prior_signatures=[]
-    for row in prior['images']:
-        with Image.open(a.prior_data.parent/row['file']) as im:prior_signatures.append(signature(im))
+    prior_signatures=[]
+    if a.prior_data is not None:
+        prior=json.loads(a.prior_data.read_text())
+        for row in prior['images']:
+            with Image.open(a.prior_data.parent/row['file']) as im:prior_signatures.append(signature(im))
     rows=[];seen={};rejected=Counter();groups={}
     with ZipFile(a.archive) as z:
         if 'License: CC BY 4.0' not in z.read('README.dataset.txt').decode():raise ValueError('archive licence mismatch')
@@ -73,7 +77,7 @@ def main():
         seen[r['pixel_hash']]=r['boxes'];file='images/'+r['pixel_hash']+'.png';(a.output/file).write_bytes(r['encoded'])
         result.append({'file':file,'patient_group':hashlib.sha256(('Baskent-component:'+str(find(i))).encode()).hexdigest(),'split':r['split'],'boxes':r['boxes'],'source':'Baskent-v1'})
     rights={'commercial_training_permission':True,'evidence':'Primary figshare article 32846093 v1 CC BY 4.0 and archive README.dataset.txt CC BY 4.0','license':'CC-BY-4.0','license_url':'https://creativecommons.org/licenses/by/4.0/','source':'https://doi.org/10.6084/m9.figshare.32846093.v1','authors':[x['full_name'] for x in record['authors']],'archive_sha256':SHA,'changes':'Five actually supplied classes, resized to 320 square, metadata discarded, pseudonymous groups and conservative overlap exclusions; no source images redistributed'}
-    manifest={'schema':1,'classes':CLASSES,'rights':rights,'grouping_limitations':'Patient identifiers unavailable. Source-name and dHash grouping only reduce obvious leakage; they cannot prove patient independence. Source archive has five classes and 70/20/10 splits, differing from six-class abstract.','images':result}
-    (a.output/'manifest.json').write_text(json.dumps(manifest,indent=2));report={'images':len(result),'classes':CLASSES,'excluded':dict(rejected),'splits':{s:{'images':sum(r['split']==s for r in result),'boxes_per_class':{name:sum(b[0]==c for r in result if r['split']==s for b in r['boxes']) for c,name in enumerate(CLASSES)}} for s in ['train','validation','test']},'clinical_validation':False};(a.output/'preparation.json').write_text(json.dumps(report,indent=2));print(json.dumps(report))
+    manifest={'schema':1,'classes':CLASSES,'rights':rights,'grouping_limitations':'Patient identifiers unavailable. Source-name and dHash grouping only reduce obvious leakage; they cannot prove patient independence. Source archive has five classes and 70/20/10 splits, differing from six-class abstract.','prior_caries_overlap_checked':a.prior_data is not None,'images':result}
+    (a.output/'manifest.json').write_text(json.dumps(manifest,indent=2));report={'prior_caries_overlap_checked':a.prior_data is not None,'images':len(result),'classes':CLASSES,'excluded':dict(rejected),'splits':{s:{'images':sum(r['split']==s for r in result),'boxes_per_class':{name:sum(b[0]==c for r in result if r['split']==s for b in r['boxes']) for c,name in enumerate(CLASSES)}} for s in ['train','validation','test']},'clinical_validation':False};(a.output/'preparation.json').write_text(json.dumps(report,indent=2));print(json.dumps(report))
 
 if __name__=='__main__':main()

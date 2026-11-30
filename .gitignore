@@ -135,3 +135,7 @@ client/public/__manus__/version.json
 *.key
 
 !mobile-store/Dental-X-AI-mobile-source.zip
+
+# Local Python caches
+__pycache__/
+*.py[cod]

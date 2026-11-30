@@ -15,7 +15,7 @@ function restorationsSummary(){
     if(m.architecture!=='yolox-nano-restorations-v1'||JSON.stringify(m.classes)!==JSON.stringify(classes)||!previewAllowed(m))return undefined;
     if(m.input_size!==320||m.max_detections!==30||typeof m.confidence!=='number'||m.confidence<.001||m.confidence>1||typeof m.nms_iou!=='number'||m.nms_iou<0||m.nms_iou>1)return undefined;
     if(createHash('sha256').update(readFileSync(path.join(folder,'research.onnx'))).digest('hex')!==m.sha256)return undefined;
-    return {model:m.model,classes,source:m.source,heldOutTest:m.serving_held_out_test||m.held_out_test,trainingEpochs:m.training_epochs,userExperimentalEnabled:m.owner_research_preview_only===false&&m.deployment_mode==='authenticated_experimental'};
+    return {model:m.model,sha256:m.sha256,medicalReleaseReady:false,requiresClinicianReview:true,classes,source:m.source,heldOutTest:m.serving_held_out_test||m.held_out_test,trainingEpochs:m.training_epochs,userExperimentalEnabled:m.owner_research_preview_only===false&&m.deployment_mode==='authenticated_experimental'};
   }catch{return undefined;}
 }
 export function researchSummary(){
@@ -26,7 +26,7 @@ export function researchSummary(){
     if(!previewAllowed(m)||createHash('sha256').update(readFileSync(path.join(folder,'research.onnx'))).digest('hex')!==m.sha256)return {available:false};
     const restorations=restorationsSummary();
     return {available:true,userExperimentalEnabled:m.owner_research_preview_only===false&&m.deployment_mode==='authenticated_experimental'&&restorations?.userExperimentalEnabled===true,model:restorations?'YOLOX Nano · кариес, импланты и реставрации':m.model,clinicalValidation:false,publicDeploymentApproved:false,
-      classes:['suspected_caries',...(restorations?.classes||[])],additionalModels:restorations?[restorations]:[],source:m.source,heldOutTest:m.serving_held_out_test||m.held_out_test,trainingEpochs:m.training_epochs,
+      medicalReleaseReady:false,requiresClinicianReview:true,modelVersions:[{architecture:m.architecture,sha256:m.sha256,classes:m.classes},...(restorations?[{architecture:'yolox-nano-restorations-v1',sha256:restorations.sha256,classes:restorations.classes}]:[])],classes:['suspected_caries',...(restorations?.classes||[])],additionalModels:restorations?[restorations]:[],source:m.source,heldOutTest:m.serving_held_out_test||m.held_out_test,trainingEpochs:m.training_epochs,
       evaluationProtocol:m.data_expansion?'Смешанная выборка: DentalOPG уже использовался для сравнения версий; PanoraDent отложен от этого обучения. Независимость пациентов не подтверждена.':undefined};
   }catch{return {available:false};}
 }
@@ -44,9 +44,9 @@ export function registerOwnerDetector(app:Express,authorized:(r:Request)=>boolea
     const parsed=input.safeParse(req.body);
     if(!parsed.success){res.status(400).json({error:'Нужен панорамный снимок, согласие и подтверждение исследовательского режима.'});return;}
     if(busy){res.status(429).json({error:'Дождитесь завершения предыдущей проверки.'});return;}
-    if(!summary().available){res.status(503).json({error:'Исследовательская модель ещё не подготовлена.'});return;}
+    const info=summary();if(!info.available){res.status(503).json({error:'Исследовательская модель ещё не подготовлена.'});return;}
     busy=true;
-    try{const result=await local('/review/grid',parsed.data);res.status(result.status).json(result.data);}
+    try{const result=await local('/review/grid',parsed.data);res.status(result.status).json(result.status===200?{...result.data,medicalReleaseReady:false,requiresClinicianReview:true,modelVersions:info.modelVersions||[]}:result.data);}
     catch{res.status(503).json({error:'Исследовательская обработка временно недоступна.'});}
     finally{busy=false;}
   });

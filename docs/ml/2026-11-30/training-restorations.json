@@ -1,0 +1,216 @@
+{
+  "source_model_sha256": "4140759fe909088a33cc987c63f64d83c341a9f1a1a9132047d40ecf2541adcd",
+  "dataset_manifest_sha256": "e98255a985ec39a1bd4382c8623c6075d95c54ad988f43aa5dc9245466fb1b90",
+  "restoration_parity": {
+    "convolutions": 113,
+    "parity_inputs": 2,
+    "max_absolute_error": 0.283203125,
+    "batchnorm_frozen": true
+  },
+  "baseline": {
+    "confidence": 0.3,
+    "images": 333,
+    "classes": {
+      "crown": {
+        "tp": 1291,
+        "fp": 293,
+        "fn": 111,
+        "precision": 0.8150252525252525,
+        "recall": 0.920827389443652,
+        "f1": 0.8647019423978567
+      },
+      "filling": {
+        "tp": 869,
+        "fp": 346,
+        "fn": 704,
+        "precision": 0.7152263374485597,
+        "recall": 0.5524475524475524,
+        "f1": 0.6233859397417504
+      },
+      "impacted_wisdom_tooth": {
+        "tp": 116,
+        "fp": 36,
+        "fn": 39,
+        "precision": 0.7631578947368421,
+        "recall": 0.7483870967741936,
+        "f1": 0.755700325732899
+      },
+      "implant": {
+        "tp": 190,
+        "fp": 30,
+        "fn": 6,
+        "precision": 0.8636363636363636,
+        "recall": 0.9693877551020408,
+        "f1": 0.9134615384615384
+      },
+      "root_canal_treatment": {
+        "tp": 244,
+        "fp": 210,
+        "fn": 575,
+        "precision": 0.5374449339207048,
+        "recall": 0.2979242979242979,
+        "f1": 0.38334642576590733
+      }
+    },
+    "macro_f1": 0.7081192344199904,
+    "iou": 0.5,
+    "max_detections": 30
+  },
+  "classes": [
+    "crown",
+    "filling",
+    "impacted_wisdom_tooth",
+    "implant",
+    "root_canal_treatment"
+  ],
+  "training_images": 1167,
+  "validation_images": 333,
+  "data_rights": {
+    "commercial_training_permission": true,
+    "evidence": "Primary figshare article 32846093 v1 CC BY 4.0 and archive README.dataset.txt CC BY 4.0",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://doi.org/10.6084/m9.figshare.32846093.v1",
+    "authors": [
+      "Elifnur Erdemir Aytekin",
+      "İlker Kocaoğlu",
+      "Esma Ergüner",
+      "Ayşe Gülşahı",
+      "Seyyit Yiğit Aydoğanlı",
+      "Dilara Ceren Yenihançer"
+    ],
+    "archive_sha256": "c62325d93da2e9f2f841b482940c88e3ea2c591ce3ddac33de0eddbe3c68f642",
+    "changes": "Five actually supplied classes, resized to 320 square, metadata discarded, pseudonymous groups and conservative overlap exclusions; no source images redistributed"
+  },
+  "prior_caries_overlap_checked": false,
+  "patient_independence_confirmed": false,
+  "test_used_for_selection": false,
+  "clinical_validation": false,
+  "public_deployment_approved": false,
+  "epochs_requested": 2,
+  "learning_rate": 3e-05,
+  "seed": 20261130,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 4.130408984279305,
+      "validation": {
+        "confidence": 0.3,
+        "images": 333,
+        "classes": {
+          "crown": {
+            "tp": 1272,
+            "fp": 269,
+            "fn": 130,
+            "precision": 0.8254380272550292,
+            "recall": 0.9072753209700428,
+            "f1": 0.8644240570846076
+          },
+          "filling": {
+            "tp": 867,
+            "fp": 511,
+            "fn": 706,
+            "precision": 0.6291727140783745,
+            "recall": 0.551176096630642,
+            "f1": 0.5875974246018298
+          },
+          "impacted_wisdom_tooth": {
+            "tp": 122,
+            "fp": 50,
+            "fn": 33,
+            "precision": 0.7093023255813954,
+            "recall": 0.7870967741935484,
+            "f1": 0.746177370030581
+          },
+          "implant": {
+            "tp": 191,
+            "fp": 31,
+            "fn": 5,
+            "precision": 0.8603603603603603,
+            "recall": 0.9744897959183674,
+            "f1": 0.9138755980861244
+          },
+          "root_canal_treatment": {
+            "tp": 230,
+            "fp": 234,
+            "fn": 589,
+            "precision": 0.4956896551724138,
+            "recall": 0.28083028083028083,
+            "f1": 0.35853468433359315
+          }
+        },
+        "macro_f1": 0.6941218268273472,
+        "iou": 0.5,
+        "max_detections": 30
+      },
+      "elapsed_seconds": 111.0
+    },
+    {
+      "epoch": 2,
+      "train_loss": 3.9870269560731972,
+      "validation": {
+        "confidence": 0.2,
+        "images": 333,
+        "classes": {
+          "crown": {
+            "tp": 1280,
+            "fp": 367,
+            "fn": 122,
+            "precision": 0.777170613236187,
+            "recall": 0.912981455064194,
+            "f1": 0.8396195473925877
+          },
+          "filling": {
+            "tp": 823,
+            "fp": 377,
+            "fn": 750,
+            "precision": 0.6858333333333333,
+            "recall": 0.5232040686586141,
+            "f1": 0.5935809592499098
+          },
+          "impacted_wisdom_tooth": {
+            "tp": 106,
+            "fp": 36,
+            "fn": 49,
+            "precision": 0.7464788732394366,
+            "recall": 0.6838709677419355,
+            "f1": 0.7138047138047138
+          },
+          "implant": {
+            "tp": 189,
+            "fp": 34,
+            "fn": 7,
+            "precision": 0.8475336322869955,
+            "recall": 0.9642857142857143,
+            "f1": 0.9021479713603818
+          },
+          "root_canal_treatment": {
+            "tp": 224,
+            "fp": 227,
+            "fn": 595,
+            "precision": 0.49667405764966743,
+            "recall": 0.27350427350427353,
+            "f1": 0.352755905511811
+          }
+        },
+        "macro_f1": 0.6803818194638808,
+        "iou": 0.5,
+        "max_detections": 30
+      },
+      "elapsed_seconds": 214.3
+    }
+  ],
+  "improved_validation_macro_f1": false,
+  "best_macro_f1": 0.7081192344199904,
+  "elapsed_seconds": 214.3,
+  "environment": {
+    "python": "3.12.14",
+    "torch": "2.15.0+cpu",
+    "numpy": "2.5.4",
+    "Pillow": "13.0.0",
+    "gpu_used": false
+  },
+  "test_evaluated_this_run": false,
+  "reason_no_test": "No validation improvement; no candidate selected and incumbent weights unchanged.",
+  "production_files_modified": false
+}
