@@ -2,9 +2,10 @@
  'use strict';
  const image=document.getElementById('slide'),large=document.getElementById('large-slide'),counter=document.getElementById('counter'),previous=document.getElementById('previous'),next=document.getElementById('next'),status=document.getElementById('viewer-status');
  let slides=[],index=0,startX=null,startY=null,skipClickUntil=0;
+ const assetUrl=s=>s.src+'?v='+encodeURIComponent(s.revision||'1');
  function show(value){
   if(!slides.length)return;index=Math.max(0,Math.min(slides.length-1,value));
-  image.src=slides[index].src;image.alt=slides[index].title;large.href=slides[index].src;
+  image.src=assetUrl(slides[index]);image.alt=slides[index].title;large.href=assetUrl(slides[index]);
   counter.textContent=`${index+1} / ${slides.length}`;previous.disabled=index===0;next.disabled=index===slides.length-1;
   document.querySelectorAll('[data-slide-index]').forEach(b=>b.setAttribute('aria-current',String(Number(b.dataset.slideIndex)===index)));
   history.replaceState(null,'',`#slide-${index+1}`);status.textContent='';
@@ -19,7 +20,7 @@
  fetch('slides.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(data=>{
   if(!Array.isArray(data)||data.length!==16||!data.every(s=>/^slides\/\d{2}\.jpg$/.test(s.src)&&typeof s.title==='string'))throw Error();
   slides=data;const host=document.getElementById('thumbnails');
-  slides.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.dataset.slideIndex=String(i);b.setAttribute('aria-label',`Открыть слайд ${i+1}: ${s.title}`);const img=document.createElement('img');img.src=s.src;img.alt='';img.loading='lazy';img.width=320;img.height=180;const label=document.createElement('span');label.textContent=`${i+1}. ${s.title}`;b.append(img,label);b.onclick=()=>{show(i);document.querySelector('.viewer').scrollIntoView({block:'start'});};host.append(b);});
+  slides.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.dataset.slideIndex=String(i);b.setAttribute('aria-label',`Открыть слайд ${i+1}: ${s.title}`);const img=document.createElement('img');img.src=assetUrl(s);img.alt='';img.loading='lazy';img.width=320;img.height=180;const label=document.createElement('span');label.textContent=`${i+1}. ${s.title}`;b.append(img,label);b.onclick=()=>{show(i);document.querySelector('.viewer').scrollIntoView({block:'start'});};host.append(b);});
   const match=/^#slide-(\d+)$/.exec(location.hash);show(match?Number(match[1])-1:0);
  }).catch(()=>{status.textContent='Не удалось загрузить список слайдов. PDF и PowerPoint доступны по кнопкам выше.';});
 })();
