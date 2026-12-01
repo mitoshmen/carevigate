@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: dental-x-ai
+    name: carevigate
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile

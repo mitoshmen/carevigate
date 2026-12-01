@@ -1,5 +1,5 @@
 {
-  "name": "dentalx",
+  "name": "carevigate",
   "version": "1.0.0",
   "type": "module",
   "license": "MIT",
@@ -110,5 +110,6 @@
     "vite": "^7.3.8",
     "vitest": "^4.1.12"
   },
-  "packageManager": "pnpm@10.34.5"
+  "packageManager": "pnpm@10.34.5",
+  "description": "Carevigate — patient appointments, clinic workspaces, schedules and indoor navigation"
 }

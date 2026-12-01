@@ -1,10 +1,10 @@
-> **Проект уже опубликован:** [открыть Dental X AI](https://dentalx-ai-update.onrender.com/demo/). Для обычного использования создавать новый репозиторий или сервис не нужно. Инструкция ниже — для нового развёртывания. Текущий исходный код: [mitoshmen/dentalx-ai-update](https://github.com/mitoshmen/dentalx-ai-update). Актуальный обзор и команды: [README](README.md).
+> **Проект уже опубликован:** [открыть Carevigate](https://dentalx-ai-update.onrender.com/demo/). Для обычного использования создавать новый репозиторий или сервис не нужно. Инструкция ниже — для нового развёртывания. Текущий исходный код: [исходный код Carevigate](https://github.com/mitoshmen/dentalx-ai-update). Актуальный обзор и команды: [README](README.md).
 
 # Как загрузить проект в GitHub и Render
 
 ## 1. Распакуйте архив
 
-Распакуйте Dental-X-AI-GitHub-Render.zip. Откройте папку dental-x-ai: в ней должны лежать Dockerfile, package.json, render.yaml, README.md и папки demo, client, server, inference.
+Скачайте исходники Carevigate через GitHub → Code → Download ZIP и распакуйте архив. Откройте папку проекта: в ней должны лежать Dockerfile, package.json, render.yaml, README.md и папки demo, client, server, inference.
 
 Нельзя загрузить ZIP как один файл: Render должен видеть распакованный Dockerfile в корне репозитория.
 
@@ -12,7 +12,7 @@
 
 Удобнее использовать GitHub Desktop на компьютере — он корректно добавляет все файлы и подпапки:
 
-1. GitHub Desktop → File → Add local repository → выберите распакованную папку dental-x-ai.
+1. GitHub Desktop → File → Add local repository → выберите распакованную папку Carevigate.
 2. Если папка ещё не является репозиторием, нажмите Create a repository here. Убедитесь, что выбран именно корень с Dockerfile.
 3. Создайте первый commit и нажмите Publish repository. Можно оставить репозиторий приватным.
 4. Откройте репозиторий на GitHub: Dockerfile и package.json должны находиться сразу в корне, без лишней внешней папки.
@@ -21,9 +21,9 @@
 
     git init
     git add .
-    git commit -m "Prepare Dental X AI for Render"
+    git commit -m "Prepare Carevigate for Render"
     git branch -M main
-    git remote add origin https://github.com/ВАШ-ЛОГИН/dental-x-ai-web.git
+    git remote add origin https://github.com/ВАШ-ЛОГИН/carevigate.git
     git push -u origin main
 
 Не копируйте в репозиторий .env.local, .env.owner, ключи, пароли и данные локальной базы. В подготовленном архиве их нет. Шаблон .env.example безопасен и содержит пустые поля.
