@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  let dialog, clinics = [], ownerMode = false, epoch = 0, selected = "", filter = "requested", refreshEpoch = 0, currentSchedule = null;
+  let dialog, clinics = [], ownerMode = false, epoch = 0, selected = "", filter = "requested", refreshEpoch = 0, currentSchedule = null, deskView = "requests";
   const esc = x => String(x ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const states = { requested: "Ожидает подтверждения", confirmed: "Подтверждено", cancelled: "Отменено", completed: "Завершено" };
   async function api(path, method = "GET", body) {
@@ -42,26 +42,46 @@
       if (ownerMode) {
         const d = await api("/api/owner/clinic-desk");
         if (n !== epoch || !dialog.open) return;
-        host.innerHTML = ownerMarkup(d); bindOwner(host); return;
+        host.innerHTML = ownerMarkup(d); bindOwner(host); organizeOwner(host); return;
       }
       const d = await api("/api/clinic-desk");
       if (n !== epoch || !dialog.open) return;
       clinics = d.clinics;
       if (!clinics.length) { host.textContent = "Доступ не выдан или отозван. Обратитесь к владельцу Carevigate. Самостоятельный выбор роли не открывает кабинет клиники."; return; }
       selected = clinics.some(c => c.id === selected) ? selected : clinics[0].id;
-      const result = await api(`/api/clinic-desk/${encodeURIComponent(selected)}/appointments`);
-      const scheduleData = await api(`/api/clinic-desk/${encodeURIComponent(selected)}/schedule`);
-      currentSchedule = scheduleData.configuration || null;
+      const [result, scheduleData] = await Promise.all([
+        api(`/api/clinic-desk/${encodeURIComponent(selected)}/appointments`),
+        api(`/api/clinic-desk/${encodeURIComponent(selected)}/schedule`)
+      ]);
       if (n !== epoch || !dialog.open) return;
-      host.innerHTML = `<p>Заявки и контакты только вашей клиники. Снимки и медицинские документы здесь недоступны.</p><label>Организация<select class="input" data-desk-clinic>${clinics.map(c => `<option value="${esc(c.id)}" ${selected === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
-        <button type="button" class="button secondary" data-clinic-crm="${esc(selected)}">CRM · Клиенты и задачи</button><button type="button" class="button secondary" data-desk-schedule>Врачи, услуги и рабочие часы</button><div class="desk-kpis" aria-label="По последним 200 заявкам"><span>Новых: ${result.appointments.filter(a=>a.status==='requested').length}</span><span>Подтверждено: ${result.appointments.filter(a=>a.status==='confirmed').length}</span><span>Подтвердили приход: ${result.appointments.filter(a=>a.status==='confirmed'&&a.attendanceConfirmed).length}</span></div><label>Показать<select class="input" data-desk-filter>${[["requested", "Новые заявки"], ["confirmed", "Подтверждённые"], ["completed", "Завершённые"], ["cancelled", "Отменённые"], ["all", "Все записи"]].map(([v, t]) => `<option value="${v}" ${filter === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-        <p class="small">Показаны последние 200 заявок. Подтверждение и напоминание отправятся автоматически только при подключённом канале и согласии пациента. Статус записи сохраняется и без уведомлений.</p>${movesMarkup(result.reschedules)}<div data-desk-rows>${rowsMarkup(result.appointments)}</div>`;
-      host.querySelector("[data-desk-clinic]").onchange = e => { selected = e.target.value; status(""); load(); };
-      host.querySelector("[data-desk-filter]").onchange = e => {
-        filter = e.target.value; host.querySelector("[data-desk-rows]").innerHTML = rowsMarkup(result.appointments); bindRows(host);
-      };
+      currentSchedule = scheduleData.configuration || null;
+      const requested = result.appointments.filter(a=>a.status==='requested').length;
+      host.innerHTML = `<div class="clinic-workspace"><aside class="clinic-sidebar" aria-label="Разделы кабинета клиники"><p class="clinic-eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</p><label>Клиника<select class="input" data-desk-clinic>${clinics.map(c=>`<option value="${esc(c.id)}" ${selected===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><nav><button class="clinic-nav" data-desk-view="requests" aria-pressed="${deskView==='requests'}">Заявки и визиты <span>${requested}</span></button><button class="clinic-nav" data-clinic-crm="${esc(selected)}">CRM · Клиенты и задачи</button><button class="clinic-nav" data-desk-schedule>Врачи и расписание</button><button class="clinic-nav" data-desk-view="delivery" aria-pressed="${deskView==='delivery'}">Уведомления</button><button class="clinic-nav" data-desk-view="pilot" aria-pressed="${deskView==='pilot'}">Подготовка к пилоту</button></nav><p class="small">Только ваша организация. Доступ к снимкам и медицинским документам не выдаётся этим кабинетом.</p></aside><section class="clinic-main" data-desk-main></section></div>`;
+      host.querySelector('[data-desk-clinic]').onchange=e=>{selected=e.target.value;status('');load();};
       host.querySelector('[data-desk-schedule]').onclick=()=>window.CarevigateSchedule?.open(selected);
-      bindRows(host);
+      const renderView = async () => {
+        const main=host.querySelector('[data-desk-main]');
+        host.querySelectorAll('[data-desk-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.deskView===deskView)));
+        if(deskView==='delivery') {
+          main.innerHTML='<p class="clinic-eyebrow">ПОДКЛЮЧЕНИЯ</p><h3>Уведомления пациентам</h3><p>Проверяем настройки каналов…</p>';
+          try {
+            const d=await api('/api/notifications');
+            if(n!==epoch||!dialog.open||deskView!=='delivery')return;
+            const cfg=d.configured||{};
+            main.innerHTML=`<p class="clinic-eyebrow">ПОДКЛЮЧЕНИЯ</p><h3>Уведомления пациентам</h3><p>Подтверждение записи, изменения и напоминание за час используют выбранный пациентом канал.</p><div class="clinic-channel"><strong>Email · Resend</strong><span>${cfg.email?'Параметры заданы — нужна проверка доставки':'Не настроен'}</span><p>Владелец подключает купленный домен, DNS, адрес отправителя и серверный ключ. Затем проверяется доставка. Ключи сотрудникам не показываются.</p></div><div class="clinic-channel"><strong>Telegram</strong><span>${cfg.telegram?'Параметры заданы — нужна проверка доставки':'Не настроен'}</span><p>Нужны серверный токен бота, привязка Telegram пациентом и его согласие. Вход через Telegram сам по себе не включает напоминания.</p></div><p class="notice">Наличие настроек не гарантирует получение сообщения. До пилота проверяем отправку на тестовом аккаунте, перенос и отмену, а также работу обработчика без сна сервера.</p><p>Пока канал не проверен, менеджер согласует визит по телефону. Запись сохраняется независимо от доставки.</p>`;
+          } catch(e) { if(n===epoch&&dialog.open&&deskView==='delivery'){main.textContent='Не удалось проверить настройки. '+e.message;} }
+          return;
+        }
+        if(deskView==='pilot') {
+          main.innerHTML=`<p class="clinic-eyebrow">ПЕРВЫЙ ЗАПУСК</p><h3>Подготовка клиники к пилоту</h3><ol class="clinic-checklist"><li><strong>Согласовать условия.</strong> Ответственный сотрудник, сценарии, договор и основания обработки данных.</li><li><strong>Настроить кабинет.</strong> Контакты, врачи, услуги, часы и доступ менеджеров выдаёт владелец.</li><li><strong>Пройти тестовую запись.</strong> Заявка, контакт в CRM, подтверждение, перенос и отмена.</li><li><strong>Проверить выбранный канал.</strong> Подтверждение и напоминание на согласованном тестовом аккаунте.</li><li><strong>Начать небольшой пилот.</strong> Фиксировать время ответа, ошибки и замечания менеджера.</li></ol><div class="clinic-channel"><strong>Рентген-ИИ · отдельное исследование</strong><p>Модуль не готов к клиническому применению. Нужны законные данные, врачебная разметка, обучение, независимая проверка и определение регуляторных требований. Он не входит в организационный пилот.</p></div><p>Установка на компьютер не нужна: кабинет работает в браузере. Для показа не загружайте реальные снимки или базу пациентов.</p>`;
+          return;
+        }
+        main.innerHTML=`<p class="clinic-eyebrow">ЕЖЕДНЕВНАЯ РАБОТА</p><h3>Заявки и визиты</h3><p>Здесь согласуется время приёма. В CRM — контакт с пациентом, ответственный и задачи.</p><div class="desk-kpis" aria-label="По последним 200 заявкам"><span>Новых: ${requested}</span><span>Подтверждено: ${result.appointments.filter(a=>a.status==='confirmed').length}</span><span>Подтвердили приход: ${result.appointments.filter(a=>a.status==='confirmed'&&a.attendanceConfirmed).length}</span></div><label class="clinic-filter">Показать<select class="input" data-desk-filter>${[['requested','Новые заявки'],['confirmed','Подтверждённые'],['completed','Завершённые'],['cancelled','Отменённые'],['all','Все записи']].map(([v,t])=>`<option value="${v}" ${filter===v?'selected':''}>${t}</option>`).join('')}</select></label><p class="small">Последние 200 заявок. Отправку уведомлений проверяйте в отдельном разделе; статус записи сохраняется и без отправки.</p>${movesMarkup(result.reschedules)}<div data-desk-rows>${rowsMarkup(result.appointments)}</div>`;
+        main.querySelector('[data-desk-filter]').onchange=e=>{filter=e.target.value;main.querySelector('[data-desk-rows]').innerHTML=rowsMarkup(result.appointments);bindRows(main);};
+        bindRows(main);
+      };
+      host.querySelectorAll('[data-desk-view]').forEach(b=>b.onclick=()=>{deskView=b.dataset.deskView;renderView();});
+      await renderView();
     } catch (e) { if (n === epoch && dialog.open) host.textContent = e.message; }
   }
   async function change(button, path, method, body, message) {
@@ -110,14 +130,26 @@
         reason: "Доступ отозван владельцем", authorityChecked: true }, "Доступ отозван.");
     });
   }
+  function organizeOwner(host) {
+    const intro=document.createElement('p');intro.className='notice';intro.textContent='Вы управляете подключением и доступом. CRM открывается отдельной кнопкой в панели владельца; кабинет менеджера доступен только назначенным сотрудникам.';
+    const nodes=[...host.children];host.replaceChildren(intro);
+    let group=document.createElement('details');group.className='clinic-owner-group';group.open=true;
+    group.innerHTML='<summary>Назначить менеджера</summary>';host.append(group);
+    for(const node of nodes){
+      if(node.tagName==='H3'){group=document.createElement('details');group.className='clinic-owner-group';const summary=document.createElement('summary');summary.textContent=node.textContent;group.append(summary);host.append(group);}
+      else group.append(node);
+    }
+  }
   function open(owner = false) {
     if (dialog?.open) return;
     ownerMode = owner;
+    deskView = "requests";
     if (!dialog) {
       dialog = document.createElement("dialog"); dialog.id = "clinic-desk-dialog"; dialog.className = "account-dialog clinic-desk-dialog";
       document.body.append(dialog);
-      dialog.addEventListener("close", () => { if (dialog.open) return; epoch++; dialog.replaceChildren(); document.body.classList.remove("section-menu-open"); });
+      dialog.addEventListener("close", () => { if (dialog.open) return; epoch++; dialog.replaceChildren(); if (!document.querySelector("dialog[open]")) document.body.classList.remove("section-menu-open"); });
     }
+    dialog.classList.toggle("clinic-manager-workspace", !owner);
     dialog.innerHTML = `<button class="control account-close" aria-label="Закрыть">×</button><h2>${owner ? "Клиники · Доступ менеджеров" : "Кабинет клиники"}</h2><button class="text-button" data-desk-refresh>Обновить</button><p role="status" aria-live="polite" data-desk-status></p><div data-desk-body></div>`;
     dialog.querySelector(".account-close").onclick = () => dialog.close();
     dialog.querySelector("[data-desk-refresh]").onclick = () => { status(""); load(); };
@@ -132,22 +164,27 @@
     const target = profile || account;
     if (target && clinics.length && !target.querySelector("[data-desk-open]")) {
       const b = document.createElement("button"); b.type = "button"; b.className = "button secondary full"; b.dataset.deskOpen = "";
-      b.textContent = "Кабинет клиники · Заявки пациентов"; target.append(b);
+      b.textContent = "Кабинет клиники"; target.append(b);
+      const crm=document.createElement('button');crm.type='button';crm.className='button secondary full';crm.dataset.deskCrm='';crm.textContent='CRM клиники · Клиенты и задачи';target.append(crm);
     }
   }
   async function refreshAccess() {
     const n = ++refreshEpoch;
-    clinics = []; document.querySelectorAll("[data-desk-open]").forEach(b => b.remove());
+    clinics = []; document.querySelectorAll("[data-desk-open], [data-desk-crm]").forEach(b => b.remove());
     if (!window.DentalAccount?.current()?.profile) return;
     try { const d = await api("/api/clinic-desk"); if (n === refreshEpoch) { clinics = d.clinics; mount(); } } catch { /* No privileges are inferred from a local role. */ }
   }
   document.addEventListener("click", e => {
     if (e.target.closest("[data-desk-open]")) open();
+    if (e.target.closest('[data-desk-crm]') && clinics.length) {
+      if(clinics.length===1)window.CarevigateCrm?.open(clinics[0].id);
+      else open();
+    }
     if (e.target.closest("[data-desk-owner]")) open(true);
   });
   document.addEventListener('carevigate-schedule-updated',()=>{if(dialog?.open&&!ownerMode)load();});
   document.addEventListener("dental-account-profile", refreshAccess);
-  document.addEventListener("dental-account-logout", () => { refreshEpoch++; clinics = []; dialog?.close(); document.querySelectorAll("[data-desk-open]").forEach(b => b.remove()); });
+  document.addEventListener("dental-account-logout", () => { refreshEpoch++; clinics = []; dialog?.close(); document.querySelectorAll("[data-desk-open], [data-desk-crm]").forEach(b => b.remove()); });
   new MutationObserver(mount).observe(document.body, { childList: true, subtree: true });
   window.CarevigateClinicDesk = { open, refreshAccess };
   refreshAccess();
