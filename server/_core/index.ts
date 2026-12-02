@@ -83,6 +83,7 @@ async function startServer() {
   registerOAuthRoutes(app);
   app.use(
     "/api/trpc",
+    (req, res, next) => ['GET','HEAD','OPTIONS'].includes(req.method) ? next() : requireSameOrigin(req,res,next),
     createExpressMiddleware({
       router: appRouter,
       createContext,

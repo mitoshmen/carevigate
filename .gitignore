@@ -139,3 +139,11 @@ client/public/__manus__/version.json
 # Local Python caches
 __pycache__/
 *.py[cod]
+
+# Future integration credentials and database exports must never enter Git.
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.sql.gz
+*.dump

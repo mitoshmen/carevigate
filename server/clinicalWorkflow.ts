@@ -92,7 +92,8 @@ export async function verifiedStaff(
         eq(clinicalStaff.clinicId, clinicId),
         eq(clinicalStaff.status, "verified"),
         eq(socialProfiles.role,"doctor"),
-        eq(bookingClinics.agreementConfirmed, true)
+        eq(bookingClinics.agreementConfirmed, true),
+        eq(bookingClinics.active, true)
       )
     )
     .limit(1);

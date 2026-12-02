@@ -1,5 +1,17 @@
 import { randomBytes } from "node:crypto";
 import type { Request, Response, NextFunction } from "express";
+/** Extra application origins are server-owned exact HTTPS origins, never request hosts or wildcards. */
+export function isTrustedOrigin(origin: string | undefined, primary: string): boolean {
+  if (!origin || origin === 'null' || !primary) return false;
+  if (origin === primary) return true;
+  return (process.env.APP_TRUSTED_ORIGINS || '').split(',').slice(0,10).some(value => {
+    const entry=value.trim();
+    try {
+      const u=new URL(entry);
+      return u.protocol==='https:' && !u.username && !u.password && u.pathname==='/' && !u.search && !u.hash && !u.hostname.includes('*') && u.origin===entry && origin===entry;
+    } catch { return false; }
+  });
+}
 /** In-process protection. An upstream WAF is still needed for distributed/volumetric attacks. */
 export function createApiLimiter({
   limit = 180,
@@ -47,6 +59,10 @@ export function securityHeaders(
   production = process.env.NODE_ENV === "production"
 ) {
   return (req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/api' || req.path.startsWith('/api/')) {
+      // Applies before every route, including owner routes registered ahead of other middleware.
+      res.set({"Cache-Control":"no-store, private", "Pragma":"no-cache", "Expires":"0"});
+    }
     res.set({
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -88,7 +104,7 @@ export function blockPrivateFiles(
     return;
   }
   if (
-    /(?:^|\/)\.(?!well-known(?:\/|$))|(?:^|\/)(?:node_modules|server|drizzle|\.git)(?:\/|$)|(?:^|\/)(?:package(?:-lock)?\.json|pnpm-lock\.yaml|Dockerfile|docker-compose\.ya?ml)(?:$|\/)/i.test(
+    /(?:^|\/)\.(?!well-known(?:\/|$))|(?:^|\/)(?:node_modules|server|drizzle|\.git)(?:\/|$)|(?:^|\/)(?:package(?:-lock)?\.json|pnpm-lock\.yaml|Dockerfile|docker-compose\.ya?ml)(?:$|\/)|\.(?:map|sql|sqlite3?|db|pem|key|p12|pfx|bak|old|orig|swp)(?:$|\/)/i.test(
       path
     )
   ) {

@@ -1,8 +1,11 @@
+import {requireSameOrigin} from "./socialAuth";
+import {vi} from "vitest";
 import { registerPrivacyRoutes } from "./privacyRoutes";
 import { describe, it, expect } from "vitest";
 import express from "express";
 import { createServer } from "node:http";
 import {
+  isTrustedOrigin,
   createApiLimiter,
   createApiConcurrency,
   securityHeaders,
@@ -21,6 +24,44 @@ async function withApp(
   }
 }
 describe("application security controls", () => {
+  it("accepts only explicitly configured HTTPS aliases without trusting the request host",()=>{
+    vi.stubEnv('APP_TRUSTED_ORIGINS','https://carevigate.com,https://*.evil.test,http://insecure.test,https://bad.test/path,https://user:pass@credentials.test');
+    try {
+      const primary='https://old.example.test';
+      expect(isTrustedOrigin('https://carevigate.com',primary)).toBe(true);
+      for(const value of ['https://carevigate.com.evil.test','https://bad.test','https://credentials.test','http://insecure.test','null',undefined])expect(isTrustedOrigin(value,primary)).toBe(false);
+    } finally {vi.unstubAllEnvs();}
+  });
+  it("marks every API response private before route registration, including errors", async()=>{
+    const app=express();app.use(securityHeaders(true));
+    app.get('/api/owner/clinic-desk/crm',(_q,s)=>s.status(401).json({error:'login'}));
+    app.get('/api/health',(_q,s)=>s.json({ok:true}));
+    await withApp(app,async url=>{for(const p of ['/api/owner/clinic-desk/crm','/api/health']){
+      const r=await fetch(url+p);expect(r.headers.get('cache-control')).toContain('no-store');expect(r.headers.get('cache-control')).toContain('private');expect(r.headers.get('pragma')).toBe('no-cache');
+    }});
+  });
+  it("rejects an explicitly foreign Origin even with a trusted Referer", async()=>{
+    const app=express();app.post('/api/write',requireSameOrigin,(_q,s)=>s.json({ok:true}));
+    await withApp(app,async url=>{
+      vi.stubEnv('APP_PUBLIC_ORIGIN','https://carevigate.test');
+      try {
+        expect((await fetch(url+'/api/write',{method:'POST',headers:{Origin:'https://foreign.test',Referer:'https://carevigate.test/demo/','Sec-Fetch-Site':'same-origin'}})).status).toBe(403);
+        expect((await fetch(url+'/api/write',{method:'POST',headers:{Origin:'https://carevigate.test'}})).status).toBe(200);
+        expect((await fetch(url+'/api/write',{method:'POST',headers:{Origin:'null'}})).status).toBe(403);
+        vi.stubEnv('APP_TRUSTED_ORIGINS','https://carevigate.com');
+        expect((await fetch(url+'/api/write',{method:'POST',headers:{Origin:'https://carevigate.com'}})).status).toBe(200);
+        expect((await fetch(url+'/api/write',{method:'POST',headers:{Origin:'https://carevigate.com.evil.test'}})).status).toBe(403);
+      } finally {vi.unstubAllEnvs();}
+    });
+  });
+  it("bounds the IP table during a changing-address flood", async()=>{
+    let now=1000;const app=express();app.set('trust proxy',1);app.use(createApiLimiter({maxKeys:2,windowMs:10000,now:()=>now}));app.get('/',(_q,s)=>s.end('ok'));
+    await withApp(app,async url=>{
+      for(const ip of ['192.0.2.1','192.0.2.2'])expect((await fetch(url,{headers:{'X-Forwarded-For':ip}})).status).toBe(200);
+      expect((await fetch(url,{headers:{'X-Forwarded-For':'192.0.2.3'}})).status).toBe(429);
+      now+=11000;expect((await fetch(url,{headers:{'X-Forwarded-For':'192.0.2.3'}})).status).toBe(200);
+    });
+  });
   it("keeps account deletion executable with a request-specific nonce and Telegram narrowly allowed", async () => {
     const app = express();
     app.use(securityHeaders(true));
@@ -116,6 +157,12 @@ describe("application security controls", () => {
         "/server/index.ts",
         "/package.json",
         "/pnpm-lock.yaml",
+        "/assets/server.js.map",
+        "/backup.sql",
+        "/database.sqlite3",
+        "/private.pem",
+        "/site.key",
+        "/index.html.bak",
       ])
         expect((await fetch(url + p)).status).toBe(404);
       expect((await fetch(url + "/demo/app.js")).status).toBe(200);

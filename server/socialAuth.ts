@@ -1,3 +1,4 @@
+import { createApiLimiter, isTrustedOrigin } from './security';
 import {ownerPanelVisible} from './ownerVisibility';
 import {cleanAvatar} from './profileAvatar';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -39,7 +40,7 @@ const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const TELEGRAM_AUTH_URL = "https://oauth.telegram.org/auth";
 const TELEGRAM_TOKEN_URL = "https://oauth.telegram.org/token";
 const TELEGRAM_SDK_STATE_COOKIE = "dentalx_telegram_sdk_state";
-const rateBuckets = new Map<string, { count: number; resetsAt: number }>();
+const authLimiter = createApiLimiter({limit:60, windowMs:10*60*1000, maxKeys:10000});
 const PROVIDERS = new Set<Provider>(["google", "telegram"]);
 
 function sha256(value: string): string {
@@ -175,23 +176,7 @@ function getCookie(req: Request, name: string): string | undefined {
 }
 
 function applyAuthRateLimit(req: Request, res: Response, next: NextFunction): void {
-  const now = Date.now();
-  const key = req.ip || req.socket.remoteAddress || "unknown";
-  const existing = rateBuckets.get(key);
-  if (!existing || existing.resetsAt <= now) {
-    rateBuckets.set(key, { count: 1, resetsAt: now + 10 * 60 * 1000 });
-  } else if (existing.count >= 60) {
-    res.status(429).json({ error: "Слишком много запросов. Попробуйте позже." });
-    return;
-  } else {
-    existing.count += 1;
-  }
-  if (rateBuckets.size > 10_000) {
-    for (const [entry, bucket] of rateBuckets) {
-      if (bucket.resetsAt <= now) rateBuckets.delete(entry);
-    }
-  }
-  next();
+  authLimiter(req, res, next);
 }
 
 export function requireSameOrigin(req: Request, res: Response, next: NextFunction): void {
@@ -209,8 +194,8 @@ export function requireSameOrigin(req: Request, res: Response, next: NextFunctio
   } catch {
     // A missing or malformed Referer cannot authorize a state-changing request.
   }
-  const verifiedSameOriginFetch = req.get("sec-fetch-site") === "same-origin" && refererOrigin === expected;
-  if (origin !== expected && !verifiedSameOriginFetch) {
+  const verifiedSameOriginFetch = req.get("sec-fetch-site") === "same-origin" && isTrustedOrigin(refererOrigin, expected);
+  if (origin !== undefined ? !isTrustedOrigin(origin, expected) : !verifiedSameOriginFetch) {
     res.status(403).json({ error: "Запрос с другого сайта отклонён." });
     return;
   }

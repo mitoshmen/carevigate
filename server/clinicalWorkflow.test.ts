@@ -137,6 +137,9 @@ describe("Clinic verified access and patient sharing", () => {
     expect(params()[1]).toContain("account-A");
     expect(params()[1]).toContain(clinic);
     expect(params()[1]).toContain("verified");
+    const membershipQuery=new MySqlDialect().sqlToQuery(conditions[1]);
+    expect(membershipQuery.sql).toContain('`booking_clinics`.`active`');
+    expect(membershipQuery.params.slice(-2)).toEqual([true,true]);
     expect(writes).toHaveLength(0);
   });
   it("requires a separate active patient grant beyond verified staff membership", async () => {
