@@ -8,14 +8,14 @@
   if(slug==='facilities')return {route:'dentists'};
   if(slug==='appointments'||slug==='booking')return {route:'booking'};
   if(slug==='care'||slug==='preparation')return {route:'visits'};
-  if(location.pathname.startsWith('/demo/')&&aliases[slug])return {route:'hospitals',tab:aliases[slug]};
-  if(location.pathname.startsWith('/demo/')&&sections.includes(slug))return {route:slug};
+  if((/^\/(?:demo\/)?[^/]+\/?$/.test(location.pathname))&&aliases[slug])return {route:'hospitals',tab:aliases[slug]};
+  if((/^\/(?:demo\/)?[^/]+\/?$/.test(location.pathname))&&sections.includes(slug))return {route:slug};
   const hash=location.hash.slice(1),view=new URLSearchParams(location.search).get('view');if(hash==='hospitals'&&view==='visit')return {route:'booking'};if(hash==='hospitals'&&view==='prepare')return {route:'visits'};return {route:sections.includes(hash)?hash:'home',tab:new URLSearchParams(location.search).get('view')||undefined};
  }
  function href(route,tab){
   if(route==='care')route='visits';
   const name=route==='dentists'?'facilities':route==='hospitals'?(Object.keys(aliases).find(k=>aliases[k]===tab)||'navigation'):route;
-  return standalone()?'#'+route:(name==='home'?'/demo/':'/demo/'+name);
+  return standalone()?'#'+route:(name==='home'?'/':'/'+name);
  }
  function write(route,tab,replace=false,query){
   if(!sections.includes(route))return;

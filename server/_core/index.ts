@@ -62,9 +62,6 @@ async function startServer() {
   app.get('/download/dental-x.html', (_req, res) => {
     res.download(path.resolve(process.cwd(), process.env.NODE_ENV === 'production' ? 'dist/public/downloads/Dental-X.html' : 'client/public/downloads/Dental-X.html'), 'Dental-X.html');
   });
-  if (process.env.DENTAL_HOME_PATH === '/demo/') {
-    app.get('/', (req, res) => res.redirect(302, '/demo/' + (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '')));
-  }
   registerPublicRoutes(app);
   registerClinicFinderRoutes(app);
   registerAppointmentRoutes(app);

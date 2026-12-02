@@ -322,7 +322,7 @@
         output("Сначала сохраните эту точку в опубликованной схеме.");
         return;
       }
-      const url = new URL("/demo/", location.origin);
+      const url = new URL("/", location.origin);
       url.searchParams.set("hospital", clinicId);
       url.searchParams.set("from", id);
       url.hash = "hospitals";

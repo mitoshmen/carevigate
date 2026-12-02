@@ -14,6 +14,6 @@
    const button=document.createElement('button');button.type='button';button.className='button';button.textContent='Обновить интерфейс';button.onclick=()=>location.reload();
    notice.append(text,button);document.body.append(notice);
   });
-  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(registration=>registration.update()).catch(() => {});
+  navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).then(registration=>registration.update()).catch(() => {});
  }
 })();
