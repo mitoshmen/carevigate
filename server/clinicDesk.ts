@@ -9,13 +9,8 @@ import { loadClinicSchedule, scheduleAssignment, scheduleInput, attendanceCurren
 
 // Operational access is independent of the self-selected patient/doctor role.
 // It never grants access to clinical plans, images, grants or medical documents.
-async function membership(d: any, userId: string, clinicId: string, lock = false) {
-  const q = d.select({ id: clinicManagers.id }).from(clinicManagers)
-    .innerJoin(bookingClinics, eq(clinicManagers.clinicId, bookingClinics.id))
-    .where(and(eq(clinicManagers.userId, userId), eq(clinicManagers.clinicId, clinicId),
-      eq(clinicManagers.active, true), eq(bookingClinics.active, true), eq(bookingClinics.agreementConfirmed, true))).limit(1);
-  return (await (lock ? q.for("update") : q))[0];
-}
+import { verifiedClinicManager as membership } from "./clinicAccess";
+import { registerClinicCrm } from "./clinicCrm";
 const bookingFields = {
   id: appointmentRequests.id, name: appointmentRequests.name, phone: appointmentRequests.phone,
   status: appointmentRequests.status, requestedDate: appointmentRequests.requestedDate,
@@ -107,6 +102,7 @@ export function registerClinicDesk(app: Express) {
     s.status(result.code).json(result.error ? { error: result.error } : { ok: true });
   }));
   registerScheduleRoutes(app,'/api/clinic-desk',false);
+  registerClinicCrm(app,'/api/clinic-desk');
 }
 
 function registerScheduleRoutes(app:Express,prefix:string,isOwner:boolean,ownerMiddleware?:any){
@@ -144,6 +140,7 @@ export function registerClinicDeskOwner(app: Express, authorized: (r: Request) =
     if (!authorized(r)) { s.status(401).json({ error: "Войдите в панель владельца." }); return; } n();
   };
   registerScheduleRoutes(app,'/api/owner/clinic-desk',true,owner);
+  registerClinicCrm(app,'/api/owner/clinic-desk',owner);
   app.get("/api/owner/clinic-desk", owner, guard(async (_r, s) => {
     const d = await db();
     s.json({ clinics: await d.select({ id: bookingClinics.id, name: bookingClinics.name }).from(bookingClinics)

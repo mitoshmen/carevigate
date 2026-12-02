@@ -113,6 +113,13 @@
       "when": 1796050000000,
       "tag": "0015_clinic_schedules",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "5",
+      "when": 1796220000000,
+      "tag": "0016_clinic_crm",
+      "breakpoints": true
     }
   ]
 }

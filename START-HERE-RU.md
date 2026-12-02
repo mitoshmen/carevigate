@@ -1,4 +1,4 @@
-> **Проект уже опубликован:** [открыть Carevigate](https://dentalx-ai-update.onrender.com/demo/). Для обычного использования создавать новый репозиторий или сервис не нужно. Инструкция ниже — для нового развёртывания. Текущий исходный код: [исходный код Carevigate](https://github.com/mitoshmen/dentalx-ai-update). Актуальный обзор и команды: [README](README.md).
+> **Проект уже опубликован:** [открыть Carevigate](https://dentalx-ai-update.onrender.com/demo/). Для обычного использования создавать новый репозиторий или сервис не нужно. Инструкция ниже — для нового развёртывания. Текущий исходный код: [исходный код Carevigate](https://github.com/mitoshmen/carevigate). Актуальный обзор и команды: [README](README.md).
 
 # Как загрузить проект в GitHub и Render
 
