@@ -354,6 +354,7 @@ export function createImageReviewer(deps: Partial<Dependencies> = {}) {
 }
 export function researchXrayEnabled() {
   return (
+    process.env.PATIENT_XRAY_YOLO_ENABLED === "true" &&
     process.env.XRAY_RESEARCH_ENABLED === "true" &&
     process.env.PAYMENTS_ENABLED !== "true" &&
     existsSync(path.resolve("inference/best.onnx"))

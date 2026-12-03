@@ -114,6 +114,7 @@ describe("Image review privacy and method boundaries", () => {
   it("does not send research YOLO images to Google and disables that mode for payments", async () => {
     vi.stubEnv("XRAY_RESEARCH_ENABLED", "true");
     vi.stubEnv("PAYMENTS_ENABLED", "false");
+    vi.stubEnv("PATIENT_XRAY_YOLO_ENABLED", "true");
     local.mockResolvedValue({
       status: 200,
       data: { detections: [], width: 320, height: 240 },
