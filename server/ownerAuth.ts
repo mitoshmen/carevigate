@@ -1,3 +1,4 @@
+import {restrictOwnerAccount} from './ownerAccount';
 import {registerClinicDeskOwner} from "./clinicDesk";
 import {registerOwnerDetector} from './ownerDetector';
 import {registerHospitalOwner} from './hospital';
@@ -20,13 +21,14 @@ async function matches(value:unknown, encoded:string|undefined){
  return timingSafeEqual(await scryptAsync(value,parts[0],32) as Buffer,Buffer.from(parts[1],'hex'));
 }
 export function registerOwnerRoutes(app:Express){
- const sessions=new Map<string,number>(), attempts=new Map<string,{count:number;until:number}>();
+ const sessions=new Map<string,{expiresAt:number;userId:string}>(), requests=new WeakMap<Request,string>(), attempts=new Map<string,{count:number;until:number}>();
  let activeLogins=0,globalAttempts={count:0,until:0};
  const configured=()=>Boolean(process.env.OWNER_EMAIL&&process.env.OWNER_PASSWORD_HASH&&process.env.OWNER_PIN_HASH);
  const cookie='dentalx_owner';
  const options=()=>({httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict' as const,path:'/api/owner',maxAge:30*60*1000});
  const token=(req:Request)=>req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'';
- const authorized=(req:Request)=>{const key=digest(token(req)),expiry=sessions.get(key)||0;if(expiry<=Date.now()){sessions.delete(key);return false;}return true;};
+ const authorized=(req:Request)=>{const key=digest(token(req)),session=sessions.get(key);if(!session||session.expiresAt<=Date.now()){sessions.delete(key);return false;}return session.userId===requests.get(req);};
+ restrictOwnerAccount(app,requests);
  function sameOrigin(req:Request,res:Response){let expected='';try{expected=new URL(process.env.APP_PUBLIC_ORIGIN||'').origin;}catch{}if(!expected||!isTrustedOrigin(req.headers.origin,expected)){res.status(403).json({error:'Запрос должен поступить с адреса сайта.'});return false;}return true;}
  registerClinicDeskOwner(app,authorized,sameOrigin);
  app.use('/api/owner',(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
@@ -42,7 +44,7 @@ export function registerOwnerRoutes(app:Express){
  app.post('/api/owner/login',async(req,res)=>{
   if(!sameOrigin(req,res))return;
   if(!configured()){res.status(503).json({error:'Доступ владельца ещё не настроен на сервере.'});return;}
-  const now=Date.now();for(const [key,value]of attempts)if(value.until<=now)attempts.delete(key);for(const[key,expiry]of sessions)if(expiry<=now)sessions.delete(key);
+  const now=Date.now();for(const [key,value]of attempts)if(value.until<=now)attempts.delete(key);for(const[key,session]of sessions)if(session.expiresAt<=now)sessions.delete(key);
   const ip=req.ip||'unknown',bucket=attempts.get(ip)||{count:0,until:now+15*60*1000};
   if(bucket.count>=5){res.set('Retry-After',String(Math.ceil((bucket.until-now)/1000))).status(429).json({error:'Слишком много попыток. Повторите через 15 минут.'});return;}
   if(globalAttempts.until<=now)globalAttempts={count:0,until:now+15*60*1000};
@@ -53,7 +55,7 @@ export function registerOwnerRoutes(app:Express){
   const password=await matches(req.body?.password,process.env.OWNER_PASSWORD_HASH),pin=await matches(req.body?.pin,process.env.OWNER_PIN_HASH);
   const email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';const expected=(process.env.OWNER_EMAIL||'').trim().toLowerCase();const emailOk=Boolean(expected)&&email.length<=254&&digest(email)===digest(expected);
   if(!password||!pin||!emailOk){res.status(401).json({error:'Неверный email, пароль или PIN.'});return;}
-  sessions.delete(digest(token(req)));attempts.delete(ip);const value=randomBytes(32).toString('base64url');sessions.set(digest(value),now+30*60*1000);res.cookie(cookie,value,options()).json({authenticated:true});
+  sessions.delete(digest(token(req)));attempts.delete(ip);const value=randomBytes(32).toString('base64url');sessions.set(digest(value),{expiresAt:now+30*60*1000,userId:requests.get(req)!});res.cookie(cookie,value,options()).json({authenticated:true});
   } catch { res.status(503).json({error:'Вход временно недоступен.'}); } finally { activeLogins--; }
  });
  app.get('/api/owner/status',async(req,res)=>{if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}try{res.json({databaseConfigured:Boolean(process.env.DATABASE_URL),geminiConfigured:await aiConfigured(),publicOriginConfigured:Boolean(process.env.APP_PUBLIC_ORIGIN),sessionMinutes:30});}catch{res.status(503).json({error:'Не удалось проверить настройки ИИ.'});};});

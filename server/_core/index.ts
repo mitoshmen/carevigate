@@ -4,7 +4,7 @@ import {registerHospitalRoutes} from '../hospital';
 import {registerVisitCompanion} from '../visitCompanion';
 import {userDetector,userDetectorConfig,userDetectorEnabled} from '../userDetector';
 import{registerFamilySchedule}from'../familySchedule';
-import {createApiLimiter,createApiConcurrency,securityHeaders,blockPrivateFiles} from '../security';
+import {createApiLimiter,createApiConcurrency,securityHeaders,blockPrivateFiles,canonicalPublicHost} from '../security';
 import {registerLifePlan} from '../lifePlan';
 import {registerSmileRoutes} from '../smile';
 import {registerClinicalRoutes} from '../clinicalWorkflow';
@@ -39,6 +39,7 @@ async function startServer() {
   if(process.env.NODE_ENV==='production')app.set('trust proxy',1);
   app.use(securityHeaders());
   app.use(blockPrivateFiles);
+  app.use(canonicalPublicHost);
   app.use('/api',createApiLimiter(),createApiConcurrency());
   app.use('/download',createApiLimiter({limit:20}));
   app.post("/api/dental/chat", requireSameOrigin, requirePatientAI, express.json({limit:"192kb"}), patientChat);

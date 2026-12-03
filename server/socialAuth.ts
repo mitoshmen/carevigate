@@ -81,6 +81,7 @@ function publicOrigin(): string {
 
 function telegramWidgetReady(){return /^\d+:[A-Za-z0-9_-]+$/.test(process.env.TELEGRAM_BOT_TOKEN||'')&&/^[A-Za-z0-9_]{5,32}$/.test(process.env.TELEGRAM_BOT_USERNAME||'');}
 function providerReady(provider: Provider): boolean {
+  if(provider==='telegram' && process.env.TELEGRAM_LOGIN_ENABLED==='false')return false;
   if (!process.env.DATABASE_URL?.trim() || !process.env.APP_PUBLIC_ORIGIN?.trim()) return false;
   let origin: URL;
   try { origin = new URL(publicOrigin()); } catch { return false; }
@@ -546,6 +547,7 @@ export function registerSocialAuthRoutes(app: Express): void {
       const db = await getDb();
       if (token && db) await db.delete(socialSessions).where(eq(socialSessions.tokenHash, sha256(token)));
       clearSessionCookie(res);
+      res.clearCookie('dentalx_owner',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/api/owner'});
       res.set("Cache-Control", "no-store").json({ ok: true });
     } catch {
       res.status(503).json({ error: "Не удалось завершить сессию." });
@@ -738,6 +740,7 @@ export function registerSocialAuthRoutes(app: Express): void {
       return;
     }
     try {
+      if(process.env.NODE_ENV==='production' && req.hostname!==new URL(publicOrigin()).hostname){res.redirect(303,publicOrigin()+req.originalUrl);return;}
       publicOrigin();
       let userId: string | null = null;
       let sessionId: string | null = null;

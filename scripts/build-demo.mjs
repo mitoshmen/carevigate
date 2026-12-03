@@ -94,3 +94,10 @@ if(fs.existsSync(xrayReview)){
  const text=fs.readFileSync(xrayReview,'utf8').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
  fs.writeFileSync(path.join(downloads,'Carevigate-xray-review.html'),'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Carevigate — обучение рентген-модели</title><style>body{max-width:940px;margin:auto;padding:24px;font:16px/1.65 system-ui;background:#f4f7fc;color:#18324f}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}a{color:#165fbe}</style><a href="/demo/">Carevigate</a><pre>'+text+'</pre></html>');
 }
+
+// Keep historical download URLs while presenting the current product name in generated guides.
+for(const name of fs.readdirSync(downloads)){
+ if(!name.endsWith('.html'))continue;const file=path.join(downloads,name);
+ const content=fs.readFileSync(file,'utf8');const branded=content.replaceAll('DENTAL X AI','CAREVIGATE').replaceAll('Dental X AI','Carevigate').replaceAll('Dental-X AI','Carevigate');
+ if(branded!==content)fs.writeFileSync(file,branded);
+}

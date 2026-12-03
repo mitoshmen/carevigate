@@ -2,13 +2,29 @@ import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import express from 'express';
 import {createServer,type Server} from 'node:http';
 import {randomBytes,scryptSync} from 'node:crypto';
+const mocks=vi.hoisted(()=>({session:vi.fn(),db:vi.fn()}));
+vi.mock('./socialAuth',async original=>({...await original<typeof import('./socialAuth')>(),getSession:mocks.session}));
+vi.mock('./db',()=>({getDb:mocks.db}));
+vi.mock('./aiSettings',async original=>({...await original<typeof import('./aiSettings')>(),aiConfigured:vi.fn(async()=>true),saveAIKey:vi.fn()}));
+let identityOwner=true;
 import {registerOwnerRoutes} from './ownerAuth';
 const hash=(value:string)=>{const salt=randomBytes(16).toString('hex');return salt+':'+scryptSync(value,salt,32).toString('hex');};
 let server:Server,origin:string,app:express.Express;
-beforeEach(async()=>{vi.stubEnv('OWNER_PASSWORD_HASH',hash('test-secret'));vi.stubEnv('OWNER_PIN_HASH',hash('1234'));vi.stubEnv('NODE_ENV','test');vi.stubEnv('OWNER_EMAIL','owner@example.test');vi.stubEnv('GEMINI_API_KEY','test-only');app=express();app.use(express.json());registerOwnerRoutes(app);server=createServer(app);await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+((server.address() as {port:number}).port);vi.stubEnv('APP_PUBLIC_ORIGIN',origin);});
+beforeEach(async()=>{identityOwner=true;mocks.session.mockResolvedValue({userId:'owner-A'});mocks.db.mockResolvedValue({select:()=>({from:()=>({where:async()=>[{provider:'google',email:identityOwner?'owner@example.test':'other@example.test',emailVerified:true}]})})});vi.stubEnv('OWNER_PASSWORD_HASH',hash('test-secret'));vi.stubEnv('OWNER_PIN_HASH',hash('1234'));vi.stubEnv('NODE_ENV','test');vi.stubEnv('OWNER_EMAIL','owner@example.test');vi.stubEnv('GEMINI_API_KEY','test-only');app=express();app.use(express.json());registerOwnerRoutes(app);server=createServer(app);await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+((server.address() as {port:number}).port);vi.stubEnv('APP_PUBLIC_ORIGIN',origin);});
 afterEach(async()=>{await new Promise<void>((r,j)=>server.close(e=>e?j(e):r()));vi.unstubAllEnvs();});
 const login=(password='test-secret',pin='1234',source=origin)=>fetch(origin+'/api/owner/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:source},body:JSON.stringify({email:'owner@example.test',password,pin})});
 describe('Owner server authentication',()=>{
+ it('requires the actual verified Google account even with correct password fields',async()=>{
+  identityOwner=false;expect((await login()).status).toBe(403);
+  mocks.session.mockResolvedValue(null);expect((await login()).status).toBe(403);
+  expect(await (await fetch(origin+'/api/owner/session')).json()).toMatchObject({authenticated:false});
+ });
+ it('binds an owner cookie to its authenticated social account',async()=>{
+  const r=await login();const cookie=r.headers.get('set-cookie')!.split(';')[0];
+  mocks.session.mockResolvedValue({userId:'different-account'});
+  expect((await fetch(origin+'/api/owner/status',{headers:{Cookie:cookie}})).status).toBe(401);
+  identityOwner=false;expect((await fetch(origin+'/api/owner/status',{headers:{Cookie:cookie}})).status).toBe(403);
+ });
  it('bounds password verification during concurrent requests',async()=>{
   const responses=await Promise.all([login(),login(),login()]);
   expect(responses.map(r=>r.status).sort()).toEqual([200,200,429]);

@@ -2,6 +2,10 @@
  'use strict';
  // Keep the existing key so upgrading the demo does not discard saved plans.
  const KEY='dentalx_demo_v1';
+ let accountScope=null;
+ const online=()=>typeof location!=='undefined'&&/^https?:$/.test(location.protocol)&&!window.DENTALX_DEMO_SINGLE_FILE;
+ const storageKey=()=>!online()?KEY:KEY+(accountScope?':account:'+accountScope:':guest');
+ function scope(id){if(id!==null&&(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id)))throw Error('invalid_account_scope');if(id===accountScope)return false;accountScope=id;mode='persistent';issue=null;return true;}
  const LANGS=['ru','en','kk'],THEMES=['dark','light'],ROUTES=['care','about','hospitals','terms','privacy','copyright','home','services','life','family','cases','plan','help','product','settings','profile','dentists','billing','booking','visits','clinic'];
  const AVATARS=Object.freeze(['blue','mint','violet','amber']);
  const MAX_PHOTO_LENGTH=120000;
@@ -36,11 +40,11 @@
   if(record(s)&&s.version===4)s={...s,version:5,journey:journeyDefaults()};
   return s;
  }
- function load(){try{const raw=localStorage.getItem(KEY);if(raw===null)return fresh();const s=migrate(JSON.parse(raw));if(!valid(s)){mode='corrupt';issue='corrupt';return fresh();}return clone(s);}catch(e){if(e instanceof SyntaxError){mode='corrupt';issue='corrupt';}else{mode='memory';issue='storage';}return fresh();}}
- function save(s){if(!valid(s))throw new Error('Invalid demo state');if(mode!=='persistent')return false;try{localStorage.setItem(KEY,JSON.stringify(s));return true;}catch{mode='memory';issue='storage';return false;}}
- function clear(){try{localStorage.removeItem(KEY);mode='persistent';issue=null;return true;}catch{mode='memory';issue='delete';return false;}}
+ function load(){try{const raw=localStorage.getItem(storageKey());if(raw===null)return fresh();const s=migrate(JSON.parse(raw));if(!valid(s)){mode='corrupt';issue='corrupt';return fresh();}return clone(s);}catch(e){if(e instanceof SyntaxError){mode='corrupt';issue='corrupt';}else{mode='memory';issue='storage';}return fresh();}}
+ function save(s){if(!valid(s))throw new Error('Invalid demo state');if(mode!=='persistent')return false;try{localStorage.setItem(storageKey(),JSON.stringify(s));return true;}catch{mode='memory';issue='storage';return false;}}
+ function clear(){try{localStorage.removeItem(storageKey());mode='persistent';issue=null;return true;}catch{mode='memory';issue='delete';return false;}}
  function memory(){mode='memory';issue='storage';}
  function makeCase(id,scenario=0){return{id,scenario,reviewed:false,custom:false,notes:'',patientNotes:'',questions:[],checklist:[false,false,false,false],answers:[null,null,null],appointment:'',annotations:[]};}
  function seed(){return[makeCase('DX-001',0),makeCase('DX-002',1),makeCase('DX-003',2)];}
- window.DentalDemoStore=Object.freeze({KEY,fresh,load,save,clear,useMemory:memory,valid,validCase,validDate:date,profileDefaults,validProfile,validPhoto,MAX_PHOTO_LENGTH,AVATARS,billingDefaults,validBilling,journeyDefaults,validJourney,validDoctor,VISIT_TIMES,seed,makeCase,status:()=>({mode,issue})});
+ window.DentalDemoStore=Object.freeze({KEY,scope,storageKey,fresh,load,save,clear,useMemory:memory,valid,validCase,validDate:date,profileDefaults,validProfile,validPhoto,MAX_PHOTO_LENGTH,AVATARS,billingDefaults,validBilling,journeyDefaults,validJourney,validDoctor,VISIT_TIMES,seed,makeCase,status:()=>({mode,issue})});
 })();

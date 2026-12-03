@@ -16,7 +16,7 @@ export function registerPublicRoutes(app: Express, documentPath?: string) {
     const section=req.params.section;
     if(!PUBLIC_SECTIONS.has(section))return next();
     const query=req.originalUrl.includes('?')?req.originalUrl.slice(req.originalUrl.indexOf('?')):'';
-    const destination=section==='home'||section==='about'?'':section==='care'||section==='preparation'?'visits':section;
+    const destination=section==='home'||section==='about'||section==='billing'?'':section==='care'||section==='preparation'?'visits':section;
     if(['owner','notifications','clinical'].includes(section))return res.set('Cache-Control','no-store').redirect(302,'/'+query+'#'+section);
     if(req.path.startsWith('/demo/')||destination!==section)return res.set('Cache-Control','no-store').redirect(302,'/'+destination+query);
     show(res,next);

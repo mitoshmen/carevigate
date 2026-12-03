@@ -5,6 +5,7 @@ import { describe, it, expect } from "vitest";
 import express from "express";
 import { createServer } from "node:http";
 import {
+  canonicalPublicHost,
   isTrustedOrigin,
   createApiLimiter,
   createApiConcurrency,
@@ -31,6 +32,16 @@ describe("application security controls", () => {
       expect(isTrustedOrigin('https://carevigate.com',primary)).toBe(true);
       for(const value of ['https://carevigate.com.evil.test','https://bad.test','https://credentials.test','http://insecure.test','null',undefined])expect(isTrustedOrigin(value,primary)).toBe(false);
     } finally {vi.unstubAllEnvs();}
+  });
+  it("canonicalizes legacy public addresses but preserves OAuth callbacks and cannot redirect off-site",async()=>{
+    vi.stubEnv('NODE_ENV','production');vi.stubEnv('APP_PUBLIC_ORIGIN','https://carevigate.com');
+    const app=express();app.set('trust proxy',1);app.use(canonicalPublicHost);app.get('*',(_q,s)=>s.end('ok'));
+    try {await withApp(app,async url=>{
+      const headers={'X-Forwarded-Host':'dentalx-ai-update.onrender.com'};
+      const r=await fetch(url+'/profile?tab=visits',{headers,redirect:'manual'});expect(r.status).toBe(302);expect(r.headers.get('location')).toBe('https://carevigate.com/profile?tab=visits');
+      const callback=await fetch(url+'/api/auth/google/callback?code=test',{headers,redirect:'manual'});expect(callback.status).toBe(200);
+      const tricky=await fetch(url+'//foreign.test/path',{headers,redirect:'manual'});expect(tricky.headers.get('location')).toBe('https://carevigate.com//foreign.test/path');
+    });}finally{vi.unstubAllEnvs();}
   });
   it("marks every API response private before route registration, including errors", async()=>{
     const app=express();app.use(securityHeaders(true));

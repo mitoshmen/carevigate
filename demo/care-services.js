@@ -283,7 +283,7 @@
             ),
             link = document.createElement("a");
           link.href = url;
-          link.download = "Dental-X-intake.txt";
+          link.download = "Carevigate-intake.txt";
           link.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         })

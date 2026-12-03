@@ -13,7 +13,7 @@ describe('clean public addresses and old bookmarks', () => {
       for(const url of ['/','/facilities','/booking','/product','/navigation?hospital=test','/family','/profile/']) {
         const r=await fetch(base+url,{redirect:'manual'});expect(r.status).toBe(200);expect(await r.text()).toContain('<base href="/demo/">');
       }
-      for(const [from,to] of [['/demo/','/'],['/demo/index.html?auth=ok','/?auth=ok'],['/demo/profile','/profile'],['/demo/navigation?hospital=test&from=entrance','/navigation?hospital=test&from=entrance'],['/demo/care','/visits'],['/care','/visits'],['/demo/about','/'],['/demo/owner','/#owner'],['/notifications?linked=1','/?linked=1#notifications']]){
+      for(const [from,to] of [['/billing','/'],['/demo/billing','/'],['/demo/','/'],['/demo/index.html?auth=ok','/?auth=ok'],['/demo/profile','/profile'],['/demo/navigation?hospital=test&from=entrance','/navigation?hospital=test&from=entrance'],['/demo/care','/visits'],['/care','/visits'],['/demo/about','/'],['/demo/owner','/#owner'],['/notifications?linked=1','/?linked=1#notifications']]){
         const r=await fetch(base+from,{redirect:'manual'});expect(r.status).toBe(302);expect(r.headers.get('location')).toBe(to);
       }
       const sw=await fetch(base+'/sw.js');expect(sw.status).toBe(200);expect(sw.headers.get('content-type')).toContain('javascript');expect(await sw.text()).toContain('APP_PAGES');

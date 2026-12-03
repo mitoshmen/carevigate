@@ -43,6 +43,16 @@ describe('social login configuration and callback protection',()=>{
   vi.stubEnv('TELEGRAM_CLIENT_ID','123456');vi.stubEnv('TELEGRAM_CLIENT_SECRET','test-only');
   expect(await (await fetch(origin+'/api/auth/providers')).json()).toEqual({google:true,telegram:true});
  });
+ it('can pause Telegram while keeping Google available during domain setup',async()=>{
+  vi.stubEnv('DATABASE_URL','mysql://test');vi.stubEnv('APP_PUBLIC_ORIGIN','https://carevigate.com');vi.stubEnv('TELEGRAM_LOGIN_ENABLED','false');
+  vi.stubEnv('GOOGLE_CLIENT_ID','unit-test.apps.googleusercontent.com');vi.stubEnv('GOOGLE_CLIENT_SECRET','test-only');vi.stubEnv('TELEGRAM_CLIENT_ID','123456');vi.stubEnv('TELEGRAM_CLIENT_SECRET','test-only');
+  expect(await (await fetch(origin+'/api/auth/providers')).json()).toEqual({google:true,telegram:false});
+ });
+ it('starts production login on the canonical host before setting a browser state cookie',async()=>{
+  vi.stubEnv('NODE_ENV','production');vi.stubEnv('DATABASE_URL','mysql://test');vi.stubEnv('APP_PUBLIC_ORIGIN','https://carevigate.com');
+  vi.stubEnv('GOOGLE_CLIENT_ID','unit-test.apps.googleusercontent.com');vi.stubEnv('GOOGLE_CLIENT_SECRET','test-only');
+  const r=await fetch(origin+'/api/auth/google/start?intent=login',{redirect:'manual'});expect(r.status).toBe(303);expect(r.headers.get('location')).toBe('https://carevigate.com/api/auth/google/start?intent=login');expect(r.headers.get('set-cookie')).toBeNull();
+ });
  it('explicitly rejects an unconfigured login',async()=>{
   vi.stubEnv('TELEGRAM_CLIENT_ID','');
   const response=await fetch(origin+'/api/auth/telegram/start?intent=login');

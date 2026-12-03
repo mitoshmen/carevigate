@@ -28,9 +28,9 @@
   }
   const ordered = () => [...entries].sort((a,b) => a.date.localeCompare(b.date));
   function download() {
-    const text = ['Dental X AI — дневник самочувствия','Все оценки и жалобы записаны пользователем. Это не вывод ИИ и не диагноз.','Дата выгрузки: '+today(),'',...ordered().map(e => `${e.date} · интенсивность ${e.pain}/10\nМесто: ${e.area || 'не указано'}\nКогда беспокоит: ${e.triggers.join(', ') || 'не указано'}\nЗаметка: ${e.note || 'нет'}`),'','Вопросы для приёма:','• Что может вызывать описанные ощущения?','• Какие обследования нужны?','• При каких изменениях обращаться раньше?'].join('\n\n');
+    const text = ['Carevigate — дневник самочувствия','Все оценки и жалобы записаны пользователем. Это не вывод ИИ и не диагноз.','Дата выгрузки: '+today(),'',...ordered().map(e => `${e.date} · интенсивность ${e.pain}/10\nМесто: ${e.area || 'не указано'}\nКогда беспокоит: ${e.triggers.join(', ') || 'не указано'}\nЗаметка: ${e.note || 'нет'}`),'','Вопросы для приёма:','• Что может вызывать описанные ощущения?','• Какие обследования нужны?','• При каких изменениях обращаться раньше?'].join('\n\n');
     const url = URL.createObjectURL(new Blob([text], {type:'text/plain;charset=utf-8'}));
-    const a = document.createElement('a'); a.href = url; a.download = 'Dental-X-AI-symptom-diary.txt'; a.click();
+    const a = document.createElement('a'); a.href = url; a.download = 'Carevigate-symptom-diary.txt'; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function history() {

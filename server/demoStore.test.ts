@@ -108,3 +108,17 @@ describe('demo plan metadata without payment data',()=>{
   const source=setup().store;const bad=source.fresh();bad.billing.doctor.number='not-a-card';const raw=JSON.stringify(bad);const {store,values}=setup({raw});store.load();expect(store.status().mode).toBe('corrupt');expect(store.save(store.fresh())).toBe(false);expect(values.get(store.KEY)).toBe(raw);store.clear();expect(store.load().billing.doctor.plan).toBe(null);
  });
 });
+
+describe('online account-local workspace isolation',()=>{
+ it('does not inherit a legacy author profile, isolates accounts and restores each workspace',()=>{
+  const values=new Map<string,string>();const localStorage={getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)};
+  const window:any={matchMedia:()=>({matches:false})};vm.runInNewContext(source,{window,localStorage,location:{protocol:'https:'}});const store=window.DentalDemoStore;
+  const legacy=store.fresh();legacy.userProfiles.patient.name='Legacy author';values.set(store.KEY,JSON.stringify(legacy));
+  expect(store.load().userProfiles.patient.name).toBe('');
+  store.scope('account-A');const a=store.fresh();a.userProfiles.patient.name='Anna';store.save(a);
+  store.scope('account-B');expect(store.load().userProfiles.patient.name).toBe('');const b=store.fresh();b.userProfiles.patient.name='Aizhan';store.save(b);
+  store.scope('account-A');expect(store.load().userProfiles.patient.name).toBe('Anna');
+  store.scope(null);expect(store.load().userProfiles.patient.name).toBe('');
+  expect(values.has(store.KEY+':account:account-A')).toBe(true);expect(values.has(store.KEY+':account:account-B')).toBe(true);
+ });
+});

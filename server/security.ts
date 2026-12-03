@@ -12,6 +12,17 @@ export function isTrustedOrigin(origin: string | undefined, primary: string): bo
     } catch { return false; }
   });
 }
+/** Keep old public bookmarks on the canonical host without redirecting provider callbacks. */
+export function canonicalPublicHost(req:Request,res:Response,next:NextFunction){
+ if(process.env.NODE_ENV!=='production'||req.path==='/api'||req.path.startsWith('/api/'))return next();
+ try {
+  const canonical=new URL(process.env.APP_PUBLIC_ORIGIN||'');
+  if(canonical.protocol==='https:'&&canonical.hostname==='carevigate.com'&&req.hostname==='dentalx-ai-update.onrender.com'){
+   res.set('Cache-Control','no-store').redirect(302,canonical.origin+req.originalUrl);return;
+  }
+ }catch{}
+ next();
+}
 /** In-process protection. An upstream WAF is still needed for distributed/volumetric attacks. */
 export function createApiLimiter({
   limit = 180,
