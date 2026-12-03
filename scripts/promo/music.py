@@ -1,5 +1,7 @@
 import numpy as np, wave
-SR=44100; T=24.0; n=int(SR*T); t=np.arange(n)/SR
+import sys,json
+SC=json.load(open(sys.argv[1])); OUT=sys.argv[2]
+SR=44100; T=sum(d for _,d in SC); n=int(SR*T); t=np.arange(n)/SR
 out=np.zeros(n)
 def note(f): return 440*2**((f-69)/12)
 def env(L,a=0.01,r=0.3):
@@ -38,16 +40,16 @@ def ding(tm,f=1318):
     out[s:s+L]+=(np.sin(2*np.pi*f*tt)+0.4*np.sin(2*np.pi*f*2*tt))*np.exp(-tt*5)*0.12
 def tap(tm):
     s=int(tm*SR); L=int(0.04*SR); out[s:s+L]+=np.random.randn(L)*np.exp(-np.arange(L)/SR*150)*0.18
-cuts=np.cumsum([2.6,2.2,3.8,4.4,3.6,3.8])
+cuts=np.cumsum([d for _,d in SC[:-1]])
 for c in cuts: whoosh(c)
 # hook hit
-ding(0.9,880)
-tap(4.8+1.6)                 # clinic tap
-c2=2.6+2.2+3.8
-ding(c2+1.9); tap(c2+2.8+0.5); ding(c2+2.8+0.7,1568)
+ding(1.3,880)
+tap(cuts[1]+1.6)
+c2=cuts[2]; dc=SC[3][1]
+ding(c2+dc*0.42); tap(c2+dc*0.6+0.5); ding(c2+dc*0.6+0.7,1568)
 ding(cuts[-1]+0.6,1046)
 out[-int(1.0*SR):]*=np.linspace(1,0,int(1.0*SR))
 out=np.tanh(out*1.4)*0.8
 st=np.stack([out,out],1)
-with wave.open('music.wav','wb') as w:
+with wave.open(OUT,'wb') as w:
     w.setnchannels(2);w.setsampwidth(2);w.setframerate(SR);w.writeframes((st*32767).astype(np.int16).tobytes())

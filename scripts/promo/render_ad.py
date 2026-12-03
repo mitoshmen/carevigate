@@ -3,6 +3,20 @@ import math, subprocess, sys, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H, FPS = 1080, 1920, 30
+import json
+LANG = os.environ.get("LANG_AD", "ru")
+TX = {
+ "ru": dict(h1="Записались\nк врачу…", h2="а где\nкабинет 201?", sub="Запись, подготовка и путь\nдо кабинета — в одном месте",
+  step="ШАГ", t1="Выберите\nчастную клинику", t2="Клиника подтвердит\nвремя приёма", t3="Календарь визитов\nдля всей семьи", t4="Маршрут до кабинета\nв 2D и 3D",
+  c_head="ЗАЯВКА НА ПРИЁМ", c_doc="Стоматолог-терапевт", c_cl="Частная клиника · пример", c_st="Статус", c_wait="Ждём подтверждения", c_ok="✓ Подтверждено",
+  c_time="Время", c_tbd="согласуется…", c_tm="Пятница, 10:30", b1="Подтверждаю, что приду", b2="✓ Вы придёте — клиника знает",
+  cta="К врачу —\nпонятным путём", cta2="Для пациентов и частных клиник.\nКлиникам — пилот: пишите в Direct", disc="Медицинские решения принимает врач"),
+ "kk": dict(h1="Дәрігерге\nжазылдыңыз…", h2="ал 201-кабинет\nқайда?", sub="Жазылу, дайындық және\nкабинетке дейінгі жол — бір жерде",
+  step="ҚАДАМ", t1="Жеке клиниканы\nтаңдаңыз", t2="Клиника қабылдау\nуақытын растайды", t3="Бүкіл отбасыға\nортақ күнтізбе", t4="Кабинетке дейінгі\nжол 2D және 3D",
+  c_head="ҚАБЫЛДАУҒА ӨТІНІМ", c_doc="Терапевт-стоматолог", c_cl="Жеке клиника · мысал", c_st="Мәртебе", c_wait="Растау күтілуде", c_ok="✓ Расталды",
+  c_time="Уақыты", c_tbd="келісілуде…", c_tm="Жұма, 10:30", b1="Келетінімді растаймын", b2="✓ Келесіз — клиника біледі",
+  cta="Дәрігерге —\nтүсінікті жолмен", cta2="Пациенттер мен жеке клиникаларға.\nКлиникаларға — пилот: Direct-ке жазыңыз", disc="Медициналық шешімді дәрігер қабылдайды"),
+}[LANG]
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = "/home/user/carevigate"
 F = "/usr/share/fonts/opentype/inter/"
@@ -76,7 +90,7 @@ def caption(img, t, step, title, dark=False):
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(layer)
     y0 = 200 + int((1 - a) * 40)
     # step pill
-    f1 = font("Bold", 34); lbl = f"ШАГ {step}"
+    f1 = font("Bold", 34); lbl = f"{TX['step']} {step}"
     tw = d.textlength(lbl, font=f1)
     d.rounded_rectangle(((W - tw) / 2 - 26, y0, (W + tw) / 2 + 26, y0 + 60), 30, fill=BLUE + (int(255 * a),))
     d.text(((W - tw) / 2, y0 + 10), lbl, font=f1, fill=(255, 255, 255, int(255 * a)))
@@ -91,25 +105,27 @@ def place(img, el, cx, cy, scale=1.0, alpha=1.0, rot=0):
     img.alpha_composite(el, (int(cx - el.width / 2), int(cy - el.height / 2)))
 
 # phones
-P_HOME = phone(f"{HERE}/S-home.png")
+P_HOME = phone(f"{HERE}/" + ("K-home.png" if LANG == "kk" else "S-home.png"))
 P_CAL = phone(f"{REPO}/docs/presentation/carevigate/screens/calendar-phone.png")
-P_ROUTE = phone(f"{HERE}/S-route3d.png", crop_top=200)
+P_ROUTE = phone(f"{HERE}/" + ("K-route3d.png" if LANG == "kk" else "S-route3d.png"), crop_top=200)
 
 # ---------- scenes ----------
-SCENES = [  # (name, duration seconds)
-    ("hook", 2.6), ("brand", 2.2), ("clinic", 3.8), ("confirm", 4.4), ("calendar", 3.6), ("route", 3.8), ("cta", 3.6)]
+_names = ["hook", "brand", "clinic", "confirm", "calendar", "route", "cta"]
+_vo = json.load(open(os.path.join(HERE, f"vo-{LANG}.json")))
+SCENES = [(n, round(max(2.2, d + 0.45) * FPS) / FPS) for n, d in zip(_names, _vo)]
+SCENES[-1] = ("cta", SCENES[-1][1] + 1.0)
 TOTAL = sum(s[1] for s in SCENES)
 
 def s_hook(t, d_):
     img = BG_DARK.convert("RGBA"); glow(img, 540, 900, 420, (40, 110, 255), 90)
     d = ImageDraw.Draw(img)
-    a1 = spring(t / 0.5); a2 = spring((t - 0.9) / 0.5)
-    f = font("Black", 118)
-    l1 = Image.new("RGBA", (W, 300), (0, 0, 0, 0)); text_center(ImageDraw.Draw(l1), 0, "Записались\nк врачу…", f, WHITE)
-    place(img, l1, 540, 760, 0.6 + 0.4 * a1, min(1, t / 0.25))
-    if t > 0.9:
-        l2 = Image.new("RGBA", (W, 300), (0, 0, 0, 0)); text_center(ImageDraw.Draw(l2), 0, "а где\nкабинет 201?", f, (120, 180, 255))
-        place(img, l2, 540, 1110, 0.6 + 0.4 * a2, min(1, (t - 0.9) / 0.25), rot=(1 - ease(t - 0.9)) * -4)
+    a1 = spring(t / 0.5); a2 = spring((t - 1.3) / 0.5)
+    f = font("Black", 118 if LANG == "ru" else 100)
+    l1 = Image.new("RGBA", (W, 420), (0, 0, 0, 0)); text_center(ImageDraw.Draw(l1), 0, TX["h1"], f, WHITE)
+    place(img, l1, 540, 800, 0.6 + 0.4 * a1, min(1, t / 0.25))
+    if t > 1.3:
+        l2 = Image.new("RGBA", (W, 420), (0, 0, 0, 0)); text_center(ImageDraw.Draw(l2), 0, TX["h2"], f, (120, 180, 255))
+        place(img, l2, 540, 1160, 0.6 + 0.4 * a2, min(1, (t - 1.3) / 0.25), rot=(1 - ease(t - 1.3)) * -4)
     return img
 
 def s_brand(t, d_):
@@ -120,7 +136,7 @@ def s_brand(t, d_):
     d = ImageDraw.Draw(img); al = int(255 * ease((t - 0.35) / 0.4))
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0)); dl = ImageDraw.Draw(layer)
     text_center(dl, 1000, "Carevigate", font("ExtraBold", 110), NAVY + (al,))
-    text_center(dl, 1150, "Запись, подготовка и путь\nдо кабинета — в одном месте", font("SemiBold", 50), (40, 60, 100, al), spacing=10)
+    text_center(dl, 1150, TX["sub"], font("SemiBold", 50), (40, 60, 100, al), spacing=10)
     img.alpha_composite(layer)
     return img
 
@@ -133,7 +149,7 @@ def phone_scene(t, d_, ph, step, title, pan=0):
     return img
 
 def s_clinic(t, d_):
-    img = phone_scene(t, d_, P_HOME, 1, "Выберите\nчастную клинику")
+    img = phone_scene(t, d_, P_HOME, 1, TX["t1"])
     # tap ripple on the first card ("Частные клиники") around phone coords
     if 1.6 < t < 2.6:
         k = (t - 1.6); layer = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(layer)
@@ -148,33 +164,34 @@ def card(d, box, r=44, fill=WHITE, outline=(205, 218, 245)):
 
 def s_confirm(t, d_):
     img = BG_LIGHT.convert("RGBA"); glow(img, 540, 1150, 420, (110, 160, 255), 90)
-    caption(img, t, 2, "Клиника подтвердит\nвремя приёма")
+    caption(img, t, 2, TX["t2"])
     a = ease(t / 0.5)
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(layer)
     x0, x1 = 110, 970; y0 = 640 + int((1 - a) * 160)
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle((x0 + 10, y0 + 30, x1 + 10, y0 + 860), 56, fill=(10, 40, 110, 70))
     img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(30)))
     card(d, (x0, y0, x1, y0 + 840), 56)
-    d.text((x0 + 56, y0 + 50), "ЗАЯВКА НА ПРИЁМ", font=font("Bold", 32), fill=BLUE)
-    d.text((x0 + 56, y0 + 100), "Стоматолог-терапевт", font=font("ExtraBold", 54), fill=NAVY)
-    d.text((x0 + 56, y0 + 172), "Частная клиника · пример", font=font("Medium", 38), fill=(90, 105, 135))
+    d.text((x0 + 56, y0 + 50), TX["c_head"], font=font("Bold", 32), fill=BLUE)
+    d.text((x0 + 56, y0 + 100), TX["c_doc"], font=font("ExtraBold", 54), fill=NAVY)
+    d.text((x0 + 56, y0 + 172), TX["c_cl"], font=font("Medium", 38), fill=(90, 105, 135))
     d.line((x0 + 56, y0 + 245, x1 - 56, y0 + 245), fill=(220, 228, 245), width=3)
-    confirmed = t > 1.9
-    d.text((x0 + 56, y0 + 280), "Статус", font=font("Medium", 36), fill=(90, 105, 135))
+    CONF = d_ * 0.42; BTN = d_ * 0.6
+    confirmed = t > CONF
+    d.text((x0 + 56, y0 + 280), TX["c_st"], font=font("Medium", 36), fill=(90, 105, 135))
     if not confirmed:
         dots = "." * (1 + int(t * 3) % 3)
         d.rounded_rectangle((x0 + 56, y0 + 335, x0 + 640, y0 + 415), 40, fill=(255, 244, 222))
-        d.text((x0 + 90, y0 + 352), "Ждём подтверждения" + dots, font=font("Bold", 40), fill=AMBER)
+        d.text((x0 + 90, y0 + 352), TX["c_wait"] + dots, font=font("Bold", 40), fill=AMBER)
     else:
-        k = spring((t - 1.9) / 0.45)
+        k = spring((t - CONF) / 0.45)
         w = int(560 * min(1, 0.5 + 0.5 * k))
         d.rounded_rectangle((x0 + 56, y0 + 335, x0 + 56 + w, y0 + 415), 40, fill=(220, 246, 233))
-        d.text((x0 + 90, y0 + 352), "✓ Подтверждено", font=font("Bold", 40), fill=GREEN)
-    d.text((x0 + 56, y0 + 460), "Время", font=font("Medium", 36), fill=(90, 105, 135))
-    tm = "согласуется…" if not confirmed else "Пятница, 10:30"
+        d.text((x0 + 90, y0 + 352), TX["c_ok"], font=font("Bold", 40), fill=GREEN)
+    d.text((x0 + 56, y0 + 460), TX["c_time"], font=font("Medium", 36), fill=(90, 105, 135))
+    tm = TX["c_tbd"] if not confirmed else TX["c_tm"]
     d.text((x0 + 56, y0 + 510), tm, font=font("ExtraBold", 60), fill=NAVY if confirmed else (150, 160, 180))
     # attendance button
-    bt = t - 2.8
+    bt = t - BTN
     by0 = y0 + 650
     if bt > 0:
         pressed = bt > 0.7
@@ -182,7 +199,7 @@ def s_confirm(t, d_):
         sc = 1 - 0.04 * math.sin(min(1, max(0, (bt - 0.5) / 0.25)) * math.pi)
         bw = (x1 - x0 - 112) * sc; cx = (x0 + x1) / 2
         d.rounded_rectangle((cx - bw / 2, by0, cx + bw / 2, by0 + 120), 60, fill=col + (int(255 * ease(bt / 0.3)),))
-        label = "✓ Вы придёте — клиника знает" if pressed else "Подтверждаю, что приду"
+        label = TX["b2"] if pressed else TX["b1"]
         f = font("Bold", 42); d.text((cx - d.textlength(label, font=f) / 2, by0 + 36), label, font=f, fill=(255, 255, 255, int(255 * ease(bt / 0.3))))
         if 0.35 < bt < 1.1:
             k = (bt - 0.35) / 0.75; r = 30 + 80 * k
@@ -190,8 +207,8 @@ def s_confirm(t, d_):
     img.alpha_composite(layer)
     return img
 
-def s_calendar(t, d_): return phone_scene(t, d_, P_CAL, 3, "Календарь визитов\nдля всей семьи", pan=120)
-def s_route(t, d_): return phone_scene(t, d_, P_ROUTE, 4, "Маршрут до кабинета\nв 2D и 3D", pan=160)
+def s_calendar(t, d_): return phone_scene(t, d_, P_CAL, 3, TX["t3"], pan=120)
+def s_route(t, d_): return phone_scene(t, d_, P_ROUTE, 4, TX["t4"], pan=160)
 
 def s_cta(t, d_):
     img = BG_DARK.convert("RGBA"); glow(img, 540, 800, 440, (40, 110, 255), 110)
@@ -200,7 +217,7 @@ def s_cta(t, d_):
     place(img, lg, 540, 560, 0.7 + 0.3 * a, min(1, t / 0.3))
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(layer)
     al = int(255 * ease((t - 0.2) / 0.4))
-    text_center(d, 760, "К врачу —\nпонятным путём", font("Black", 96), (255, 255, 255, al), spacing=6)
+    text_center(d, 760, TX["cta"], font("Black", 96), (255, 255, 255, al), spacing=6)
     # url pill
     al2 = int(255 * ease((t - 0.6) / 0.4)); f = font("ExtraBold", 64); u = "carevigate.com"
     tw = d.textlength(u, font=f); pulse = 1 + 0.03 * math.sin(t * 6) if t > 1.2 else 1
@@ -208,8 +225,8 @@ def s_cta(t, d_):
     d.rounded_rectangle((540 - pw / 2, 1050, 540 + pw / 2, 1170), 60, fill=(255, 255, 255, al2))
     d.text((540 - tw / 2, 1075), u, font=f, fill=BLUE2 + (al2,))
     al3 = int(255 * ease((t - 1.0) / 0.4))
-    text_center(d, 1230, "Для пациентов и частных клиник.\nКлиникам — пилот: пишите в Direct", font("SemiBold", 42), (200, 215, 245, al3), spacing=10)
-    text_center(d, 1450, "Медицинские решения принимает врач", font("Medium", 30), (150, 170, 210, al3))
+    text_center(d, 1230, TX["cta2"], font("SemiBold", 42), (200, 215, 245, al3), spacing=10)
+    text_center(d, 1450, TX["disc"], font("Medium", 30), (150, 170, 210, al3))
     img.alpha_composite(layer)
     return img
 

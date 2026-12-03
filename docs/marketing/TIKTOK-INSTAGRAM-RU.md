@@ -1,6 +1,6 @@
 # Carevigate в TikTok и Instagram — анализ и план (декабрь 2026)
 
-Ролик: https://carevigate.com/promo/ · исходник рендера: `scripts/promo/`.
+Ролики: https://carevigate.com/promo/ — русский (28 с) и казахский (33 с) с озвучкой, версия только с музыкой и без звука · исходник: `scripts/promo/`.
 
 ## 1. Кому и что мы продаём
 
