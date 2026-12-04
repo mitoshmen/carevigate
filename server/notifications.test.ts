@@ -19,6 +19,7 @@ import {
   recallDueDate,
   recallDue,
   recallNotificationText,
+  enableServiceReminders,
 } from "./notifications";
 let server: Server, origin: string, queue: any[][], writes: any[];
 function database() {
@@ -70,6 +71,40 @@ const req = (path: string, body?: unknown, method = body ? "POST" : "GET") =>
     headers: { Origin: origin, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
+describe("Automatic service reminders after booking", () => {
+  it("switches on the hour reminder and the linked channels without a separate form", async () => {
+    vi.stubEnv("TELEGRAM_NOTIFICATION_BOT_TOKEN", "123456789:" + "n".repeat(35));
+    queue = [[{ userId: "account-A", telegramChatId: "42", telegramEnabled: false, emailEnabled: false, hourBefore: false, dayBefore: false, optedOut: false, consentedAt: new Date("2026-01-01") }]];
+    await enableServiceReminders("account-A");
+    expect(writes[0]).toMatchObject({ telegramEnabled: true, telegramChatId: "42" });
+  });
+  it("uses the Telegram sign-in as the chat when login and reminders share one bot", async () => {
+    const token = "123456789:" + "s".repeat(35);
+    vi.stubEnv("TELEGRAM_NOTIFICATION_BOT_TOKEN", token);
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", token);
+    queue = [[], [{ sub: "777000" }]];
+    await enableServiceReminders("account-A");
+    expect(writes[0]).toMatchObject({ telegramChatId: "777000", telegramEnabled: true, hourBefore: true, dayBefore: true });
+  });
+  it("does not link a sign-in chat from a different login bot", async () => {
+    vi.stubEnv("TELEGRAM_NOTIFICATION_BOT_TOKEN", "123456789:" + "n".repeat(35));
+    vi.stubEnv("TELEGRAM_BOT_TOKEN", "987654321:" + "l".repeat(35));
+    queue = [[]];
+    await enableServiceReminders("account-A");
+    expect(writes[0]).toMatchObject({ telegramChatId: null, telegramEnabled: false, hourBefore: true });
+  });
+  it("respects a patient who switched every channel off", async () => {
+    queue = [[{ userId: "account-A", optedOut: true }]];
+    await enableServiceReminders("account-A");
+    expect(writes).toHaveLength(0);
+  });
+  it("writes reminders in Kazakh for Kazakh-language profiles", () => {
+    const a = { status: "confirmed", requestedDate: "2026-11-20", requestedTime: "10:00", confirmedDate: "2026-11-20", confirmedTime: "10:00" };
+    expect(bookingNotificationText("hour", a, "kk")).toContain("бір сағаттай қалды");
+    expect(bookingNotificationText("hour", a, "kk")).toContain("20.11.2026, сағат 10:00");
+    expect(recallNotificationText(a, 6, "kk")).toContain("6 ай");
+  });
+});
 describe("Check-up recall reminders", () => {
   it("adds months and clamps to the end of shorter months", () => {
     expect(recallDueDate("2026-01-31", 1)).toBe("2026-02-28");
@@ -87,8 +122,9 @@ describe("Check-up recall reminders", () => {
     expect(recallDue("2026-05-15", 0, at("2026-11-15T06:00:00Z"))).toBe(false);
   });
   it("names the clinic and visit date without medical details", () => {
-    const text = recallNotificationText({ clinicName: "Клиника", confirmedDate: "2026-05-15", requestedDate: "2026-05-14" }, 6);
+    const text = recallNotificationText({ confirmedDate: "2026-05-15", requestedDate: "2026-05-14" }, 6);
     expect(text).toContain("15.05.2026");
+    expect(text).not.toContain("Клиника");
     expect(text).toContain("6 мес");
   });
   it("skips a queued recall once the patient booked again or changed the interval", async () => {

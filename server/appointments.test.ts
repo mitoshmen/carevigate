@@ -194,6 +194,8 @@ describe("Real appointment boundaries", () => {
     });
     expect(writes[0].consentAt).toBeInstanceOf(Date);
     expect(writes[0].confirmedDate).toBeUndefined();
+    // Booking consent switches service reminders on without a separate settings step.
+    expect(writes[1]).toMatchObject({ userId: "account-A", hourBefore: true, dayBefore: true });
   });
   it("retries the same request id without inserting a duplicate", async () => {
     queue = [[{ id, userId: "account-A", status: "requested" }]];

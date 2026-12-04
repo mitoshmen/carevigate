@@ -9,6 +9,7 @@ import {
   notificationSettings as settings,
   notificationEvents as events,
   socialIdentities,
+  socialProfiles,
   appointmentRequests,
   clinicalPlans,
   clinicalMessages,
@@ -68,6 +69,7 @@ export function appointmentSnapshot(a: {
     a.confirmedTime || a.requestedTime,
   ].join("|");
 }
+export type NoticeLanguage = "ru" | "kk" | "en";
 export function bookingNotificationText(
   kind: string,
   a: {
@@ -76,14 +78,25 @@ export function bookingNotificationText(
     confirmedTime: string | null;
     requestedDate: string;
     requestedTime: string;
-  }
+  },
+  language: NoticeLanguage = "ru"
 ) {
   const date = a.confirmedDate || a.requestedDate,
-    time = a.confirmedTime || a.requestedTime,
-    when =
+    time = a.confirmedTime || a.requestedTime;
+  if (language === "kk") {
+    const kk = date.split("-").reverse().join(".") + ", сағат " + time + " (Алматы, UTC+5)";
+    if (kind === "hour") return "Қабылдауға бір сағаттай қалды. Сіз " + kk + " жазылғансыз.";
+    if (kind === "day") return "Қабылдауға бір тәулік қалды. Сіз " + kk + " жазылғансыз.";
+    if (a.status === "requested") return "Жазылу өтінішіңіз қабылданды. Қалаған уақыт: " + kk + ". Бұл әлі расталған қабылдау емес — клиниканың растауын күтіңіз.";
+    if (a.status === "confirmed" && a.confirmedDate && a.confirmedTime) return "Сіз қабылдауға жазылдыңыз: " + kk + ". Жазылу расталды. Қабылдауға бір сағат қалғанда еске саламыз.";
+    if (a.status === "cancelled") return "Жазылуыңыз тоқтатылды. Бұл қабылдау туралы еске салғыштар енді жіберілмейді.";
+    if (a.status === "completed") return "Қабылдау аяқталды деп белгіленді. Тарих пен материалдар Carevigate аккаунтында.";
+    return "Жазылу мәртебесі жаңартылды. Күні мен уақытын аккаунттан тексеріңіз.";
+  }
+  const when =
       date.split("-").reverse().join(".") + " в " + time + " (Алматы, UTC+5)";
   if (kind === "hour")
-    return "Напоминание за час до приёма. Вы записаны на " + when + ".";
+    return "Напоминание за час: до приёма остался примерно час. Вы записаны на " + when + ".";
   if (kind === "day")
     return "Напоминание за сутки до приёма. Вы записаны на " + when + ".";
   if (a.status === "requested")
@@ -96,7 +109,7 @@ export function bookingNotificationText(
     return (
       "Вы записаны на приём: " +
       when +
-      ". Запись подтверждена. Если время менялось, используйте эту актуальную дату."
+      ". Запись подтверждена. За час до приёма пришлём напоминание."
     );
   if (a.status === "cancelled")
     return "Ваша запись отменена. Напоминания об этом приёме больше не отправляются.";
@@ -138,14 +151,15 @@ export function recallDue(visitDate: string, months: number, now: number) {
   return late >= 0 && late <= 30 && hour >= 10 && hour < 20;
 }
 export function recallNotificationText(
-  a: { clinicName: string; confirmedDate: string | null; requestedDate: string },
-  months: number
+  a: { confirmedDate: string | null; requestedDate: string },
+  months: number,
+  language: NoticeLanguage = "ru"
 ) {
   const date = (a.confirmedDate || a.requestedDate).split("-").reverse().join(".");
+  if (language === "kk")
+    return "Профилактикалық тексеруге уақыт келді. Соңғы қабылдаудан (" + date + ") бері " + months + " ай өтті. Стоматологтар тексеру мен тазалауды әр 6–12 ай сайын ұсынады. Ыңғайлы уақытты таңдаңыз — клиника жазылуды растайды.";
   return (
-    "Пора на профилактический осмотр. С визита в «" +
-    a.clinicName +
-    "» (" +
+    "Пора на профилактический осмотр. С последнего визита (" +
     date +
     ") прошло " +
     months +
@@ -172,6 +186,51 @@ async function latestCompletedVisit(
     a => a.id !== completed.id && a.status !== "cancelled" && dateOf(a) > dateOf(completed)
   );
   return newer ? null : completed;
+}
+/** The owner may run login and reminders through one bot; then a Telegram sign-in already gives a private chat. */
+export const sameTelegramBot = () =>
+  !!process.env.TELEGRAM_BOT_TOKEN &&
+  process.env.TELEGRAM_BOT_TOKEN === process.env.TELEGRAM_NOTIFICATION_BOT_TOKEN;
+async function noticeLanguage(userId: string): Promise<NoticeLanguage> {
+  const [p] = await (await db())
+    .select({ language: socialProfiles.language })
+    .from(socialProfiles)
+    .where(eq(socialProfiles.userId, userId))
+    .limit(1);
+  return p?.language === "kk" || p?.language === "en" ? p.language : "ru";
+}
+/**
+ * Booking consent covers service messages about that booking (confirmation, hour/day reminders).
+ * Turns on every channel the patient already has, unless they switched all channels off themselves.
+ */
+export async function enableServiceReminders(userId: string, now = Date.now()) {
+  const cfg = notificationConfigured(),
+    d = await db(),
+    [old] = await d.select().from(settings).where(eq(settings.userId, userId)).limit(1);
+  if (old?.optedOut) return old;
+  let chatId = old?.telegramChatId || null;
+  if (!chatId && cfg.telegram && sameTelegramBot()) {
+    const [identity] = await d
+      .select({ sub: socialIdentities.providerSubject })
+      .from(socialIdentities)
+      .where(and(eq(socialIdentities.userId, userId), eq(socialIdentities.provider, "telegram")))
+      .limit(1);
+    if (identity && /^\d{1,20}$/.test(identity.sub)) chatId = identity.sub;
+  }
+  const email = cfg.email ? await verifiedEmail(userId) : null;
+  const values = {
+    telegramChatId: chatId,
+    telegramEnabled: !!(old?.telegramEnabled || (cfg.telegram && chatId)),
+    emailEnabled: !!(old?.emailEnabled || email),
+    hourBefore: old ? old.hourBefore : true,
+    dayBefore: old ? old.dayBefore : true,
+    consentedAt: old?.consentedAt && +old.consentedAt < now ? old.consentedAt : new Date(now - 5000),
+  };
+  await d
+    .insert(settings)
+    .values({ userId, ...values })
+    .onDuplicateKeyUpdate({ set: values });
+  return values;
 }
 let lastRecallScan = 0;
 let botName = "",
@@ -373,6 +432,7 @@ export async function dispatchNotification(
       url.hash = "";
     }
     if(event.kind==='queue')url.searchParams.set('view','queue');
+    const language = await noticeLanguage(event.userId);
     let notice = message(event.kind);
     if (["appointment", "hour", "day"].includes(event.kind)) {
       const [a] = await d
@@ -392,18 +452,20 @@ export async function dispatchNotification(
           .where(eq(events.id, event.id));
         return;
       }
-      notice = bookingNotificationText(event.kind, a);
+      notice = bookingNotificationText(event.kind, a, language);
     }
     if (event.kind === "recall") {
       const a = await latestCompletedVisit(d, event.userId);
       if (!a) throw Error("recall_gone");
-      notice = recallNotificationText(a, Number(event.snapshot));
+      notice = recallNotificationText(a, Number(event.snapshot), language);
     }
     const text =
       notice +
       "\n" +
       url.href +
-      "\nИзменения: войдите в аккаунт → Сервисы → История и связь с клиникой.\nУправление подпиской: Профиль → Связь по записи\n" +
+      (language === "kk"
+        ? "\nХабарламаларды басқару: Профиль → Жазылу бойынша байланыс\n"
+        : "\nИзменения: войдите в аккаунт → Сервисы → История и связь с клиникой.\nУправление сообщениями: Профиль → Связь по записи\n") +
       new URL("/demo/#notifications", origin).href;
     if (event.channel === "telegram") {
       if (!p.telegramChatId) throw Error("not_linked");
@@ -474,7 +536,8 @@ async function readTelegramLinks() {
         telegramChatId: String(m.chat.id),
         telegramLinkHash: null,
         telegramLinkExpiresAt: null,
-        telegramEnabled: false,
+        telegramEnabled: true,
+        optedOut: false,
       })
       .where(
         and(
@@ -769,6 +832,7 @@ export function registerNotificationRoutes(app: Express) {
         hourBefore: p.hourBefore,
         dayBefore: p.dayBefore,
         recallMonths: p.recallMonths ?? old?.recallMonths ?? 0,
+        optedOut: !p.emailEnabled && !p.telegramEnabled,
         consentedAt: unchanged ? old.consentedAt : new Date(),
       };
       await d

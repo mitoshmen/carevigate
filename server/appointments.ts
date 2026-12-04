@@ -260,6 +260,13 @@ export function registerAppointmentRoutes(app: Express) {
         requestedTime: p.time,
         consentAt: new Date(),
       });
+      // The booking consent covers service messages about this visit: reminders switch on automatically.
+      try {
+        const { enableServiceReminders } = await import("./notifications");
+        await enableServiceReminders(res.locals.userId);
+      } catch {
+        console.warn("[Notifications] auto_enable_failed");
+      }
       res.status(201).json({ id: p.requestId, status: "requested" });
     })
   );
