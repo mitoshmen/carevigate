@@ -93,9 +93,9 @@ export function securityHeaders(
         "default-src 'self'; script-src 'self'" +
           (downloadable ? " 'unsafe-inline'" : " 'nonce-" + nonce + "'") +
           (telegram ? " https://telegram.org" : "") +
-          "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src https://www.openstreetmap.org" +
+          " https://maps.qaida.io; style-src 'self' 'unsafe-inline' https://maps.qaida.io; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://maps.qaida.io; frame-src https://www.openstreetmap.org" +
           (telegram ? " https://oauth.telegram.org" : "") +
-          "; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+          "; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
       );
       if (req.secure) res.set("Strict-Transport-Security", "max-age=31536000");
     }

@@ -1,0 +1,56 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+vi.mock("./db", () => ({ getDb: vi.fn() }));
+import { qaidaPoint, externalRouteLinks, geocodeAddress, routeConfig } from "./clinicRoute";
+
+afterEach(() => vi.unstubAllEnvs());
+describe("Directions to a clinic", () => {
+  const answer = (level: string, point: unknown) => ({ results: [{ point, match: { level } }] });
+  it("takes the building point from a Qaida answer", () => {
+    expect(qaidaPoint(answer("house", [76.9466, 43.2421]))).toEqual([76.9466, 43.2421]);
+    expect(qaidaPoint(answer("street", [71.41, 51.14]))).toEqual([71.41, 51.14]);
+  });
+  it("refuses a city-level point, a missing point or one outside Kazakhstan", () => {
+    expect(qaidaPoint(answer("city", [76.9, 43.2]))).toBeNull();
+    expect(qaidaPoint(answer("house", [null, null]))).toBeNull();
+    expect(qaidaPoint(answer("house", [37.6, 55.7]))).toBeNull();
+    expect(qaidaPoint({ results: [] })).toBeNull();
+    expect(qaidaPoint("bad")).toBeNull();
+  });
+  it("builds app links from coordinates, or from the address when there are none", () => {
+    const withPoint = externalRouteLinks("Клиника", "Алматы, Абая 10", [76.9466, 43.2421]);
+    expect(withPoint.twoGis).toBe("https://2gis.kz/directions/points/%7C76.9466%2C43.2421");
+    expect(withPoint.google).toContain("destination=43.2421%2C76.9466");
+    expect(withPoint.yandex).toContain("rtext=~43.2421%2C76.9466");
+    const byAddress = externalRouteLinks("Клиника", "Алматы, Абая 10", null);
+    expect(byAddress.google).toContain(encodeURIComponent("Клиника, Алматы, Абая 10"));
+  });
+  it("keeps the server key on the server and hands out only the browser key", () => {
+    vi.stubEnv("QAIDA_API_KEY", "server-secret");
+    vi.stubEnv("QAIDA_BROWSER_KEY", "browser-key");
+    expect(JSON.stringify(routeConfig())).not.toContain("server-secret");
+    expect(routeConfig()).toMatchObject({ map: true, browserKey: "browser-key", geocoder: true });
+  });
+  it("asks Qaida with the key in the X-Api-Key header and caches the answer", async () => {
+    vi.stubEnv("QAIDA_API_KEY", "k".repeat(48));
+    const calls: any[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: any, init: any) => {
+      calls.push({ url: String(url), key: init.headers["X-Api-Key"] });
+      return new Response(JSON.stringify(answer("house", [76.95, 43.24])), { status: 200 });
+    }) as any;
+    try {
+      expect(await geocodeAddress("Алматы, Абая 10 test-cache")).toEqual([76.95, 43.24]);
+      expect(await geocodeAddress("Алматы, Абая 10 test-cache")).toEqual([76.95, 43.24]);
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toContain("https://api.qaida.io/parse?");
+    expect(calls[0].url).not.toContain("kkkk");
+    expect(calls[0].key).toBe("k".repeat(48));
+  });
+  it("does nothing without a server key", async () => {
+    vi.stubEnv("QAIDA_API_KEY", "");
+    expect(await geocodeAddress("Алматы, Абая 10")).toBeNull();
+  });
+});
