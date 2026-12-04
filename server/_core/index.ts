@@ -1,3 +1,6 @@
+import {setDefaultResultOrder} from "node:dns";
+// Render egress has no working IPv6 route: prefer IPv4 for outbound APIs (Telegram, Resend).
+setDefaultResultOrder("ipv4first");
 import {registerClinicDesk} from "../clinicDesk";
 import {registerPublicRoutes} from '../publicRoutes';
 import {registerHospitalRoutes} from '../hospital';
