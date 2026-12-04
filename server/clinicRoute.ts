@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { and, eq } from "drizzle-orm";
 import { db, guard } from "./appointments";
 import { bookingClinics } from "../drizzle/schema";
+import { qaidaApiKey, qaidaBrowserKey, refreshQaidaKeys } from "./qaidaSettings";
 
 /**
  * Directions to a clinic. The server key (QAIDA_API_KEY) turns the clinic's
@@ -15,9 +16,9 @@ const cache = new Map<string, { point: [number, number] | null; at: number }>();
 let active = 0;
 
 export const routeConfig = () => ({
-  map: Boolean(process.env.QAIDA_BROWSER_KEY?.trim()),
-  browserKey: process.env.QAIDA_BROWSER_KEY?.trim() || null,
-  geocoder: Boolean(process.env.QAIDA_API_KEY?.trim()),
+  map: Boolean(qaidaBrowserKey()),
+  browserKey: qaidaBrowserKey() || null,
+  geocoder: Boolean(qaidaApiKey()),
 });
 
 /** Reads the best candidate's [lon, lat] from a Qaida /parse answer, only inside Kazakhstan. */
@@ -47,7 +48,7 @@ export function qaidaPoint(data: unknown): [number, number] | null {
 }
 
 export async function geocodeAddress(address: string, now = Date.now()) {
-  const key = process.env.QAIDA_API_KEY?.trim();
+  const key = qaidaApiKey();
   if (!key || !address.trim()) return null;
   const hit = cache.get(address);
   if (hit && now - hit.at < CACHE_MS) return hit.point;
@@ -102,9 +103,10 @@ export function externalRouteLinks(
 }
 
 export function registerClinicRouteRoutes(app: Express) {
-  app.get("/api/route/config", (_req, res) =>
-    res.set("Cache-Control", "no-store").json(routeConfig())
-  );
+  app.get("/api/route/config", async (_req, res) => {
+    await refreshQaidaKeys();
+    res.set("Cache-Control", "no-store").json(routeConfig());
+  });
   app.get(
     "/api/route/clinic/:id",
     guard(async (req, res) => {
@@ -123,6 +125,7 @@ export function registerClinicRouteRoutes(app: Express) {
         res.status(404).json({ error: "Клиника не найдена." });
         return;
       }
+      await refreshQaidaKeys();
       const point = await geocodeAddress(c.address);
       res.json({
         name: c.name,
