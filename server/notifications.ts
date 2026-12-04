@@ -523,7 +523,13 @@ export async function notificationTick(now = Date.now()) {
     } catch (e) {
       console.warn(
         "[Notifications] telegram_link_check_failed",
-        e instanceof Error ? e.message : "unknown"
+        e instanceof Error
+          ? e.message +
+              " " +
+              String((e as any).cause?.code ?? (e as any).cause?.name ?? "") +
+              " " +
+              String((e as any).cause?.message ?? "").slice(0, 120)
+          : "unknown"
       );
     }
     await generateEvents(now);
