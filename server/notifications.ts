@@ -18,11 +18,15 @@ import {
   hospitalProfiles,
   bookingClinics,
 } from "../drizzle/schema";
+import {
+  TELEGRAM_TOKEN_RE,
+  currentTelegramToken,
+  refreshTelegramToken,
+  telegramTokenVersion,
+} from "./telegramSettings";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export const notificationConfigured = () => ({
-  telegram: /^\d{5,20}:[A-Za-z0-9_-]{20,}$/.test(
-    process.env.TELEGRAM_NOTIFICATION_BOT_TOKEN || ""
-  ),
+  telegram: TELEGRAM_TOKEN_RE.test(currentTelegramToken()),
   email: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM),
 });
 const safe = (fn: (r: Request, s: Response) => Promise<unknown>) => guard(fn);
@@ -200,7 +204,7 @@ async function latestCompletedVisit(
 /** The owner may run login and reminders through one bot; then a Telegram sign-in already gives a private chat. */
 export const sameTelegramBot = () =>
   !!process.env.TELEGRAM_BOT_TOKEN &&
-  process.env.TELEGRAM_BOT_TOKEN === process.env.TELEGRAM_NOTIFICATION_BOT_TOKEN;
+  process.env.TELEGRAM_BOT_TOKEN === currentTelegramToken();
 async function noticeLanguage(userId: string): Promise<NoticeLanguage> {
   const [p] = await (await db())
     .select({ language: socialProfiles.language })
@@ -246,10 +250,16 @@ let lastRecallScan = 0;
 let botName = "",
   botUntil = 0,
   telegramOffset = 0,
+  tokenVersion = -1,
   workerRunning = false;
 async function telegram(method: string, data: Record<string, unknown>) {
-  const token = process.env.TELEGRAM_NOTIFICATION_BOT_TOKEN;
+  const token = currentTelegramToken();
   if (!notificationConfigured().telegram) throw Error("not_configured");
+  if (tokenVersion !== telegramTokenVersion()) {
+    tokenVersion = telegramTokenVersion();
+    botUntil = 0;
+    telegramOffset = 0;
+  }
   const r = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -801,6 +811,7 @@ async function generateEvents(now: number) {
 export function queueNotificationSnapshot(q: Pick<typeof hospitalQueue.$inferSelect,'updatedAt'|'status'|'visitDate'|'visitTime'|'destination'>){return hash(JSON.stringify([q.updatedAt.toISOString(),q.status,q.visitDate,q.visitTime,q.destination]));}
 export async function notificationTick(now = Date.now()) {
   if (workerRunning || !process.env.DATABASE_URL) return;
+  await refreshTelegramToken(now);
   const cfg = notificationConfigured();
   if (!cfg.email && !cfg.telegram) return;
   workerRunning = true;
@@ -967,7 +978,7 @@ export function registerNotificationRoutes(app: Express) {
         return;
       }
       try {
-        if (Date.now() > botUntil) {
+        if (Date.now() > botUntil || tokenVersion !== telegramTokenVersion()) {
           const me = await telegram("getMe", {});
           if (!/^[A-Za-z0-9_]{5,32}$/.test(me.username || ""))
             throw Error("bot");

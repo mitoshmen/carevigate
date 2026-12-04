@@ -9,6 +9,8 @@ import {registerCareOwnerRoutes} from './patientCare';
 import {registerOwnerDashboard} from './ownerDashboard';
 import {registerAppointmentOwnerRoutes} from './appointments';
 import {aiConfigured,saveAIKey} from './aiSettings';
+import {saveTelegramToken,TelegramTokenError,telegramTokenStatus} from './telegramSettings';
+import {notificationConfigured} from './notifications';
 import {isTrustedOrigin} from './security';
 import {promisify} from 'node:util';
 import type { Express, Request, Response } from 'express';
@@ -58,7 +60,12 @@ export function registerOwnerRoutes(app:Express){
   sessions.delete(digest(token(req)));attempts.delete(ip);const value=randomBytes(32).toString('base64url');sessions.set(digest(value),{expiresAt:now+30*60*1000,userId:requests.get(req)!});res.cookie(cookie,value,options()).json({authenticated:true});
   } catch { res.status(503).json({error:'Вход временно недоступен.'}); } finally { activeLogins--; }
  });
- app.get('/api/owner/status',async(req,res)=>{if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}try{res.json({databaseConfigured:Boolean(process.env.DATABASE_URL),geminiConfigured:await aiConfigured(),publicOriginConfigured:Boolean(process.env.APP_PUBLIC_ORIGIN),sessionMinutes:30});}catch{res.status(503).json({error:'Не удалось проверить настройки ИИ.'});};});
+ app.get('/api/owner/status',async(req,res)=>{if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}try{res.json({databaseConfigured:Boolean(process.env.DATABASE_URL),geminiConfigured:await aiConfigured(),publicOriginConfigured:Boolean(process.env.APP_PUBLIC_ORIGIN),telegramReminders:await telegramTokenStatus(),emailReminders:notificationConfigured().email,sessionMinutes:30});}catch{res.status(503).json({error:'Не удалось проверить настройки ИИ.'});};});
  app.put('/api/owner/ai-key',async(req,res)=>{if(!sameOrigin(req,res))return;if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}try{if(typeof req.body?.key!=='string')throw Error('invalid_api_key');await saveAIKey(req.body.key.trim());res.json({configured:true});}catch{res.status(400).json({error:'Не удалось сохранить ключ. Проверьте API-ключ и настройки шифрования сервера.'});}});
+ app.put('/api/owner/telegram-token',async(req,res)=>{if(!sameOrigin(req,res))return;if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}
+  const token=typeof req.body?.token==='string'?req.body.token.trim():'';
+  try{const bot=await saveTelegramToken(token);console.info('[Notifications] telegram_token_saved');res.json({configured:true,bot});}
+  catch(e){const why=e instanceof TelegramTokenError?e.message:'storage';res.status(400).json({error:why==='format'?'Это не похоже на токен бота. Скопируйте его из @BotFather целиком: цифры, двоеточие и буквы.':why==='rejected'?'Telegram не принял этот токен. Возьмите актуальный в @BotFather → /mybots → бот → API Token.':why==='network'?'Не удалось связаться с Telegram. Попробуйте ещё раз через минуту.':'Не удалось сохранить токен. Проверьте настройки шифрования сервера (APP_SETTINGS_KEY).'});}
+ });
  app.post('/api/owner/logout',(req,res)=>{if(!sameOrigin(req,res))return;sessions.delete(digest(token(req)));res.clearCookie(cookie,{...options(),maxAge:undefined}).json({ok:true});});
 }
