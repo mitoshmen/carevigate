@@ -136,7 +136,7 @@
   const arrowPts=floorPath(0),arrowLens=lengths(arrowPts);
   const here=current.floor===floor?{x:current.x-50,z:current.y-50}:null;
   let walkPts=null,walkLens=null,walkStart=0,walking=false,walkDone=false;
-  function startWalk(){walkPts=floorPath(current.floor===floor?startIndex:0);walkLens=lengths(walkPts);if(walkPts.length<2){walking=false;return false;}walking=true;walkDone=false;walkStart=performance.now();kick();return true;}
+  function startWalk(){lastInput=performance.now();walkPts=floorPath(current.floor===floor?startIndex:0);walkLens=lengths(walkPts);if(walkPts.length<2){walking=false;return false;}walking=true;walkDone=false;walkStart=performance.now();kick();return true;}
 
   function person(x,z,heading,phase,moving){
    const s=Math.sin(phase)*(moving?.6:0);
@@ -176,7 +176,8 @@
   const lightMatrix=multiply(ortho(82,80,260),camera(SUN.map(v=>v*170),[0,0,0]));
 
   // Shadow map: rendered once, the floor is static.
-  const SIZE=1024;let shadowTex=null,shadowFbo=null,shadowDepth=null,shadowOk=false;
+  const weak=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=3;
+  const SIZE=weak?512:1024;let shadowTex=null,shadowFbo=null,shadowDepth=null,shadowOk=false;
   if(shadowProgram){
    shadowTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,shadowTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,SIZE,SIZE,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
@@ -205,10 +206,11 @@
    if(walking&&walkPts){const s=(time-walkStart)/1000*12,p=along(walkPts,walkLens,s);return {target:[p.x,4,p.z],distance:62,pitch:.62,yaw:Math.atan2(-p.dx,-p.dz)};}
    return {target:[0,0,0],distance:185/scale,pitch,yaw};
   }
-  let frame=0,visible=true,lastLabels=0;
+  let frame=0,visible=true,lastLabels=0,lastFrame=0,lastInput=performance.now();
+  const IDLE_MS=20000;
   function draw(time=performance.now()){
    frame=0;if(!alive||!host.isConnected)return;
-   const width=host.clientWidth||600,height=Math.max(320,Math.min(520,width*.77)),dpr=Math.min(devicePixelRatio||1,2);if(canvas.style.height!==height+'px')canvas.style.height=height+'px';const rw=Math.round(width*dpr),rh=Math.round(height*dpr);if(canvas.width!==rw)canvas.width=rw;if(canvas.height!==rh)canvas.height=rh;
+   const width=host.clientWidth||600,height=Math.max(320,Math.min(520,width*.77)),dpr=Math.min(devicePixelRatio||1,weak?1.5:2);if(canvas.style.height!==height+'px')canvas.style.height=height+'px';const rw=Math.round(width*dpr),rh=Math.round(height*dpr);if(canvas.width!==rw)canvas.width=rw;if(canvas.height!==rh)canvas.height=rh;
    const g=cameraGoal(time),k=drag?1:walking?.08:.18;
    cam.target=cam.target.map((v,i)=>lerp(v,g.target[i],k));cam.distance=lerp(cam.distance,g.distance,k);cam.pitch=lerp(cam.pitch,g.pitch,k);cam.yaw=angleLerp(cam.yaw,g.yaw,walking?.06:k);
    const T=cam.target,eye=[T[0]+cam.distance*Math.sin(cam.yaw)*Math.cos(cam.pitch),T[1]+cam.distance*Math.sin(cam.pitch),T[2]+cam.distance*Math.cos(cam.yaw)*Math.cos(cam.pitch)],matrix=multiply(perspective(width/height),camera(eye,T));
@@ -232,16 +234,18 @@
    const settling=Math.abs(cam.distance-g.distance)>.05||Math.abs(cam.pitch-g.pitch)>.002||Math.abs(angleLerp(cam.yaw,g.yaw,1)-cam.yaw)>.002||cam.target.some((v,i)=>Math.abs(v-g.target[i])>.05);
    if(settling||animating())kick();
   }
-  const animating=()=>walking||(!reducedMotion()&&visible&&!document.hidden);
-  function kick(){if(!frame&&alive)frame=requestAnimationFrame(draw);}
-  canvas.onpointerdown=e=>{if(drag)return;if(walking){walking=false;walkPts=null;}drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);};
-  canvas.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;yaw+=(e.clientX-drag.x)*.009;pitch=Math.max(.35,Math.min(1.3,pitch+(e.clientY-drag.y)*.006));drag={id:e.pointerId,x:e.clientX,y:e.clientY};kick();};
+  const animating=()=>walking||(!reducedMotion()&&visible&&!document.hidden&&performance.now()-lastInput<IDLE_MS);
+  // Ambient animation runs at ~30 fps and stops after 20 s without input; camera moves and the walk run at full rate.
+  function kick(){if(!frame&&alive)frame=requestAnimationFrame(t=>{frame=0;const ambient=!walking&&!drag;if(ambient&&t-lastFrame<32){kick();return;}lastFrame=t;draw(t);});}
+  const touch=()=>{lastInput=performance.now();kick();};
+  canvas.onpointerdown=e=>{touch();if(drag)return;if(walking){walking=false;walkPts=null;}drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);};
+  canvas.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;lastInput=performance.now();yaw+=(e.clientX-drag.x)*.009;pitch=Math.max(.35,Math.min(1.3,pitch+(e.clientY-drag.y)*.006));drag={id:e.pointerId,x:e.clientX,y:e.clientY};kick();};
   canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;kick();};
   canvas.onwheel=e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();scale=Math.max(.8,Math.min(2.2,scale-e.deltaY*.002));kick();};
-  canvas.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')yaw-=.2;if(e.key==='ArrowRight')yaw+=.2;if(e.key==='ArrowUp')pitch=Math.min(1.3,pitch+.1);if(e.key==='ArrowDown')pitch=Math.max(.35,pitch-.1);if(e.key==='+')scale=Math.min(2.2,scale+.1);if(e.key==='-')scale=Math.max(.8,scale-.1);kick();};
+  canvas.onkeydown=e=>{touch();if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-'].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')yaw-=.2;if(e.key==='ArrowRight')yaw+=.2;if(e.key==='ArrowUp')pitch=Math.min(1.3,pitch+.1);if(e.key==='ArrowDown')pitch=Math.max(.35,pitch-.1);if(e.key==='+')scale=Math.min(2.2,scale+.1);if(e.key==='-')scale=Math.max(.8,scale-.1);kick();};
   canvas.addEventListener('webglcontextlost',()=>{if(alive)host.dispatchEvent(new CustomEvent('carevigate-3d-unavailable',{bubbles:true}));});
-  const io='IntersectionObserver' in window?new IntersectionObserver(([e])=>{visible=e.isIntersecting;if(visible)kick();}):null;io?.observe(canvas);
-  const onVisibility=()=>{if(!document.hidden)kick();};document.addEventListener('visibilitychange',onVisibility);
+  const io='IntersectionObserver' in window?new IntersectionObserver(([e])=>{visible=e.isIntersecting;if(visible)touch();}):null;io?.observe(canvas);
+  const onVisibility=()=>{if(!document.hidden)touch();};document.addEventListener('visibilitychange',onVisibility);
   const resize=new ResizeObserver(()=>kick());resize.observe(host);
   if(walk)startWalk();
   draw();
