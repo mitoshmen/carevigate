@@ -51,6 +51,7 @@ const message = (kind: string) =>
     reply: "В обсуждении плана появилось новое сообщение.",
     test: "Это проверка уведомлений Carevigate.",
     queue: "Вас пригласили по электронному талону. Откройте Carevigate и проверьте актуальный статус и кабинет.",
+    recall: "Пора на профилактический осмотр. Запишитесь в Carevigate.",
   })[kind] || "В аккаунте есть обновления.";
 export function appointmentSnapshot(a: {
   updatedAt: Date;
@@ -103,6 +104,76 @@ export function bookingNotificationText(
     return "Визит отмечен завершённым. История и материалы доступны в аккаунте Carevigate.";
   return "Статус записи обновлён. Уточните дату и время в аккаунте.";
 }
+export const RECALL_MONTHS = [0, 3, 6, 12] as const;
+const almatyDate = (t: number) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Almaty",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(t));
+/** The date a check-up invitation becomes due: the visit date plus N months (clamped to the month's last day). */
+export function recallDueDate(visitDate: string, months: number) {
+  const [y, m, d] = visitDate.split("-").map(Number);
+  const target = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(
+    Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+  target.setUTCDate(Math.min(d, last));
+  return target.toISOString().slice(0, 10);
+}
+/** Send once, from the due date for 30 days, only during daytime in Almaty (10:00–19:59). */
+export function recallDue(visitDate: string, months: number, now: number) {
+  if (!months || !/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) return false;
+  const due = recallDueDate(visitDate, months),
+    today = almatyDate(now),
+    hour = Number(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Almaty",
+        hour: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date(now))
+    );
+  const late = (Date.parse(today) - Date.parse(due)) / 86400000;
+  return late >= 0 && late <= 30 && hour >= 10 && hour < 20;
+}
+export function recallNotificationText(
+  a: { clinicName: string; confirmedDate: string | null; requestedDate: string },
+  months: number
+) {
+  const date = (a.confirmedDate || a.requestedDate).split("-").reverse().join(".");
+  return (
+    "Пора на профилактический осмотр. С визита в «" +
+    a.clinicName +
+    "» (" +
+    date +
+    ") прошло " +
+    months +
+    " мес. Стоматологи советуют осмотр и чистку каждые 6–12 месяцев. Выберите удобное время — клиника подтвердит запись."
+  );
+}
+async function latestCompletedVisit(
+  d: Awaited<ReturnType<typeof db>>,
+  userId: string
+) {
+  const rows = await d
+    .select()
+    .from(appointmentRequests)
+    .where(eq(appointmentRequests.userId, userId))
+    .orderBy(desc(appointmentRequests.updatedAt))
+    .limit(200);
+  const dateOf = (a: (typeof rows)[number]) => a.confirmedDate || a.requestedDate;
+  const completed = rows
+    .filter(a => a.status === "completed")
+    .sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
+  if (!completed) return null;
+  // A newer booking (requested, confirmed or completed) means the patient already came back.
+  const newer = rows.some(
+    a => a.id !== completed.id && a.status !== "cancelled" && dateOf(a) > dateOf(completed)
+  );
+  return newer ? null : completed;
+}
+let lastRecallScan = 0;
 let botName = "",
   botUntil = 0,
   telegramOffset = 0,
@@ -180,6 +251,21 @@ export async function notificationEventValid(
       .where(and(eq(hospitalQueue.id,event.referenceId!),eq(hospitalQueue.userId,event.userId))).limit(1);
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Almaty',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
     return !!row&&row.enabled&&row.active&&row.agreement&&row.q.status==='called'&&row.a.status==='confirmed'&&row.q.visitDate===today&&row.a.confirmedDate===row.q.visitDate&&row.a.confirmedTime===row.q.visitTime&&queueNotificationSnapshot(row.q)===event.snapshot;
+  }
+  if (event.kind === "recall") {
+    const [p] = await d
+      .select()
+      .from(settings)
+      .where(eq(settings.userId, event.userId))
+      .limit(1);
+    const months = Number(event.snapshot);
+    if (!p || p.recallMonths !== months) return false;
+    const a = await latestCompletedVisit(d, event.userId);
+    return (
+      !!a &&
+      a.id === event.referenceId &&
+      recallDue(a.confirmedDate || a.requestedDate, months, now)
+    );
   }
   if (["hour", "day", "appointment"].includes(event.kind)) {
     const [a] = await d
@@ -282,6 +368,10 @@ export async function dispatchNotification(
       url = new URL("/demo/", origin);
     if (url.protocol !== "https:") throw Error("invalid_origin");
     url.hash = event.kind==='queue'?'hospitals':"clinical";
+    if (event.kind === "recall") {
+      url.pathname = "/booking";
+      url.hash = "";
+    }
     if(event.kind==='queue')url.searchParams.set('view','queue');
     let notice = message(event.kind);
     if (["appointment", "hour", "day"].includes(event.kind)) {
@@ -303,6 +393,11 @@ export async function dispatchNotification(
         return;
       }
       notice = bookingNotificationText(event.kind, a);
+    }
+    if (event.kind === "recall") {
+      const a = await latestCompletedVisit(d, event.userId);
+      if (!a) throw Error("recall_gone");
+      notice = recallNotificationText(a, Number(event.snapshot));
     }
     const text =
       notice +
@@ -481,6 +576,22 @@ async function generateEvents(now: number) {
           "reminder:" + a.id + ":" + snapshot + ":" + n
         );
   }
+  const scanRecall = now - lastRecallScan >= 15 * 60000;
+  if (scanRecall) lastRecallScan = now;
+  for (const p of scanRecall ? byUser.values() : []) {
+    if (!p.recallMonths) continue;
+    const a = await latestCompletedVisit(d, p.userId);
+    if (!a) continue;
+    const visitDate = a.confirmedDate || a.requestedDate;
+    if (!recallDue(visitDate, p.recallMonths, now)) continue;
+    await enqueue(
+      p.userId,
+      "recall",
+      a.id,
+      String(p.recallMonths),
+      "recall:" + a.id + ":" + p.recallMonths
+    );
+  }
   const called=await d.select().from(hospitalQueue).where(and(inArray(hospitalQueue.userId,users),eq(hospitalQueue.status,'called'),eq(hospitalQueue.visitDate,today),gte(hospitalQueue.updatedAt,since))).limit(1000);
   for(const q of called){const p=byUser.get(q.userId);if(p&&q.updatedAt>=p.consentedAt){const snapshot=queueNotificationSnapshot(q);await enqueue(q.userId,'queue',q.id,snapshot,'queue:'+q.id+':'+snapshot);}}
   const plans = await d
@@ -581,6 +692,7 @@ export function registerNotificationRoutes(app: Express) {
           telegramEnabled: p?.telegramEnabled || false,
           hourBefore: p?.hourBefore ?? true,
           dayBefore: p?.dayBefore || false,
+          recallMonths: p?.recallMonths || 0,
           telegramLinked: !!p?.telegramChatId,
         },
         events: (
@@ -610,6 +722,9 @@ export function registerNotificationRoutes(app: Express) {
           telegramEnabled: z.boolean(),
           hourBefore: z.boolean(),
           dayBefore: z.boolean(),
+          recallMonths: z
+            .union([z.literal(0), z.literal(3), z.literal(6), z.literal(12)])
+            .optional(),
           consent: z.literal(true),
         })
         .strict()
@@ -646,12 +761,14 @@ export function registerNotificationRoutes(app: Express) {
             "hourBefore",
             "dayBefore",
           ] as const
-        ).every(key => old[key] === p[key]);
+        ).every(key => old[key] === p[key]) &&
+        (p.recallMonths === undefined || old.recallMonths === p.recallMonths);
       const values = {
         emailEnabled: p.emailEnabled,
         telegramEnabled: p.telegramEnabled,
         hourBefore: p.hourBefore,
         dayBefore: p.dayBefore,
+        recallMonths: p.recallMonths ?? old?.recallMonths ?? 0,
         consentedAt: unchanged ? old.consentedAt : new Date(),
       };
       await d

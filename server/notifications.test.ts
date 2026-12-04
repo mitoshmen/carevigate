@@ -16,6 +16,9 @@ import {
   dueReminderMinutes,
   registerNotificationRoutes,
   notificationEventValid,
+  recallDueDate,
+  recallDue,
+  recallNotificationText,
 } from "./notifications";
 let server: Server, origin: string, queue: any[][], writes: any[];
 function database() {
@@ -67,6 +70,48 @@ const req = (path: string, body?: unknown, method = body ? "POST" : "GET") =>
     headers: { Origin: origin, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
+describe("Check-up recall reminders", () => {
+  it("adds months and clamps to the end of shorter months", () => {
+    expect(recallDueDate("2026-01-31", 1)).toBe("2026-02-28");
+    expect(recallDueDate("2026-05-15", 6)).toBe("2026-11-15");
+    expect(recallDueDate("2026-08-31", 6)).toBe("2027-02-28");
+    expect(recallDueDate("2025-12-10", 12)).toBe("2026-12-10");
+  });
+  it("sends only from the due date for 30 days and only in Almaty daytime", () => {
+    const at = (iso: string) => Date.parse(iso);
+    expect(recallDue("2026-05-15", 6, at("2026-11-15T06:00:00Z"))).toBe(true); // 11:00 Almaty
+    expect(recallDue("2026-05-15", 6, at("2026-11-14T06:00:00Z"))).toBe(false); // a day early
+    expect(recallDue("2026-05-15", 6, at("2026-11-15T20:00:00Z"))).toBe(false); // 01:00 Almaty
+    expect(recallDue("2026-05-15", 6, at("2026-12-14T06:00:00Z"))).toBe(true);
+    expect(recallDue("2026-05-15", 6, at("2026-12-16T06:00:00Z"))).toBe(false); // older than 30 days
+    expect(recallDue("2026-05-15", 0, at("2026-11-15T06:00:00Z"))).toBe(false);
+  });
+  it("names the clinic and visit date without medical details", () => {
+    const text = recallNotificationText({ clinicName: "Клиника", confirmedDate: "2026-05-15", requestedDate: "2026-05-14" }, 6);
+    expect(text).toContain("15.05.2026");
+    expect(text).toContain("6 мес");
+  });
+  it("skips a queued recall once the patient booked again or changed the interval", async () => {
+    const completed = { id: "visit", userId: "account-A", status: "completed", confirmedDate: "2026-05-15", requestedDate: "2026-05-15", updatedAt: new Date("2026-05-15T10:00:00Z") };
+    const event: any = { kind: "recall", referenceId: "visit", userId: "account-A", snapshot: "6" };
+    const now = Date.parse("2026-11-16T06:00:00Z");
+    queue = [[{ recallMonths: 6 }], [completed]];
+    expect(await notificationEventValid(event, now)).toBe(true);
+    queue = [[{ recallMonths: 6 }], [completed, { ...completed, id: "next", status: "requested", requestedDate: "2026-11-20", confirmedDate: null }]];
+    expect(await notificationEventValid(event, now)).toBe(false);
+    queue = [[{ recallMonths: 12 }], [completed]];
+    expect(await notificationEventValid(event, now)).toBe(false);
+  });
+  it("accepts only the offered recall intervals", async () => {
+    vi.stubEnv("RESEND_API_KEY", "fixture");
+    vi.stubEnv("RESEND_FROM", "notify@example.test");
+    const p = { emailEnabled: true, telegramEnabled: false, hourBefore: true, dayBefore: false, consent: true };
+    queue = [[], [{ email: "fixture@example.test" }]];
+    expect((await req("/api/notifications", { ...p, recallMonths: 6 }, "PUT")).status).toBe(200);
+    expect(writes[0].recallMonths).toBe(6);
+    expect((await req("/api/notifications", { ...p, recallMonths: 5 }, "PUT")).status).toBe(400);
+  });
+});
 describe("Opt-in reminders and delivery channels", () => {
   it("skips a queued hour reminder after its delivery window even while the visit is still in the future", async () => {
     const visit=Date.parse("2026-11-20T10:00:00+05:00");
