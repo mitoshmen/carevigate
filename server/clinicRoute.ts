@@ -88,17 +88,13 @@ export function externalRouteLinks(
   if (point) {
     const [lon, lat] = point;
     return {
-      twoGis: "https://2gis.kz/directions/points/%7C" + lon + "%2C" + lat,
       google:
         "https://www.google.com/maps/dir/?api=1&destination=" + lat + "%2C" + lon,
-      yandex: "https://yandex.kz/maps/?rtext=~" + lat + "%2C" + lon + "&rtt=auto",
     };
   }
   const q = encodeURIComponent(label);
   return {
-    twoGis: "https://2gis.kz/search/" + q,
     google: "https://www.google.com/maps/dir/?api=1&destination=" + q,
-    yandex: "https://yandex.kz/maps/?text=" + q,
   };
 }
 

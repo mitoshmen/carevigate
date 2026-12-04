@@ -18,9 +18,8 @@ describe("Directions to a clinic", () => {
   });
   it("builds app links from coordinates, or from the address when there are none", () => {
     const withPoint = externalRouteLinks("Клиника", "Алматы, Абая 10", [76.9466, 43.2421]);
-    expect(withPoint.twoGis).toBe("https://2gis.kz/directions/points/%7C76.9466%2C43.2421");
+    expect(Object.keys(withPoint)).toEqual(["google"]);
     expect(withPoint.google).toContain("destination=43.2421%2C76.9466");
-    expect(withPoint.yandex).toContain("rtext=~43.2421%2C76.9466");
     const byAddress = externalRouteLinks("Клиника", "Алматы, Абая 10", null);
     expect(byAddress.google).toContain(encodeURIComponent("Клиника, Алматы, Абая 10"));
   });

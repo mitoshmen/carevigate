@@ -1,5 +1,5 @@
 // Directions to a clinic: a Qaida map with the route drawn on our page when the
-// site has a Qaida browser key, and links to 2GIS, Google Maps and Yandex Maps always.
+// site has a Qaida browser key, and a Google Maps link always.
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const lang = () => (document.documentElement.lang || 'ru').slice(0, 2);
@@ -35,10 +35,10 @@
   function links(name, address, point) {
     if (point) {
       const [lon, lat] = point;
-      return {twoGis: `https://2gis.kz/directions/points/%7C${lon}%2C${lat}`, google: `https://www.google.com/maps/dir/?api=1&destination=${lat}%2C${lon}`, yandex: `https://yandex.kz/maps/?rtext=~${lat}%2C${lon}&rtt=auto`};
+      return {google: `https://www.google.com/maps/dir/?api=1&destination=${lat}%2C${lon}`};
     }
     const q = encodeURIComponent([name, address].filter(Boolean).join(', '));
-    return {twoGis: `https://2gis.kz/search/${q}`, google: `https://www.google.com/maps/dir/?api=1&destination=${q}`, yandex: `https://yandex.kz/maps/?text=${q}`};
+    return {google: `https://www.google.com/maps/dir/?api=1&destination=${q}`};
   }
   const position = () => new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(Error('geo'));
@@ -77,7 +77,7 @@
     const status = msg => { $('[data-status]').textContent = msg || ''; };
     const paintLinks = () => {
       const l = info.links;
-      $('[data-apps]').innerHTML = [['2GIS', l.twoGis], ['Google Maps', l.google], ['Яндекс Карты', l.yandex]]
+      $('[data-apps]').innerHTML = [['Google Maps', l.google]]
         .map(([label, href]) => `<a class="button secondary" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`).join('');
     };
     paintLinks();
