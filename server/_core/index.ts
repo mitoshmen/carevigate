@@ -15,7 +15,6 @@ import {registerLifePlan} from '../lifePlan';
 import {registerSmileRoutes} from '../smile';
 import {registerClinicalRoutes} from '../clinicalWorkflow';
 import {registerNotificationRoutes,startNotificationWorker} from '../notifications';
-import {registerClinicFinderRoutes} from '../clinicFinder';
 import {registerClinicRouteRoutes} from '../clinicRoute';
 import {imageReview,researchXrayEnabled,imageAdmission,toothMaskEnabled} from '../imageReview';
 import {registerCareRoutes} from '../patientCare';
@@ -71,7 +70,6 @@ async function startServer() {
     res.download(path.resolve(process.cwd(), process.env.NODE_ENV === 'production' ? 'dist/public/downloads/Dental-X.html' : 'client/public/downloads/Dental-X.html'), 'Dental-X.html');
   });
   registerPublicRoutes(app);
-  registerClinicFinderRoutes(app);
   registerClinicRouteRoutes(app);
   registerAppointmentRoutes(app);
   registerClinicDesk(app);

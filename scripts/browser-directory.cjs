@@ -30,7 +30,6 @@ const root=path.resolve(__dirname,'..'),base='http://127.0.0.1:4175/',KEY='denta
  await page.locator('#directory-search').fill('');
  for(const city of ['almaty','shymkent','karaganda','aktobe','astana']){
   await page.locator('#directory-city').selectOption(city);assert.equal(await page.locator('.directory-doctor-card').count(),3);
-  assert.equal(new URL(await page.locator('#directory-real-map').getAttribute('href')).pathname.split('/')[1],city);
  }
  await page.locator('#directory-specialty').selectOption('children');
  for(const lang of ['kk','en','ru']){
@@ -49,7 +48,7 @@ const root=path.resolve(__dirname,'..'),base='http://127.0.0.1:4175/',KEY='denta
  assert.match(await location.locator('#directory-location-status').innerText(),/ближайший/);
  assert.equal(await location.locator('.directory-distance').count(),3);
  const saved=await location.evaluate(key=>localStorage.getItem(key),KEY);assert.doesNotMatch(saved,/latitude|longitude|51\.1694|71\.4491/);
- const mapUrl=await location.locator('#directory-real-map').getAttribute('href');assert.doesNotMatch(mapUrl,/latitude|longitude|51\.1694|71\.4491/);
+
  await location.locator('#logout').click();await location.locator('#find-dentist').click();assert.equal(await location.locator('.directory-distance').count(),0);
  const denied=await open({},()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_ok,fail)=>fail({code:1})},configurable:true}));
  await denied.locator('#directory-locate').click();assert.match(await denied.locator('#directory-location-status').innerText(),/не разрешён/);

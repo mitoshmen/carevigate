@@ -51,6 +51,7 @@
   };
  }
 
+ function collapse(box,form){form.style.display='none';const more=document.createElement('button');more.type='button';more.className='text-button';more.textContent=({en:'Replace',kk:'Ауыстыру'})[document.documentElement.lang]||'Заменить';more.onclick=()=>{form.style.display='grid';more.remove();form.querySelector('input')?.focus();};box.append(more);}
  function telegramBox(data,current){
   const M={ru:{title:'Напоминания пациентам',tg:'Telegram-бот',mail:'Почта',ok:b=>'работает'+(b?' · @'+b:''),bad:'токен не принят Telegram — вставьте новый',none:'не подключён',on:'настроена',off:'не настроена',ph:'Токен бота из @BotFather',save:'Подключить бота',saving:'Проверяем токен в Telegram…',done:b=>'Готово: бот @'+b+' подключён. Напоминания пойдут через него.',hint:'@BotFather → /mybots → ваш бот → API Token. Токен хранится на сервере зашифрованным и сюда больше не показывается.'},
    en:{title:'Patient reminders',tg:'Telegram bot',mail:'Email',ok:b=>'working'+(b?' · @'+b:''),bad:'Telegram rejected the token — paste a new one',none:'not connected',on:'configured',off:'not configured',ph:'Bot token from @BotFather',save:'Connect bot',saving:'Checking the token with Telegram…',done:b=>'Done: @'+b+' is connected and will send reminders.',hint:'@BotFather → /mybots → your bot → API Token. Stored encrypted on the server and never shown here again.'},
@@ -65,6 +66,7 @@
   const hint=document.createElement('p');hint.className='small';hint.textContent=l.hint;
   const out=document.createElement('p');out.className='small';out.setAttribute('role','status');
   form.append(input,button,hint,out);box.append(form);
+  if(!tg.missing&&tg.ok)collapse(box,form);
   form.onsubmit=async e=>{e.preventDefault();button.disabled=true;out.textContent=l.saving;
    try{const r=await api('/api/owner/telegram-token',{method:'PUT',body:JSON.stringify({token:input.value.trim()})});input.value='';out.textContent=l.done(r.bot);setTimeout(()=>{if(current===generation)panel(generation);},1500);}
    catch(err){out.textContent=err.message;}finally{button.disabled=false;}};
@@ -85,6 +87,7 @@
   const hint=document.createElement('p');hint.className='small';hint.textContent=l.hint;
   const out=document.createElement('p');out.className='small';out.setAttribute('role','status');
   form.append(apiInput,browserInput,button,hint,out);box.append(form);
+  if(q.browser)collapse(box,form);
   form.onsubmit=async e=>{e.preventDefault();button.disabled=true;out.textContent=l.saving;
    try{await api('/api/owner/qaida-keys',{method:'PUT',body:JSON.stringify({apiKey:apiInput.value.trim(),browserKey:browserInput.value.trim()})});apiInput.value='';browserInput.value='';out.textContent=l.done;setTimeout(()=>{if(current===generation)panel(generation);},1500);}
    catch(err){out.textContent=err.message;}finally{button.disabled=false;}};

@@ -1,5 +1,4 @@
-// Directions to a clinic: a Qaida map with the route drawn on our page when the
-// site has a Qaida browser key, and a Google Maps link always.
+// Directions to a clinic: a Qaida map with the route drawn on our page.
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const lang = () => (document.documentElement.lang || 'ru').slice(0, 2);
@@ -9,14 +8,13 @@
     walk: ['Пешком', 'On foot', 'Жаяу'],
     build: ['Построить маршрут от меня', 'Route from my location', 'Менен бағыт салу'],
     locating: ['Определяем, где вы…', 'Finding your location…', 'Орныңызды анықтаймыз…'],
-    noGeo: ['Не удалось узнать ваше местоположение. Разрешите доступ к геопозиции или откройте маршрут в приложении ниже.', 'Could not get your location. Allow location access or open the route in an app below.', 'Орныңызды анықтау мүмкін болмады. Геолокацияға рұқсат беріңіз немесе төмендегі қолданбада ашыңыз.'],
-    mapFail: ['Карта сейчас недоступна. Откройте маршрут в приложении ниже.', 'The map is unavailable now. Open the route in an app below.', 'Карта қазір қолжетімсіз. Бағытты төмендегі қолданбада ашыңыз.'],
-    apps: ['Открыть маршрут в приложении', 'Open the route in an app', 'Бағытты қолданбада ашу'],
+    noGeo: ['Не удалось узнать ваше местоположение. Разрешите доступ к геопозиции в настройках браузера и нажмите кнопку ещё раз.', 'Could not get your location. Allow location access in your browser settings and press the button again.', 'Орныңызды анықтау мүмкін болмады. Браузер баптауларында геолокацияға рұқсат беріп, батырманы қайта басыңыз.'],
+    mapFail: ['Карта сейчас недоступна. Попробуйте ещё раз через минуту.', 'The map is unavailable now. Try again in a minute.', 'Карта қазір қолжетімсіз. Бір минуттан соң қайталаңыз.'],
     min: ['мин', 'min', 'мин'],
     km: ['км', 'km', 'км'],
     traffic: ['из них пробки', 'traffic', 'кептеліс'],
     close: ['Закрыть', 'Close', 'Жабу'],
-    noMap: ['Маршрут откроется в приложении карт на вашем телефоне.', 'The route opens in a map app on your phone.', 'Бағыт телефоныңыздағы карта қолданбасында ашылады.'],
+    noMap: ['Карта маршрута скоро появится. Адрес клиники указан выше.', 'The route map is coming soon. The clinic address is shown above.', 'Бағыт картасы жақында қосылады. Клиника мекенжайы жоғарыда.'],
   };
   const t = k => T[k][Math.max(0, ['ru', 'en', 'kk'].indexOf(lang()))];
   let configPromise, loader;
@@ -30,15 +28,6 @@
       s.onerror = () => { loader = null; reject(Error('qaida')); };
       document.head.append(s);
     });
-  }
-  /** Same rules as the server, for visits typed by hand that have no clinic id. */
-  function links(name, address, point) {
-    if (point) {
-      const [lon, lat] = point;
-      return {google: `https://www.google.com/maps/dir/?api=1&destination=${lat}%2C${lon}`};
-    }
-    const q = encodeURIComponent([name, address].filter(Boolean).join(', '));
-    return {google: `https://www.google.com/maps/dir/?api=1&destination=${q}`};
   }
   const position = () => new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(Error('geo'));
@@ -58,7 +47,7 @@
   let map = null;
   async function open({clinicId = '', name = '', address = ''} = {}) {
     const d = shell();
-    let info = {name, address, point: null, links: links(name, address, null)};
+    let info = {name, address, point: null};
     d.innerHTML = `<button type="button" class="control account-close" data-close aria-label="${esc(t('close'))}">×</button>
       <h2 id="clinic-route-title">${esc(t('title'))}</h2>
       <p class="cv-route-place"><strong data-name>${esc(name)}</strong><br><span data-address>${esc(address)}</span></p>
@@ -70,24 +59,16 @@
         <button type="button" class="button" data-build>${esc(t('build'))}</button>
         <div class="cv-route-map" data-map></div>
       </div>
-      <p class="cv-route-status" role="status" data-status></p>
-      <p class="small" data-apps-title>${esc(t('apps'))}</p>
-      <div class="actions cv-route-apps" data-apps></div>`;
+      <p class="cv-route-status" role="status" data-status></p>`;
     const $ = s => d.querySelector(s);
     const status = msg => { $('[data-status]').textContent = msg || ''; };
-    const paintLinks = () => {
-      const l = info.links;
-      $('[data-apps]').innerHTML = [['Google Maps', l.google]]
-        .map(([label, href]) => `<a class="button secondary" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`).join('');
-    };
-    paintLinks();
     $('[data-close]').onclick = () => d.close();
     d.addEventListener('close', () => { try { map?.remove?.(); } catch {} map = null; }, {once: true});
     if (!d.open) d.showModal();
     if (clinicId) {
       try {
         const r = await fetch('/api/route/clinic/' + encodeURIComponent(clinicId), {cache: 'no-store'});
-        if (r.ok) { info = await r.json(); $('[data-name]').textContent = info.name; $('[data-address]').textContent = info.address; paintLinks(); }
+        if (r.ok) { info = await r.json(); $('[data-name]').textContent = info.name; $('[data-address]').textContent = info.address; }
       } catch {}
     }
     const cfg = await config();
@@ -123,5 +104,5 @@
     }
     $('[data-build]').onclick = build;
   }
-  window.CvClinicRoute = {open, links};
+  window.CvClinicRoute = {open};
 })();
