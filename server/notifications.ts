@@ -150,6 +150,16 @@ export function recallDue(visitDate: string, months: number, now: number) {
   const late = (Date.parse(today) - Date.parse(due)) / 86400000;
   return late >= 0 && late <= 30 && hour >= 10 && hour < 20;
 }
+/** Email reminders are handed to Resend ahead of time so they arrive even while the server sleeps. */
+export const SCHEDULE_AHEAD_MS = 71 * 3600000;
+const SCHEDULE_MIN_MS = 5 * 60000;
+export function canScheduleEmail(sendAt: number, now: number) {
+  return sendAt - now > SCHEDULE_MIN_MS && sendAt - now <= SCHEDULE_AHEAD_MS;
+}
+/** First moment a recall invitation may go out: 10:00 Almaty on the due date. */
+export function recallSendAt(visitDate: string, months: number) {
+  return Date.parse(recallDueDate(visitDate, months) + "T10:00:00+05:00");
+}
 export function recallNotificationText(
   a: { confirmedDate: string | null; requestedDate: string },
   months: number,
@@ -264,7 +274,8 @@ async function enqueue(
   referenceId: string | null,
   snapshot: string | null,
   key: string,
-  onlyChannel?: "email" | "telegram"
+  onlyChannel?: "email" | "telegram",
+  scheduledFor?: Date
 ) {
   const d = await db(),
     [p] = await d
@@ -292,6 +303,7 @@ async function enqueue(
           referenceId,
           snapshot,
           channel,
+          scheduledFor: scheduledFor ?? null,
         })
         .onDuplicateKeyUpdate({ set: { eventKey: key + ":" + channel } });
     }
@@ -411,6 +423,11 @@ export async function dispatchNotification(
       .where(eq(settings.userId, event.userId))
       .limit(1);
     const ready = notificationConfigured();
+    const at =
+      event.channel === "email" && event.scheduledFor && +event.scheduledFor > now + 60000
+        ? +event.scheduledFor
+        : 0;
+    now = at || now;
     if (
       !p ||
       !ready[event.channel] ||
@@ -490,10 +507,22 @@ export async function dispatchNotification(
           to: [email],
           subject: "Carevigate — уведомление",
           text,
+          ...(at ? { scheduled_at: new Date(at).toISOString() } : {}),
         }),
         signal: AbortSignal.timeout(10000),
       });
       if (!r.ok) throw Error("email_failed");
+      if (at) {
+        const sent = (await r.json().catch(() => ({}))) as { id?: unknown };
+        await d
+          .update(events)
+          .set({
+            state: "scheduled",
+            providerId: typeof sent.id === "string" ? sent.id.slice(0, 100) : null,
+          })
+          .where(eq(events.id, event.id));
+        return;
+      }
     }
     await d
       .update(events)
@@ -506,6 +535,64 @@ export async function dispatchNotification(
       .set({ state: "failed" })
       .where(eq(events.id, event.id));
   }
+}
+async function cancelResendEmail(id: string) {
+  const r = await fetch(
+    "https://api.resend.com/emails/" + encodeURIComponent(id) + "/cancel",
+    {
+      method: "POST",
+      headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY },
+      signal: AbortSignal.timeout(10000),
+    }
+  );
+  if (!r.ok) throw Error("email_cancel_failed " + r.status);
+}
+/** Marks scheduled emails sent once their time passes, and cancels those whose booking or settings changed. */
+export async function reconcileScheduledEmails(now = Date.now()) {
+  const d = await db();
+  const rows = await d
+    .select()
+    .from(events)
+    .where(eq(events.state, "scheduled"))
+    .limit(200);
+  for (const e of rows) {
+    const at = e.scheduledFor ? +e.scheduledFor : 0;
+    if (!at || at <= now) {
+      await d
+        .update(events)
+        .set({ state: "sent", sentAt: e.scheduledFor ?? new Date(now) })
+        .where(and(eq(events.id, e.id), eq(events.state, "scheduled")));
+      continue;
+    }
+    const [p] = await d
+      .select()
+      .from(settings)
+      .where(eq(settings.userId, e.userId))
+      .limit(1);
+    if (p?.emailEnabled && (await notificationEventValid(e, at))) continue;
+    try {
+      if (e.providerId) await cancelResendEmail(e.providerId);
+      await d
+        .update(events)
+        .set({ state: "skipped" })
+        .where(and(eq(events.id, e.id), eq(events.state, "scheduled")));
+    } catch (err) {
+      console.warn(
+        "[Notifications] cancel_failed",
+        err instanceof Error ? err.message : "unknown"
+      );
+    }
+  }
+}
+/** Called before an account is deleted, so no scheduled email reaches a deleted user. */
+export async function cancelScheduledEmails(userId: string) {
+  if (!notificationConfigured().email) return;
+  const d = await db();
+  const rows = await d
+    .select()
+    .from(events)
+    .where(and(eq(events.userId, userId), eq(events.state, "scheduled")));
+  for (const e of rows) if (e.providerId) await cancelResendEmail(e.providerId);
 }
 async function readTelegramLinks() {
   if (!notificationConfigured().telegram) return;
@@ -608,6 +695,7 @@ async function generateEvents(now: number) {
       month: "2-digit",
       day: "2-digit",
     }).format(new Date(now + 86400000));
+  const ahead = almatyDate(now + SCHEDULE_AHEAD_MS + 86400000);
   const visits = await d
     .select()
     .from(appointmentRequests)
@@ -616,7 +704,7 @@ async function generateEvents(now: number) {
         inArray(appointmentRequests.userId, users),
         eq(appointmentRequests.status, "confirmed"),
         gte(appointmentRequests.confirmedDate, today),
-        lte(appointmentRequests.confirmedDate, tomorrow)
+        lte(appointmentRequests.confirmedDate, notificationConfigured().email ? ahead : tomorrow)
       )
     )
     .orderBy(
@@ -629,6 +717,20 @@ async function generateEvents(now: number) {
     if (!a.confirmedDate || !a.confirmedTime) continue;
     const snapshot = a.confirmedDate + "T" + a.confirmedTime,
       visit = +new Date(snapshot + ":00+05:00");
+    if (p.emailEnabled && notificationConfigured().email)
+      for (const n of [p.hourBefore ? 60 : 0, p.dayBefore ? 1440 : 0]) {
+        const sendAt = visit - n * 60000;
+        if (n && canScheduleEmail(sendAt, now) && +p.consentedAt <= sendAt)
+          await enqueue(
+            a.userId,
+            n === 60 ? "hour" : "day",
+            a.id,
+            snapshot,
+            "reminder:" + a.id + ":" + snapshot + ":" + n,
+            "email",
+            new Date(sendAt)
+          );
+      }
     for (const n of dueReminderMinutes(visit, now, p.hourBefore, p.dayBefore))
       if (+p.consentedAt <= visit - n * 60000)
         await enqueue(
@@ -646,6 +748,17 @@ async function generateEvents(now: number) {
     const a = await latestCompletedVisit(d, p.userId);
     if (!a) continue;
     const visitDate = a.confirmedDate || a.requestedDate;
+    const sendAt = recallSendAt(visitDate, p.recallMonths);
+    if (p.emailEnabled && notificationConfigured().email && canScheduleEmail(sendAt, now))
+      await enqueue(
+        p.userId,
+        "recall",
+        a.id,
+        String(p.recallMonths),
+        "recall:" + a.id + ":" + p.recallMonths,
+        "email",
+        new Date(sendAt)
+      );
     if (!recallDue(visitDate, p.recallMonths, now)) continue;
     await enqueue(
       p.userId,
@@ -715,6 +828,7 @@ export async function notificationTick(now = Date.now()) {
       .orderBy(events.createdAt)
       .limit(50);
     for (const e of pending) await dispatchNotification(e, now);
+    if (cfg.email) await reconcileScheduledEmails(now);
     await d
       .update(events)
       .set({ state: "failed" })

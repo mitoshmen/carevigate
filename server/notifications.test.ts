@@ -20,6 +20,10 @@ import {
   recallDue,
   recallNotificationText,
   enableServiceReminders,
+  canScheduleEmail,
+  recallSendAt,
+  dispatchNotification,
+  reconcileScheduledEmails,
 } from "./notifications";
 let server: Server, origin: string, queue: any[][], writes: any[];
 function database() {
@@ -36,6 +40,14 @@ function database() {
       };
       return c;
     },
+    update: () => ({
+      set: (v: any) => ({
+        where: () => {
+          writes.push({ update: v });
+          return Promise.resolve([{ affectedRows: 1 }]);
+        },
+      }),
+    }),
     insert: () => ({
       values: (v: any) => {
         writes.push(v);
@@ -350,5 +362,82 @@ describe('EmQadam queue notifications',()=>{
     const event:any={kind:'queue',userId:'account-A',referenceId:'ticket',snapshot:queueNotificationSnapshot(q as any)};
     queue=[[{q,a:{status:'confirmed',confirmedDate:q.visitDate,confirmedTime:q.visitTime},enabled:true,active:true,agreement:true}]];expect(await notificationEventValid(event,now)).toBe(false);
     expect(queueNotificationSnapshot({...q,destination:'other'} as any)).not.toBe(event.snapshot);
+  });
+});
+
+describe("Email reminders scheduled ahead with Resend", () => {
+  const visit = {
+    id: "a",
+    userId: "account-A",
+    status: "confirmed",
+    confirmedDate: "2026-12-10",
+    confirmedTime: "10:00",
+    requestedDate: "2026-12-10",
+    requestedTime: "10:00",
+  };
+  const event = {
+    id: "e1",
+    kind: "hour",
+    channel: "email",
+    referenceId: "a",
+    userId: "account-A",
+    snapshot: "2026-12-10T10:00",
+    state: "pending",
+    scheduledFor: new Date("2026-12-10T09:00:00+05:00"),
+    providerId: null,
+  } as any;
+  const settingsRow = { userId: "account-A", emailEnabled: true, telegramEnabled: false };
+  it("only schedules between five minutes and 71 hours ahead", () => {
+    const now = Date.parse("2026-12-01T00:00:00Z");
+    expect(canScheduleEmail(now + 2 * 60000, now)).toBe(false);
+    expect(canScheduleEmail(now + 3600000, now)).toBe(true);
+    expect(canScheduleEmail(now + 71 * 3600000, now)).toBe(true);
+    expect(canScheduleEmail(now + 73 * 3600000, now)).toBe(false);
+  });
+  it("sends a recall at 10:00 Almaty on its due date", () => {
+    expect(new Date(recallSendAt("2026-06-15", 6)).toISOString()).toBe("2026-12-15T05:00:00.000Z");
+  });
+  it("hands a future reminder to Resend with scheduled_at and keeps its id", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("RESEND_FROM", "Carevigate <no-reply@example.com>");
+    vi.stubEnv("APP_PUBLIC_ORIGIN", "https://carevigate.com");
+    queue = [[settingsRow], [visit], [{ language: "ru" }], [visit], [visit], [{ email: "p@example.com" }]];
+    const calls: any[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: any, init: any) => {
+      calls.push({ url: String(url), body: JSON.parse(init.body) });
+      return new Response(JSON.stringify({ id: "resend-1" }), { status: 200 });
+    }) as any;
+    try {
+      await dispatchNotification(event, Date.parse("2026-12-09T12:00:00+05:00"));
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe("https://api.resend.com/emails");
+    expect(calls[0].body.scheduled_at).toBe("2026-12-10T04:00:00.000Z");
+    expect(writes.at(-1)).toEqual({ update: { state: "scheduled", providerId: "resend-1" } });
+  });
+  it("cancels a scheduled email once the visit is cancelled", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    queue = [[{ ...event, state: "scheduled", providerId: "resend-1" }], [settingsRow], [{ ...visit, status: "cancelled" }]];
+    const calls: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: any) => {
+      calls.push(String(url));
+      return new Response("{}", { status: 200 });
+    }) as any;
+    try {
+      await reconcileScheduledEmails(Date.parse("2026-12-09T12:00:00+05:00"));
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(calls).toEqual(["https://api.resend.com/emails/resend-1/cancel"]);
+    expect(writes.at(-1)).toEqual({ update: { state: "skipped" } });
+  });
+  it("marks a scheduled email sent once its time has passed", async () => {
+    queue = [[{ ...event, state: "scheduled", providerId: "resend-1" }]];
+    await reconcileScheduledEmails(Date.parse("2026-12-10T09:30:00+05:00"));
+    expect(writes.at(-1)).toMatchObject({ update: { state: "sent" } });
   });
 });

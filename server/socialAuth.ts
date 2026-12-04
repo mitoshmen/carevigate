@@ -570,6 +570,11 @@ export function registerSocialAuthRoutes(app: Express): void {
         res.status(400).json({ error: "Для удаления введите DELETE." });
         return;
       }
+      try {
+        await (await import("./notifications")).cancelScheduledEmails(session.userId);
+      } catch {
+        console.warn("[Auth] scheduled_email_cancel_failed");
+      }
       await db.transaction(async tx => {
         const account = await tx.select().from(socialUsers).where(eq(socialUsers.id, session.userId)).limit(1).for("update");
         if (!account[0]) throw new Error("account_missing");
