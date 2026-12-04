@@ -117,7 +117,15 @@ async function telegram(method: string, data: Record<string, unknown>) {
     signal: AbortSignal.timeout(10000),
   });
   const value = await r.json();
-  if (!r.ok || !value.ok) throw Error("telegram_failed");
+  if (!r.ok || !value.ok)
+    throw Error(
+      "telegram_failed " +
+        method +
+        " " +
+        String(value?.error_code ?? r.status) +
+        " " +
+        String(value?.description ?? "").replace(/[^\w .:,'()-]/g, "").slice(0, 160)
+    );
   return value.result;
 }
 async function enqueue(
@@ -512,8 +520,11 @@ export async function notificationTick(now = Date.now()) {
   try {
     try {
       await readTelegramLinks();
-    } catch {
-      console.warn("[Notifications] telegram_link_check_failed");
+    } catch (e) {
+      console.warn(
+        "[Notifications] telegram_link_check_failed",
+        e instanceof Error ? e.message : "unknown"
+      );
     }
     await generateEvents(now);
     const d = await db();
