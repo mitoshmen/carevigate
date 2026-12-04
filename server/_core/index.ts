@@ -1,6 +1,9 @@
 import {setDefaultResultOrder} from "node:dns";
-// Render egress has no working IPv6 route: prefer IPv4 for outbound APIs (Telegram, Resend).
+import {setDefaultAutoSelectFamily} from "node:net";
+// Render egress has no IPv6 route, and Node's happy-eyeballs gives up after 250 ms per address:
+// api.telegram.org (Europe) is slower than that from Singapore, so connect over IPv4 directly.
 setDefaultResultOrder("ipv4first");
+setDefaultAutoSelectFamily(false);
 import {registerClinicDesk} from "../clinicDesk";
 import {registerPublicRoutes} from '../publicRoutes';
 import {registerHospitalRoutes} from '../hospital';
