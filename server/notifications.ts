@@ -556,7 +556,28 @@ export async function notificationTick(now = Date.now()) {
     workerRunning = false;
   }
 }
+async function egressProbe() {
+  const { lookup } = await import("node:dns/promises");
+  const { connect } = await import("node:net");
+  for (const host of ["api.telegram.org", "api.resend.com", "oauth2.googleapis.com"]) {
+    try {
+      const ips = await lookup(host, { all: true });
+      for (const { address, family } of ips.slice(0, 4)) {
+        const ok = await new Promise<string>(done => {
+          const s = connect({ host: address, port: 443, family });
+          const t = setTimeout(() => (s.destroy(), done("timeout")), 5000);
+          s.once("connect", () => (clearTimeout(t), s.destroy(), done("ok")));
+          s.once("error", e => (clearTimeout(t), done((e as any).code || "error")));
+        });
+        console.log("[Notifications] egress", host, "v" + family, address, ok);
+      }
+    } catch (e) {
+      console.log("[Notifications] egress", host, "dns", (e as any)?.code || "error");
+    }
+  }
+}
 export function startNotificationWorker() {
+  if (process.env.NODE_ENV === "production") void egressProbe().catch(() => {});
   const timer = setInterval(() => void notificationTick(), 30000);
   timer.unref();
   void notificationTick();
