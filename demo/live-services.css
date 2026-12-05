@@ -60,3 +60,24 @@ html[data-theme=light] :is(#live-services-dialog,.live-services-page) { backgrou
 .visit-late-chip:focus-visible{outline:3px solid #8ebfff;outline-offset:2px}
 :root[data-theme="dark"] .visit-late-sent svg{color:#f2c04d}
 .desk-late{margin:6px 0;padding:8px 10px;border-radius:10px;border-left:3px solid #e0a11b;background:color-mix(in srgb,#e0a11b 12%,transparent);font-weight:600;font-size:13px}
+
+/* Clinic list: open now / near me */
+.clinic-filters{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
+.clinic-chip{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.clinic-chip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+.clinic-chip-dot{width:9px;height:9px;border-radius:50%;background:#22a861;box-shadow:0 0 0 3px #22a86126}
+.clinic-chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.clinic-chip[aria-pressed="true"] .clinic-chip-dot{background:#fff;box-shadow:none}
+html[data-theme="dark"] .clinic-chip[aria-pressed="true"]{color:#0b1323}
+html[data-theme="dark"] .clinic-chip[aria-pressed="true"] .clinic-chip-dot{background:#0b1323}
+.clinic-chip:disabled{opacity:.6;cursor:progress}
+.clinic-chip:focus-visible{outline:3px solid #8ebfff;outline-offset:2px}
+.clinic-filter-status:empty{display:none}
+.clinic-meta{display:flex;flex-wrap:wrap;gap:6px 12px;margin:2px 0 4px;font-size:12.5px}
+.clinic-hours{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:600}
+.clinic-hours::before{content:"";width:8px;height:8px;border-radius:50%;background:#9aa8bc}
+.clinic-hours.is-open{color:#178a4f}
+.clinic-hours.is-open::before{background:#22a861}
+:root[data-theme="dark"] .clinic-hours.is-open{color:#6fdca0}
+.clinic-distance{color:var(--muted);font-weight:600}
+@media(max-width:560px){.clinic-chip{flex:1 1 0;justify-content:center;min-height:44px}}

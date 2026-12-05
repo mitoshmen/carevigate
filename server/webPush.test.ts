@@ -50,3 +50,20 @@ describe("Running late", () => {
   });
   it("ties the note to the exact slot", () => expect(slotOf(a)).toBe("2026-12-20T10:30"));
 });
+import { clinicHours, dayIntervals } from "./clinicHours";
+describe("Clinic opening hours from the doctor schedule", () => {
+  const doc = (days: number[], start: string, end: string, br: [string, string] | null = null, active = true) =>
+    ({ id: crypto.randomUUID(), name: "Doctor", active, days, start, end, breakStart: br?.[0] ?? null, breakEnd: br?.[1] ?? null });
+  const schedule = { providers: [doc([1, 2, 3, 4, 5], "09:00", "18:00", ["13:00", "14:00"]), doc([1, 3], "17:00", "20:00")], services: [] };
+  // Monday 2026-12-07, Almaty time.
+  const at = (t: string, date = "2026-12-07") => +new Date(date + "T" + t + ":00+05:00");
+  it("merges doctors and leaves out breaks", () =>
+    expect(dayIntervals(schedule, 1)).toEqual([[540, 780], [840, 1200]]));
+  it("is open while someone works and says until when", () =>
+    expect(clinicHours(schedule, at("10:00"))).toEqual({ known: true, openNow: true, closesAt: "13:00" }));
+  it("is closed during the shared break and reopens the same day", () =>
+    expect(clinicHours(schedule, at("13:30"))).toEqual({ known: true, openNow: false, opensAt: "14:00", opensInDays: 0 }));
+  it("finds the next working day after closing", () =>
+    expect(clinicHours(schedule, at("20:30", "2026-12-11"))).toEqual({ known: true, openNow: false, opensAt: "09:00", opensInDays: 3 }));
+  it("knows nothing without a schedule", () => expect(clinicHours(null)).toEqual({ known: false }));
+});

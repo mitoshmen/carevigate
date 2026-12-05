@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 vi.mock("./db", () => ({ getDb: vi.fn() }));
-import { qaidaPoint, externalRouteLinks, geocodeAddress, routeConfig } from "./clinicRoute";
+import { qaidaPoint, osmPoint, externalRouteLinks, geocodeAddress, routeConfig } from "./clinicRoute";
 
 afterEach(() => vi.unstubAllEnvs());
 describe("Directions to a clinic", () => {
@@ -48,8 +48,27 @@ describe("Directions to a clinic", () => {
     expect(calls[0].url).not.toContain("kkkk");
     expect(calls[0].key).toBe("k".repeat(48));
   });
-  it("does nothing without a server key", async () => {
+  it("falls back to OpenStreetMap without a Qaida key, naming the app", async () => {
     vi.stubEnv("QAIDA_API_KEY", "");
-    expect(await geocodeAddress("Алматы, Абая 10")).toBeNull();
+    const real = globalThis.fetch, calls: { url: string; ua: string }[] = [];
+    globalThis.fetch = (async (url: any, init: any) => {
+      calls.push({ url: String(url), ua: init?.headers?.["User-Agent"] });
+      return new Response(JSON.stringify([{ lat: "43.24", lon: "76.95", addresstype: "building" }]), { status: 200 });
+    }) as typeof fetch;
+    try {
+      expect(await geocodeAddress("Алматы, Абая 10 osm-test")).toEqual([76.95, 43.24]);
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toContain("https://nominatim.openstreetmap.org/search?");
+    expect(calls[0].url).toContain("countrycodes=kz");
+    expect(calls[0].ua).toMatch(/^Carevigate\//);
+  });
+  it("ignores city-wide and out-of-country answers from OpenStreetMap", () => {
+    expect(osmPoint([{ lat: "43.25", lon: "76.92", addresstype: "city" }])).toBeNull();
+    expect(osmPoint([{ lat: "55.75", lon: "37.62", addresstype: "building" }])).toBeNull();
+    expect(osmPoint([])).toBeNull();
+    expect(osmPoint([{ lat: "51.13", lon: "71.43", addresstype: "building" }])).toEqual([71.43, 51.13]);
   });
 });

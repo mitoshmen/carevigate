@@ -5,7 +5,9 @@ import { z } from "zod";
 import { getDb } from "./db";
 import { getSession, requireSameOrigin } from "./socialAuth";
 import { delaysFor, lateWindowOpen } from "./runningLate";
-import { ScheduleError, loadClinicSchedule, scheduleAssignment, attendanceToken, attendanceCurrent } from "./clinicScheduling";
+import { clinicHours } from "./clinicHours";
+import { peekPoint } from "./clinicRoute";
+import { ScheduleError, scheduleInput, loadClinicSchedule, scheduleAssignment, attendanceToken, attendanceCurrent } from "./clinicScheduling";
 import {
   careFamily,
   bookingClinics,
@@ -13,6 +15,7 @@ import {
   subscriptionRequests,
   appointmentAttendance,
   clinicDeskAudit,
+  clinicSchedules,
 } from "../drizzle/schema";
 export const plans = [
   { id: "patient", name: "Пациент", amount: 0, currency: "KZT" },
@@ -145,21 +148,30 @@ export function registerAppointmentRoutes(app: Express) {
   });
   app.get(
     "/api/booking/clinics",
-    guard(async (_req, res) =>
+    guard(async (_req, res) => {
+      const d = await db();
+      const clinics = await d
+        .select({
+          id: bookingClinics.id,
+          name: bookingClinics.name,
+          address: bookingClinics.address,
+          phone: bookingClinics.phone,
+        })
+        .from(bookingClinics)
+        .where(eq(bookingClinics.active, true));
+      const schedules = clinics.length
+        ? await d.select().from(clinicSchedules).where(inArray(clinicSchedules.clinicId, clinics.map(c => c.id)))
+        : [];
+      const now = Date.now();
       res.json({
-        clinics: await (
-          await db()
-        )
-          .select({
-            id: bookingClinics.id,
-            name: bookingClinics.name,
-            address: bookingClinics.address,
-            phone: bookingClinics.phone,
-          })
-          .from(bookingClinics)
-          .where(eq(bookingClinics.active, true)),
-      })
-    )
+        clinics: clinics.map(c => {
+          const row = schedules.find(s => s.clinicId === c.id);
+          const parsed = row ? scheduleInput.safeParse(row.configuration) : null;
+          const point = peekPoint(c.address, now);
+          return { ...c, hours: clinicHours(parsed?.success ? parsed.data : null, now), point: point ? [point[1], point[0]] : null };
+        }),
+      });
+    })
   );
   app.get(
     "/api/booking/appointments",

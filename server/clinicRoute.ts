@@ -47,11 +47,68 @@ export function qaidaPoint(data: unknown): [number, number] | null {
   return [lon, lat];
 }
 
-export async function geocodeAddress(address: string, now = Date.now()) {
-  const key = qaidaApiKey();
-  if (!key || !address.trim()) return null;
+/**
+ * Fallback when Qaida has no key or no answer: OpenStreetMap's public geocoder.
+ * Its rules allow light use with a clear app name, one request a second and
+ * cached answers, which suits a short list of clinics.
+ */
+let osmChain: Promise<unknown> = Promise.resolve();
+let osmLast = 0;
+export function osmPoint(data: unknown): [number, number] | null {
+  const first = Array.isArray(data) ? (data[0] as { lat?: unknown; lon?: unknown; addresstype?: unknown }) : null;
+  if (!first) return null;
+  // A whole city or region would send people to its centre, not the clinic.
+  if (["city", "town", "state", "country", "county", "region", "municipality"].includes(String(first.addresstype))) return null;
+  const lat = Number(first.lat), lon = Number(first.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lon < 46 || lon > 88 || lat < 40 || lat > 56) return null;
+  return [lon, lat];
+}
+async function osmGeocode(address: string): Promise<[number, number] | null> {
+  const run = osmChain.then(async () => {
+    const wait = osmLast + 1100 - Date.now();
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    osmLast = Date.now();
+    const url = new URL("https://nominatim.openstreetmap.org/search");
+    url.searchParams.set("q", address);
+    url.searchParams.set("format", "jsonv2");
+    url.searchParams.set("countrycodes", "kz");
+    url.searchParams.set("limit", "1");
+    const r = await fetch(url, {
+      headers: { "User-Agent": "Carevigate/1.0 (+https://carevigate.com)", "Accept-Language": "ru" },
+      signal: AbortSignal.timeout(8000),
+    });
+    return r.ok ? osmPoint(await r.json()) : null;
+  });
+  osmChain = run.catch(() => null);
+  return run.catch(() => null);
+}
+const pending = new Set<string>();
+/**
+ * For lists: the cached point right away, or null while the address is looked
+ * up in the background so the list never waits on a geocoder.
+ */
+export function peekPoint(address: string, now = Date.now()): [number, number] | null {
   const hit = cache.get(address);
   if (hit && now - hit.at < CACHE_MS) return hit.point;
+  if (!pending.has(address) && pending.size < 20) {
+    pending.add(address);
+    void geocodeAddress(address, now).finally(() => pending.delete(address));
+  }
+  return null;
+}
+export async function geocodeAddress(address: string, now = Date.now()) {
+  if (!address.trim()) return null;
+  const hit = cache.get(address);
+  if (hit && now - hit.at < CACHE_MS) return hit.point;
+  const point = (await qaidaGeocode(address, now)) ?? (await osmGeocode(address));
+  // Remember misses for an hour only, so a fixed address or a new key is picked up soon.
+  cache.set(address, { point, at: point ? now : now - CACHE_MS + 3600000 });
+  if (cache.size > 500) cache.delete(cache.keys().next().value!);
+  return point;
+}
+async function qaidaGeocode(address: string, now = Date.now()) {
+  const key = qaidaApiKey();
+  if (!key) return null;
   if (active >= 3) return null;
   active++;
   try {
@@ -66,10 +123,7 @@ export async function geocodeAddress(address: string, now = Date.now()) {
       console.warn("[Route] qaida_parse_failed", r.status);
       return null;
     }
-    const point = qaidaPoint(await r.json());
-    cache.set(address, { point, at: now });
-    if (cache.size > 500) cache.delete(cache.keys().next().value!);
-    return point;
+    return qaidaPoint(await r.json());
   } catch {
     console.warn("[Route] qaida_parse_failed network");
     return null;
