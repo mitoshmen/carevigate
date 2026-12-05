@@ -72,7 +72,8 @@ export function securityHeaders(
   return (req: Request, res: Response, next: NextFunction) => {
     if (req.path === '/api' || req.path.startsWith('/api/')) {
       // Applies before every route, including owner routes registered ahead of other middleware.
-      res.set({"Cache-Control":"no-store, private", "Pragma":"no-cache", "Expires":"0"});
+      // Personal data from the API must not be readable when another site embeds it.
+      res.set({"Cache-Control":"no-store, private", "Pragma":"no-cache", "Expires":"0", "Cross-Origin-Resource-Policy":"same-origin"});
     }
     res.set({
       "X-Content-Type-Options": "nosniff",
@@ -81,6 +82,7 @@ export function securityHeaders(
       "Permissions-Policy":
         "geolocation=(self), microphone=(self), camera=(self), payment=()",
       "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+      "X-Permitted-Cross-Domain-Policies": "none",
     });
     if (production) {
       const nonce = randomBytes(18).toString("base64");
@@ -97,7 +99,7 @@ export function securityHeaders(
           (telegram ? " https://oauth.telegram.org" : "") +
           "; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
       );
-      if (req.secure) res.set("Strict-Transport-Security", "max-age=31536000");
+      if (req.secure) res.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
     }
     next();
   };

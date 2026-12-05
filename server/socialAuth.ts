@@ -119,7 +119,7 @@ function setStateCookie(res: Response, provider: Provider, state: string): void 
   res.cookie(stateCookieName(provider), state, {
     httpOnly: true,
     secure: true,
-    sameSite: "none",
+    sameSite: "lax",
     path: `/api/auth/${provider}/callback`,
     maxAge: OAUTH_TTL_MS,
   });
@@ -129,7 +129,7 @@ function clearStateCookie(res: Response, provider: Provider): void {
   res.clearCookie(stateCookieName(provider), {
     httpOnly: true,
     secure: true,
-    sameSite: "none",
+    sameSite: "lax",
     path: `/api/auth/${provider}/callback`,
   });
 }
@@ -138,7 +138,7 @@ function setTelegramSdkStateCookie(res: Response, intent: Intent, state: string)
   res.cookie(telegramSdkStateCookieName(intent), state, {
     httpOnly: true,
     secure: true,
-    sameSite: "none",
+    sameSite: "lax",
     path: "/api/auth/telegram/sdk",
     maxAge: OAUTH_TTL_MS,
   });
@@ -148,7 +148,7 @@ function clearTelegramSdkStateCookie(res: Response, intent: Intent): void {
   res.clearCookie(telegramSdkStateCookieName(intent), {
     httpOnly: true,
     secure: true,
-    sameSite: "none",
+    sameSite: "lax",
     path: "/api/auth/telegram/sdk",
   });
 }
@@ -157,7 +157,7 @@ function setSessionCookie(res: Response, token: string): void {
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: true,
-    sameSite: "none",
+    sameSite: "lax",
     path: "/",
     maxAge: SESSION_TTL_MS,
   });
@@ -167,7 +167,7 @@ function clearSessionCookie(res: Response): void {
   res.clearCookie(SESSION_COOKIE, {
     httpOnly: true,
     secure: true,
-    sameSite: "none",
+    sameSite: "lax",
     path: "/",
   });
 }
