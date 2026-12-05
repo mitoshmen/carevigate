@@ -2,6 +2,9 @@
 // that is kept (and translated too if it is a known phrase). Used by i18n-fallback.js.
 window.CarevigateDict = [
 // Common
+["Выбрать фото","Фото таңдау","Choose photo"],
+["Удалить фото","Фотоны жою","Remove photo"],
+["Очистить дневник","Күнделікті тазалау","Clear diary"],
 ["Главная","Басты бет","Home"],
 ["На главную","Басты бетке","Home"],
 ["Профиль","Профиль","Profile"],

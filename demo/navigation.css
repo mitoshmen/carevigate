@@ -122,7 +122,7 @@ html[data-theme=light] .mobile-quick-nav{background:#fff}
 #patient-ai-dialog .ai-icon-btn:hover{background:var(--line,#e5edf7)}
 #patient-ai-dialog .ai-icon-btn:active{transform:scale(.92)}
 #patient-ai-dialog .ai-icon-btn:focus-visible{outline:3px solid #8ebfff;outline-offset:2px}
-#patient-ai-dialog .ai-send{background:#c9d6e8;color:#fff}
+#patient-ai-dialog .ai-send{background:linear-gradient(145deg,#2f86f6,#1554b4);color:#fff;opacity:.5}#patient-ai-dialog .ai-send svg{stroke-width:2.4}#patient-ai-dialog .ai-composer.has-text .ai-send{opacity:1}
 #patient-ai-dialog .ai-composer.has-text .ai-send{background:linear-gradient(145deg,#2f86f6,#1554b4);box-shadow:0 4px 12px #1554b440}
 #patient-ai-dialog .ai-send:disabled{opacity:.55;cursor:default}
 #patient-ai-dialog .ai-mic.is-on{background:#e5484d;color:#fff;animation:cvMicPulse 1.3s infinite}
@@ -135,3 +135,14 @@ html[data-theme=light] .mobile-quick-nav{background:#fff}
 #patient-ai-dialog .ai-clear,#patient-ai-dialog .ai-signin{font-size:12px;margin:0}
 @media(max-width:700px){#patient-ai-dialog{height:min(640px,calc(100dvh - 145px))}}
 @media(prefers-reduced-motion:reduce){#patient-ai-dialog[open],#patient-ai-dialog .chat-message,#patient-ai-dialog .ai-typing i,#patient-ai-dialog .ai-mic.is-on{animation:none}}
+/* Language switcher: three clear buttons instead of a dropdown, readable in both themes */
+.lang-native{display:none!important}
+.lang-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;border:1px solid var(--line,#c9d6e8);background:color-mix(in srgb,var(--card,#fff) 80%,transparent)}
+.lang-seg-btn{border:0;background:transparent;color:var(--muted,#55657c);font:600 12px/1 inherit;font-family:inherit;letter-spacing:.04em;padding:8px 10px;border-radius:999px;cursor:pointer;transition:background .18s,color .18s,box-shadow .18s}
+.lang-seg-btn:hover{color:var(--text,#13233a);background:color-mix(in srgb,var(--accent,#2f86f6) 12%,transparent)}
+.lang-seg-btn[aria-pressed="true"]{background:linear-gradient(145deg,#2f86f6,#1a62cc);color:#fff;box-shadow:0 3px 10px #1a62cc40}
+.lang-seg-btn:focus-visible{outline:3px solid #8ebfff;outline-offset:2px}
+:root[data-theme="dark"] .lang-seg{border-color:#3a4d6c;background:#ffffff0d}
+:root[data-theme="dark"] .lang-seg-btn{color:#c4d3ea}
+:root[data-theme="dark"] .lang-seg-btn:hover{color:#fff;background:#ffffff14}
+@media(max-width:600px){.lang-seg-btn{padding:7px 7px;font-size:11px}}
