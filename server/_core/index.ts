@@ -26,7 +26,7 @@ import { registerOwnerRoutes } from "../ownerAuth";
 import express from "express";
 import path from "node:path";
 import { createServer } from "http";
-import { patientChat } from "../patientChat";
+import { patientChat, patientTranscribe } from "../patientChat";
 import { dentalProxy } from "../dentalProxy";
 import { registerPrivacyRoutes } from "../privacyRoutes";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
@@ -49,6 +49,7 @@ async function startServer() {
   app.use('/api',createApiLimiter(),createApiConcurrency());
   app.use('/download',createApiLimiter({limit:20}));
   app.post("/api/dental/chat", requireSameOrigin, requirePatientAI, express.json({limit:"192kb"}), patientChat);
+  app.post("/api/dental/transcribe", requireSameOrigin, requirePatientAI, express.json({limit:"2mb"}), patientTranscribe);
   app.get("/api/dental/image-review/config", (_req,res)=>res.set("Cache-Control","no-store").json({yoloResearchEnabled:researchXrayEnabled(),experimentalDetectorEnabled:userDetectorEnabled(),defaultEngine:"visual",toothMaskEnabled:toothMaskEnabled(),panoramicDefaultEngine:toothMaskEnabled()?"tooth_mask":"visual"}));
   app.post("/api/dental/image-review", requireSameOrigin, requirePatientAI, imageAdmission, express.json({limit:"5mb"}), imageReview);
   app.get('/api/dental/detector',requirePatientAI,userDetectorConfig);
