@@ -1,6 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { randomUUID } from "node:crypto";
-import { and, eq, desc, inArray, getTableColumns } from "drizzle-orm";
+import { and, eq, desc, inArray, isNull, getTableColumns } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "./db";
 import { getSession, requireSameOrigin } from "./socialAuth";
@@ -16,6 +16,8 @@ import {
   appointmentAttendance,
   clinicDeskAudit,
   clinicSchedules,
+  clinicalDocuments,
+  clinicalGrants,
 } from "../drizzle/schema";
 export const plans = [
   { id: "patient", name: "Пациент", amount: 0, currency: "KZT" },
@@ -186,7 +188,13 @@ export function registerAppointmentRoutes(app: Express) {
           .orderBy(desc(appointmentRequests.createdAt))
           .limit(100);
       const late = await delaysFor(rows);
-      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateWindow:lateWindowOpen(a)})) });
+      // Photos the patient attached (titles only) and whether the clinic's doctors may see them.
+      const d = await db(), userId = res.locals.userId;
+      const docs = !rows.length ? [] : await d.select({ id: clinicalDocuments.id, appointmentId: clinicalDocuments.appointmentId, title: clinicalDocuments.title, createdAt: clinicalDocuments.createdAt })
+        .from(clinicalDocuments).where(eq(clinicalDocuments.userId, userId)).orderBy(desc(clinicalDocuments.createdAt)).limit(100);
+      const grants = !rows.length ? [] : await d.select({ appointmentId: clinicalGrants.appointmentId }).from(clinicalGrants)
+        .where(and(eq(clinicalGrants.userId, userId), isNull(clinicalGrants.revokedAt)));
+      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateWindow:lateWindowOpen(a),documents:docs.filter(x=>x.appointmentId===a.id).map(({appointmentId,...x})=>x),clinicAccess:grants.some(g=>g.appointmentId===a.id)})) });
     })
   );
   app.post('/api/booking/appointments/:id/attendance', requireSameOrigin, authenticated, guard(async (req,res)=>{

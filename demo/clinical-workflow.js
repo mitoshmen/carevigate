@@ -496,6 +496,6 @@
   document.addEventListener("dental-account-profile", followLink);
   window.addEventListener("hashchange", followLink);
   queueMicrotask(followLink);
-  window.DentalClinical = { open };
+  window.DentalClinical = { open, prepareImage };
   mount();
 })();

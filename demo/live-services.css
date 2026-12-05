@@ -81,3 +81,23 @@ html[data-theme="dark"] .clinic-chip[aria-pressed="true"] .clinic-chip-dot{backg
 :root[data-theme="dark"] .clinic-hours.is-open{color:#6fdca0}
 .clinic-distance{color:var(--muted);font-weight:600}
 @media(max-width:560px){.clinic-chip{flex:1 1 0;justify-content:center;min-height:44px}}
+
+/* Referral and test photos on a visit */
+.visit-docs{margin:12px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--card) 70%,transparent)}
+.visit-docs h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px}
+.visit-docs h4 svg{width:18px;height:18px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.visit-docs ul{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:4px}
+.visit-docs li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:13px}
+.visit-docs li>span{flex:1 1 160px;font-weight:600}
+.visit-docs-del{color:var(--bad)}
+.visit-docs-img{flex-basis:100%}
+.visit-docs-img:empty{display:none}
+.visit-docs-img img{display:block;max-width:100%;max-height:420px;border-radius:10px;border:1px solid var(--line);margin:6px 0}
+.visit-docs-access{font-size:12.5px;margin:4px 0 8px}
+.visit-docs-access.is-open{color:var(--good)}
+.visit-docs-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.visit-docs-add select{width:auto;min-width:150px;flex:0 1 auto}
+.visit-docs-pick{cursor:pointer;min-height:44px}
+.visit-docs-pick.is-busy{opacity:.6;pointer-events:none}
+.visit-docs-pick:focus-within{outline:3px solid #8ebfff;outline-offset:2px}
+@media(max-width:560px){.visit-docs-add select,.visit-docs-pick{flex:1 1 100%}}
