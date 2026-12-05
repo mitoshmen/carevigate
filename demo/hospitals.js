@@ -162,6 +162,14 @@
     f.onsubmit = e => {
       e.preventDefault();
       drawRoute(host);
+      const result = host.querySelector("[data-eq-route-result]");
+      if (!result) return;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      requestAnimationFrame(() => {
+        const top = result.getBoundingClientRect().top + scrollY - (document.querySelector(".app-header")?.offsetHeight || 0) - 12;
+        scrollTo({ top, behavior: still ? "auto" : "smooth" });
+        result.classList.remove("eq-route-flash"); void result.offsetWidth; result.classList.add("eq-route-flash");
+      });
     };
   }
   function drawRoute(host){

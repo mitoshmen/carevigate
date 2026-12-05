@@ -64,7 +64,7 @@
       for(const zone of (map.zones||[]).filter(z=>z.floor===floor)){const pts=zone.points.map(p=>p.map(v=>v*5).join(',')).join(' ');const x=zone.points.reduce((s,p)=>s+p[0],0)/zone.points.length*5,y=zone.points.reduce((s,p)=>s+p[1],0)/zone.points.length*5;content+=`<polygon class="cv-room-floor cv-room-${zone.tone}" points="${pts}"/><text class="cv-zone-name" x="${x}" y="${y}" text-anchor="middle">${esc(zone.label)}</text>`;}
       for(const area of (map.areas||[]).filter(a=>a.floor===floor)){
         content+=`<rect class="cv-room-floor cv-room-${area.tone}" x="${area.x*5}" y="${area.y*5}" width="${area.w*5}" height="${area.h*5}" rx="3"/>`;
-        const words=area.label.split(' '),lines=area.label.length>12&&words.length>1?[words.slice(0,-1).join(' '),words.at(-1)]:[area.label],x=(area.x+area.w/2)*5,y=(area.y+area.h/2)*5;
+        const label=window.CarevigateI18n?.tr(area.label)??area.label,words=label.split(' '),lines=label.length>12&&words.length>1?[words.slice(0,-1).join(' '),words.at(-1)]:[label],x=(area.x+area.w/2)*5,y=(area.y+area.h/2)*5;
         content+=`<text class="cv-room-name" text-anchor="middle" x="${x}" y="${y-(lines.length-1)*10}">${lines.map((t,i)=>`<tspan x="${x}" dy="${i?23:0}">${esc(t)}</tspan>`).join('')}</text>`;
         if(area.door)content+=line({x:(area.door-4)*5,y:(area.y+area.h)*5},{x:(area.door+4)*5,y:(area.y+area.h)*5},'cv-plan-door');
       }

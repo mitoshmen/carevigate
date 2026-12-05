@@ -889,3 +889,6 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 @media(prefers-reduced-motion:reduce){.cv-route-card,.cv-route-thumb,.cv-route-map-wrap,.cv-route-result,.cv-route-alert,.cv-route-sheet::backdrop{animation:none!important;transition:none!important}}
 .cv-getthere{margin-top:12px}
 .cv-home-eyebrow{margin:0 0 14px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent,#1a62cc)}
+@keyframes eqRouteFlash{0%{box-shadow:0 0 0 0 #2f86f680}60%{box-shadow:0 0 0 10px #2f86f600}100%{box-shadow:0 0 0 0 #2f86f600}}
+.eq-route-flash{animation:eqRouteFlash .9s ease-out;border-radius:18px}
+@media(prefers-reduced-motion:reduce){.eq-route-flash{animation:none}}
