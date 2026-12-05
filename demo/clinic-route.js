@@ -16,6 +16,8 @@
     mapFail: ['Карта сейчас недоступна. Адрес клиники указан выше — попробуйте позже.', 'The map is unavailable now. The clinic address is above — please try later.', 'Карта қазір қолжетімсіз. Клиника мекенжайы жоғарыда — кейінірек қайталаңыз.'],
     notFound: ['Не удалось найти здание по адресу клиники. Позвоните в клинику и уточните адрес.', 'We could not find the building at this address. Please call the clinic to check it.', 'Мекенжай бойынша ғимарат табылмады. Клиникаға қоңырау шалып нақтылаңыз.'],
     tooFar: ['Слишком далеко для такого маршрута. Попробуйте «На машине».', 'Too far for this kind of route. Try “By car”.', 'Бұл бағыт үшін тым алыс. «Көлікпен» таңдаңыз.'],
+    farAway: ['Вы сейчас примерно в {d} км от клиники — похоже, в другом городе. Маршрут построим, когда будете в городе клиники. Адрес указан выше.', 'You are about {d} km from the clinic — probably in another city. Open the route once you are in the clinic’s city. The address is above.', 'Сіз клиникадан шамамен {d} км қашықтасыз — басқа қалада болуыңыз мүмкін. Клиника қаласына келгенде бағыт саламыз. Мекенжай жоғарыда.'],
+    routeFail: ['Маршрут не построился. Если вы сейчас в другом городе, откройте его, когда будете рядом с клиникой. Адрес указан выше.', 'The route could not be built. If you are in another city, open it once you are near the clinic. The address is above.', 'Бағыт салынбады. Басқа қалада болсаңыз, клиникаға жақын болғанда ашыңыз. Мекенжай жоғарыда.'],
     noMap: ['Карта маршрута скоро появится. Адрес клиники указан выше.', 'The route map is coming soon. The clinic address is shown above.', 'Бағыт картасы жақында қосылады. Клиника мекенжайы жоғарыда.'],
     min: ['мин', 'min', 'мин'],
     h: ['ч', 'h', 'сағ'],
@@ -146,6 +148,11 @@
       alertBox('');
       setBusy(true, t('locating'));
       try { from = await position(); } catch { if (!from) return fail(t('noGeo')); }
+      if (Array.isArray(info.point) && from) {
+        const [a, b] = from, [c, e] = info.point, rad = Math.PI / 180;
+        const km = 6371 * 2 * Math.asin(Math.sqrt(Math.sin((e - b) * rad / 2) ** 2 + Math.cos(b * rad) * Math.cos(e * rad) * Math.sin((c - a) * rad / 2) ** 2));
+        if (km > 80) { $('[data-map-wrap]').classList.remove('is-open', 'is-loading'); return fail(t('farAway').replace('{d}', String(Math.round(km / 10) * 10))); }
+      }
       const wrap = $('[data-map-wrap]');
       wrap.classList.add('is-open', 'is-loading');
       $('[data-hint]').hidden = true;
@@ -161,7 +168,7 @@
             map.on('load', () => { clearTimeout(timer); done(); });
             map.on('error', e => { mapError = e?.code || 'error'; clearTimeout(timer); done(); });
           });
-          if (mapError && ['denied', 'serverKey', 'badKey', 'key'].includes(mapError)) throw Object.assign(Error('map'), {code: mapError});
+          if (mapError && ['denied', 'serverKey', 'badKey', 'key', 'origin'].includes(mapError)) throw Object.assign(Error('map'), {code: mapError});
         }
         const route = await map.route(from, info.point || [info.name, info.address].filter(Boolean).join(', '), {mode});
         wrap.classList.remove('is-loading');
@@ -174,14 +181,15 @@
       } catch (e) {
         const code = e?.code || '';
         console.warn('[route]', code || 'failed');
-        if (['denied', 'serverKey', 'badKey', 'key'].includes(code)) {
+        if (['denied', 'serverKey', 'badKey', 'key', 'origin'].includes(code)) {
           try { map?.remove?.(); } catch {}
           map = null;
           $('[data-map-wrap]').classList.remove('is-open');
           $('[data-body]').hidden = true;
           return fail(t('mapFail'));
         }
-        fail(code === 'notFound' ? t('notFound') : /30|distance|far/i.test(String(e?.message)) && mode === 'walk' ? t('tooFar') : t('mapFail'));
+        $('[data-map-wrap]').classList.remove('is-open');
+        fail(code === 'notFound' ? t('notFound') : /30|distance|far/i.test(String(e?.message)) && mode === 'walk' ? t('tooFar') : t('routeFail'));
       }
     }
     $('[data-build]').onclick = build;
