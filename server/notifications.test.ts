@@ -243,6 +243,7 @@ describe("Opt-in reminders and delivery channels", () => {
     expect(notificationConfigured()).toEqual({
       telegram: false,
       email: false,
+      push: false,
     }));
   it("never enables an unconfigured channel or a forged recipient", async () => {
     expect(

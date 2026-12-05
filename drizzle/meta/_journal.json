@@ -141,6 +141,13 @@
       "when": 1796600000000,
       "tag": "0019_scheduled_email",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "5",
+      "when": 1796700000000,
+      "tag": "0020_web_push",
+      "breakpoints": true
     }
   ]
 }

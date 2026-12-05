@@ -28,6 +28,71 @@
     if (!r.ok) throw Error(d.error || "Не удалось изменить настройки.");
     return d;
   }
+  // ---- Notifications on this device (Web Push) ----
+  const pushSupported = () =>
+    "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && window.isSecureContext;
+  const iosNeedsInstall = () =>
+    /iPhone|iPad|iPod/.test(navigator.userAgent) &&
+    !navigator.standalone &&
+    !matchMedia("(display-mode: standalone)").matches;
+  const keyBytes = b64 => {
+    const s = atob((b64 + "===".slice((b64.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(s, c => c.charCodeAt(0));
+  };
+  async function swRegistration() {
+    const found = await navigator.serviceWorker.getRegistration("/");
+    if (found) return found;
+    await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+    return Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((_, no) => setTimeout(() => no(Error("Не удалось запустить фоновый обработчик. Обновите страницу.")), 8000)),
+    ]);
+  }
+  async function deviceSubscription() {
+    if (!pushSupported()) return null;
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    return (await reg?.pushManager.getSubscription()) || null;
+  }
+  async function enablePush(key) {
+    if (!pushSupported()) throw Error("Этот браузер не умеет показывать уведомления.");
+    if (!key) throw Error("Уведомления в браузере временно недоступны.");
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted")
+      throw Error(
+        permission === "denied"
+          ? "Уведомления запрещены в настройках браузера. Разрешите их для этого сайта (значок замка в адресной строке) и нажмите ещё раз."
+          : "Разрешение не получено. Нажмите ещё раз и выберите «Разрешить»."
+      );
+    const reg = await swRegistration();
+    let sub = await reg.pushManager.getSubscription();
+    const subscribe = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+    try {
+      sub ||= await subscribe();
+    } catch {
+      // An old subscription made with another key blocks a new one: drop it and try once more.
+      await sub?.unsubscribe().catch(() => {});
+      sub = await subscribe();
+    }
+    await api("/push/subscribe", "POST", { subscription: sub.toJSON() });
+  }
+  async function disablePush() {
+    const sub = await deviceSubscription();
+    await api("/push", "DELETE", sub ? { endpoint: sub.endpoint } : {});
+    await sub?.unsubscribe().catch(() => {});
+  }
+  function pushSection(d, onDevice) {
+    let inner;
+    if (!pushSupported())
+      inner = iosNeedsInstall()
+        ? "<p>На iPhone уведомления работают, когда Carevigate добавлен на экран «Домой»: нажмите «Поделиться» → «На экран „Домой“», откройте Carevigate оттуда и включите здесь.</p>"
+        : "<p>Этот браузер не умеет показывать уведомления. Откройте Carevigate в Chrome, Edge, Firefox или Safari.</p>";
+    else if (!d.configured.push) inner = "<p>Уведомления в браузере временно недоступны.</p>";
+    else if (onDevice && d.preferences.pushEnabled)
+      inner = '<p class="notify-push-on">Включено на этом устройстве. Напоминания придут, даже если сайт закрыт.</p><button class="button secondary" type="button" data-notify-test="push">Проверить</button><button class="text-button" type="button" data-push-off>Выключить на этом устройстве</button>';
+    else
+      inner = '<p>Напоминание за сутки и за час, подтверждение и изменения записи — прямо на экран телефона или компьютера. Без Telegram и почты.</p><button class="button" type="button" data-push-on>Включить уведомления на этом устройстве</button>';
+    return `<section data-push-section><h3>На этом устройстве</h3>${inner}${d.pushDevices > (onDevice ? 1 : 0) ? `<p class="small">Включено ещё на других устройствах: ${d.pushDevices - (onDevice ? 1 : 0)}.</p>` : ""}</section>`;
+  }
   function setStatus(message, n) {
     if (dialog?.open && n === epoch) {
       const out = dialog.querySelector("[data-notify-status]");
@@ -40,10 +105,11 @@
     dialog.querySelector("[data-notify-body]").textContent = "Загружаем…";
     try {
       const d = await api("");
+      const onDevice = Boolean(await deviceSubscription().catch(() => null));
       if (n !== epoch || !dialog.open) return;
       const p = d.preferences;
       dialog.querySelector("[data-notify-body]").innerHTML =
-        `<p>Telegram и email вместо обычных SMS. Сообщения содержат только напоминание или факт обновления и ссылку на аккаунт — без снимков, жалоб и текста плана.</p><p class="notice">Для Telegram собственный домен не нужен. После привязки и согласия сообщения отправляются автоматически. На бесплатном засыпающем сервере напоминание может не отправиться; для надёжной доставки нужен постоянно работающий обработчик. Настройки каналов не включаются автоматически.</p><section><h3>Telegram</h3><p>${d.configured.telegram ? (p.telegramLinked ? "Личный чат с ботом привязан." : "Настройки бота добавлены владельцем; привяжите свой личный чат.") : "Бот уведомлений ещё не подключён владельцем. Вход через Telegram и бот уведомлений — разные функции."}</p>${d.configured.telegram ? `<button class="button secondary" type="button" data-telegram-link>Привязать мой Telegram</button>${p.telegramLinked ? '<button class="text-button" type="button" data-telegram-unlink>Отвязать Telegram</button>' : ""}<p data-bot-link></p><p class="small">Откройте ссылку в своём Telegram и нажмите Start. Через 30 секунд нажмите «Обновить» — канал включится сам. Ссылка одноразовая, действует 10 минут. Не передавайте её другим людям.</p>` : ""}</section><section><h3>Email</h3><p>${d.configured.email ? "Настройки почтовой отправки добавлены владельцем. После включения проверьте канал кнопкой ниже." : "Почтовая отправка пока не подключена владельцем."}</p><p>Адрес: ${esc(d.verifiedEmail || "Нужен связанный Google-аккаунт с подтверждённым email.")}</p>${!d.verifiedEmail ? '<a class="button secondary" href="/api/auth/google/start?intent=link">Подключить Google к этому аккаунту</a>' : ""}</section><form data-notify-form><label class="check-row"><input name="telegramEnabled" type="checkbox" ${p.telegramEnabled && d.configured.telegram && p.telegramLinked ? "checked" : ""} ${!d.configured.telegram || !p.telegramLinked ? "disabled" : ""}>Уведомления в Telegram</label><label class="check-row"><input name="emailEnabled" type="checkbox" ${p.emailEnabled && d.configured.email && d.verifiedEmail ? "checked" : ""} ${!d.configured.email || !d.verifiedEmail ? "disabled" : ""}>Уведомления на подтверждённый email</label><label class="check-row"><input name="hourBefore" type="checkbox" ${p.hourBefore ? "checked" : ""}>Напомнить за час</label><label class="check-row"><input name="dayBefore" type="checkbox" ${p.dayBefore ? "checked" : ""}>Напомнить за сутки</label><label class="notify-recall">Напомнить о следующем профосмотре<select class="input" name="recallMonths">${[[0,"Не напоминать"],[3,"Через 3 месяца после визита"],[6,"Через 6 месяцев (рекомендуем)"],[12,"Через 12 месяцев"]].map(([v,l])=>`<option value="${v}" ${Number(p.recallMonths||0)===v?"selected":""}>${l}</option>`).join("")}</select><span class="small">Это напоминание о плановом осмотре, например у стоматолога раз в полгода. Через выбранный срок после визита пришлём одно сообщение «Пора на профосмотр», если вы ещё не записались снова. Приходит днём по времени Алматы.</span></label><p class="small">При включённом канале также отправляются сообщения об изменении/отмене записи, опубликованном плане и новых ответах. При переносе учитывается актуальное подтверждённое время. Просроченные напоминания не отправляются задним числом.</p><label class="check-row"><input name="consent" type="checkbox" required>Разрешаю передавать выбранному сервису мой адрес / ID личного чата и короткие уведомления, включая дату и время приёма. В любой момент могу выключить каналы.</label><button class="button" type="submit">Сохранить настройки</button></form><div class="actions"></div><h3>Последние попытки доставки</h3>${d.events.map(e => `<p>${esc(e.text)} · ${esc(e.channel)} · ${{ pending: "В очереди", sending: "Отправляем", sent: "Принято сервисом доставки", failed: "Доставка не подтверждена", skipped: "Не отправлено: событие или настройки изменились" }[e.state]}</p>`).join("") || "<p>Попыток пока нет.</p>"}<p class="small">Статус «Принято сервисом» не означает, что сообщение прочитано. Проверка канала доступна раз в 5 минут. Ключи отправки настраиваются владельцем на сервере.</p>`;
+        `<p>Уведомления на телефоне, Telegram и email вместо обычных SMS. Сообщения содержат только напоминание или факт обновления и ссылку на аккаунт — без снимков, жалоб и текста плана.</p><p class="notice">Выберите, куда присылать напоминания. Каналы включаются только с вашего согласия, выключить их можно в любой момент.</p>${pushSection(d, onDevice)}<section><h3>Telegram</h3><p>${d.configured.telegram ? (p.telegramLinked ? "Личный чат с ботом привязан." : "Настройки бота добавлены владельцем; привяжите свой личный чат.") : "Бот уведомлений ещё не подключён владельцем. Вход через Telegram и бот уведомлений — разные функции."}</p>${d.configured.telegram ? `<button class="button secondary" type="button" data-telegram-link>Привязать мой Telegram</button>${p.telegramLinked ? '<button class="text-button" type="button" data-telegram-unlink>Отвязать Telegram</button>' : ""}<p data-bot-link></p><p class="small">Откройте ссылку в своём Telegram и нажмите Start. Через 30 секунд нажмите «Обновить» — канал включится сам. Ссылка одноразовая, действует 10 минут. Не передавайте её другим людям.</p>` : ""}</section><section><h3>Email</h3><p>${d.configured.email ? "Настройки почтовой отправки добавлены владельцем. После включения проверьте канал кнопкой ниже." : "Почтовая отправка пока не подключена владельцем."}</p><p>Адрес: ${esc(d.verifiedEmail || "Нужен связанный Google-аккаунт с подтверждённым email.")}</p>${!d.verifiedEmail ? '<a class="button secondary" href="/api/auth/google/start?intent=link">Подключить Google к этому аккаунту</a>' : ""}</section><form data-notify-form><label class="check-row"><input name="telegramEnabled" type="checkbox" ${p.telegramEnabled && d.configured.telegram && p.telegramLinked ? "checked" : ""} ${!d.configured.telegram || !p.telegramLinked ? "disabled" : ""}>Уведомления в Telegram</label><label class="check-row"><input name="emailEnabled" type="checkbox" ${p.emailEnabled && d.configured.email && d.verifiedEmail ? "checked" : ""} ${!d.configured.email || !d.verifiedEmail ? "disabled" : ""}>Уведомления на подтверждённый email</label><label class="check-row"><input name="hourBefore" type="checkbox" ${p.hourBefore ? "checked" : ""}>Напомнить за час</label><label class="check-row"><input name="dayBefore" type="checkbox" ${p.dayBefore ? "checked" : ""}>Напомнить за сутки</label><label class="notify-recall">Напомнить о следующем профосмотре<select class="input" name="recallMonths">${[[0,"Не напоминать"],[3,"Через 3 месяца после визита"],[6,"Через 6 месяцев (рекомендуем)"],[12,"Через 12 месяцев"]].map(([v,l])=>`<option value="${v}" ${Number(p.recallMonths||0)===v?"selected":""}>${l}</option>`).join("")}</select><span class="small">Это напоминание о плановом осмотре, например у стоматолога раз в полгода. Через выбранный срок после визита пришлём одно сообщение «Пора на профосмотр», если вы ещё не записались снова. Приходит днём по времени Алматы.</span></label><p class="small">При включённом канале также отправляются сообщения об изменении/отмене записи, опубликованном плане и новых ответах. При переносе учитывается актуальное подтверждённое время. Просроченные напоминания не отправляются задним числом.</p><label class="check-row"><input name="consent" type="checkbox" required>Разрешаю передавать выбранному сервису мой адрес / ID личного чата и короткие уведомления, включая дату и время приёма. В любой момент могу выключить каналы.</label><button class="button" type="submit">Сохранить настройки</button></form><div class="actions"></div><h3>Последние попытки доставки</h3>${d.events.map(e => `<p>${esc(e.text)} · ${esc({ push: "это устройство", email: "email", telegram: "Telegram" }[e.channel] || e.channel)} · ${{ pending: "В очереди", sending: "Отправляем", sent: "Принято сервисом доставки", failed: "Доставка не подтверждена", skipped: "Не отправлено: событие или настройки изменились" }[e.state]}</p>`).join("") || "<p>Попыток пока нет.</p>"}<p class="small">Статус «Принято сервисом» не означает, что сообщение прочитано. Проверка канала доступна раз в 5 минут.</p>`;
       dialog.querySelector("[data-notify-status]").textContent = message;
       const form = dialog.querySelector("form");
       form.onsubmit = async e => {
@@ -101,6 +167,34 @@
             setStatus(e.message, n);
           }
         });
+      dialog.querySelector("[data-push-on]")?.addEventListener("click", async e => {
+        e.target.disabled = true;
+        try {
+          await enablePush(d.pushKey);
+          if (n === epoch) {
+            document.dispatchEvent(new Event("dental-notifications-changed"));
+            await load("Уведомления на этом устройстве включены.");
+          }
+        } catch (err) {
+          setStatus(err.message, n);
+        } finally {
+          if (e.target.isConnected) e.target.disabled = false;
+        }
+      });
+      dialog.querySelector("[data-push-off]")?.addEventListener("click", async e => {
+        e.target.disabled = true;
+        try {
+          await disablePush();
+          if (n === epoch) {
+            document.dispatchEvent(new Event("dental-notifications-changed"));
+            await load("Уведомления на этом устройстве выключены.");
+          }
+        } catch (err) {
+          setStatus(err.message, n);
+        } finally {
+          if (e.target.isConnected) e.target.disabled = false;
+        }
+      });
       dialog.querySelectorAll("[data-notify-test]").forEach(
         b =>
           (b.onclick = async () => {
@@ -158,13 +252,19 @@
         channels.push("email");
       if (p.telegramEnabled && d.configured.telegram && p.telegramLinked)
         channels.push("Telegram");
+      const onDevice = Boolean(await deviceSubscription().catch(() => null));
+      if (!host.isConnected) return;
+      if (p.pushEnabled && onDevice) channels.unshift("уведомления на этом устройстве");
       const telegramReady = d.configured.telegram;
+      const pushOffer = !channels.length && d.configured.push && pushSupported();
       host.innerHTML =
         "<h3>Напоминание за час — автоматически</h3>" +
         (channels.length
           ? "<p>После записи подтверждение и напоминания за сутки и за час придут сюда: " +
             channels.join(" и ") +
             ". Ничего настраивать не нужно.</p>"
+          : pushOffer
+            ? '<p>Включите уведомления — напоминание за сутки и за час придёт прямо на экран. Одно нажатие, без Telegram и почты.</p><button class="button secondary" type="button" data-push-quick>Включить уведомления</button><p class="small" data-push-quick-status role="status"></p>'
           : telegramReady
             ? '<p>Чтобы напоминание за час пришло в Telegram, привяжите его один раз — это 2 нажатия. После записи всё включится само.</p><button class="button secondary" type="button" data-telegram-quick>Привязать Telegram</button><p class="small" data-telegram-quick-link></p>'
             : "<p>После подтверждения записи добавьте визит в календарь телефона — он напомнит за час даже без интернета.</p>") +
@@ -187,6 +287,17 @@
           e.target.disabled = false;
         }
       });
+      host.querySelector("[data-push-quick]")?.addEventListener("click", async e => {
+        e.target.disabled = true;
+        const out = host.querySelector("[data-push-quick-status]");
+        try {
+          await enablePush(d.pushKey);
+          document.dispatchEvent(new Event("dental-notifications-changed"));
+        } catch (err) {
+          if (out) out.textContent = err.message;
+          e.target.disabled = false;
+        }
+      });
       host._notificationData = d;
     } catch {
       if (host.isConnected)
@@ -206,7 +317,7 @@
     if(profile && window.DentalAccount?.current()?.profile && !profile.querySelector('[data-notification-profile]')){
       const details=document.createElement('details');details.dataset.notificationProfile='';
       const summary=document.createElement('summary');summary.textContent='Связь по записи';
-      const text=document.createElement('p');text.className='small';text.textContent='Получайте подтверждение записи, напоминание за час и приглашение на профилактический осмотр в Telegram. Собственный домен не нужен. Здесь можно выбрать канал или отключить сообщения.';
+      const text=document.createElement('p');text.className='small';text.textContent='Получайте подтверждение записи, напоминание за час и приглашение на профилактический осмотр — уведомлением на телефоне, в Telegram или на email. Здесь можно выбрать канал или отключить сообщения.';
       const button=document.createElement('button');button.type='button';button.className='button secondary';button.dataset.notifyOpen='';button.textContent='Настроить доставку сообщений';details.append(summary,text,button);profile.append(details);
     }
     const main = document.querySelector("#main"),
@@ -216,7 +327,7 @@
       b.type = "button";
       b.className = "button secondary";
       b.dataset.notifyOpen = "";
-      b.textContent = "Уведомления · Telegram / email";
+      b.textContent = "Уведомления · телефон / Telegram / email";
       tools.append(b);
     }
   }

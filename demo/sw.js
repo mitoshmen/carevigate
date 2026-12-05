@@ -24,3 +24,19 @@ self.addEventListener('fetch',event=>{
  const allowed=ASSETS.some(item=>new URL(item,self.registration.scope).href===url.href);
  if(allowed)event.respondWith(caches.open(CACHE).then(cache=>cache.match(request)).then(cached=>cached||fetch(request)));
 });
+// Web Push: show the reminder on the lock screen; a tap opens (or focuses) Carevigate at the right page.
+self.addEventListener('push',event=>{
+ let data={};try{data=event.data?event.data.json():{};}catch{data={body:event.data?.text()||''};}
+ const title=String(data.title||'Carevigate').slice(0,80),body=String(data.body||'').slice(0,300);
+ const url=typeof data.url==='string'&&data.url.startsWith('/')&&!data.url.startsWith('//')?data.url:'/';
+ event.waitUntil(self.registration.showNotification(title,{body,tag:String(data.tag||'carevigate').slice(0,60),renotify:true,icon:'/demo/icons/icon-192.png',badge:'/demo/icons/icon-192.png',data:{url},lang:'',dir:'auto'}));
+});
+self.addEventListener('notificationclick',event=>{
+ event.notification.close();
+ const target=new URL(event.notification.data?.url||'/',self.location.origin).href;
+ event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{
+  const same=list.find(c=>new URL(c.url).origin===self.location.origin);
+  if(same){return same.navigate?same.navigate(target).then(c=>(c||same).focus()).catch(()=>same.focus()):same.focus();}
+  return self.clients.openWindow(target);
+ }));
+});

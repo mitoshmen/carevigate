@@ -25,11 +25,32 @@ import {
   telegramTokenVersion,
 } from "./telegramSettings";
 import { refreshResendKey, resendApiKey, resendFrom } from "./resendSettings";
+import {
+  loadPushKeys,
+  pushReady,
+  pushPublicKey,
+  pushDeviceCount,
+  savePushSubscription,
+  removePushSubscription,
+  sendPush,
+  validSubscription,
+} from "./webPush";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export const notificationConfigured = () => ({
   telegram: TELEGRAM_TOKEN_RE.test(currentTelegramToken()),
   email: Boolean(resendApiKey() && resendFrom()),
+  push: pushReady(),
 });
+type Channel = "email" | "telegram" | "push";
+const channelOn = (
+  p: { emailEnabled: boolean; telegramEnabled: boolean; pushEnabled: boolean; telegramChatId: string | null },
+  channel: Channel
+) =>
+  channel === "email"
+    ? p.emailEnabled
+    : channel === "push"
+      ? p.pushEnabled
+      : p.telegramEnabled && !!p.telegramChatId;
 const safe = (fn: (r: Request, s: Response) => Promise<unknown>) => guard(fn);
 export async function verifiedEmail(userId: string) {
   const rows = await (
@@ -285,7 +306,7 @@ async function enqueue(
   referenceId: string | null,
   snapshot: string | null,
   key: string,
-  onlyChannel?: "email" | "telegram",
+  onlyChannel?: Channel,
   scheduledFor?: Date
 ) {
   const d = await db(),
@@ -296,14 +317,8 @@ async function enqueue(
       .limit(1);
   if (!p) return;
   const ready = notificationConfigured();
-  for (const channel of ["email", "telegram"] as const)
-    if (
-      (!onlyChannel || onlyChannel === channel) &&
-      ready[channel] &&
-      (channel === "email"
-        ? p.emailEnabled
-        : p.telegramEnabled && p.telegramChatId)
-    ) {
+  for (const channel of ["email", "telegram", "push"] as const)
+    if ((!onlyChannel || onlyChannel === channel) && ready[channel] && channelOn(p, channel)) {
       await d
         .insert(events)
         .values({
@@ -442,7 +457,7 @@ export async function dispatchNotification(
     if (
       !p ||
       !ready[event.channel] ||
-      !(event.channel === "email" ? p.emailEnabled : p.telegramEnabled) ||
+      !(event.channel === "telegram" ? p.telegramEnabled : channelOn(p, event.channel)) ||
       !(await notificationEventValid(event, now))
     ) {
       await d
@@ -495,7 +510,22 @@ export async function dispatchNotification(
         ? "\nХабарламаларды басқару: Профиль → Жазылу бойынша байланыс\n"
         : "\nИзменения: войдите в аккаунт → Сервисы → История и связь с клиникой.\nУправление сообщениями: Профиль → Связь по записи\n") +
       new URL("/demo/#notifications", origin).href;
-    if (event.channel === "telegram") {
+    if (event.channel === "push") {
+      // A short card on the lock screen: the notice itself, tapping opens the account.
+      const ttl = event.kind === "hour" ? 3600 : event.kind === "day" ? 6 * 3600 : event.kind === "queue" ? 1800 : 86400;
+      const delivered = await sendPush(
+        event.userId,
+        {
+          title: "Carevigate",
+          body: notice.slice(0, 300),
+          url: url.pathname + url.search + url.hash,
+          tag: event.kind + (event.referenceId ? "-" + event.referenceId.slice(0, 8) : ""),
+        },
+        ttl,
+        new URL(origin).origin
+      );
+      if (!delivered) throw Error("push_not_delivered");
+    } else if (event.channel === "telegram") {
       if (!p.telegramChatId) throw Error("not_linked");
       await telegram("sendMessage", {
         chat_id: p.telegramChatId,
@@ -665,7 +695,7 @@ async function generateEvents(now: number) {
   const prefs = await d.select().from(settings);
   const byUser = new Map(
     prefs
-      .filter(p => p.emailEnabled || p.telegramEnabled)
+      .filter(p => p.emailEnabled || p.telegramEnabled || p.pushEnabled)
       .map(p => [p.userId, p])
   );
   if (!byUser.size) return;
@@ -814,8 +844,9 @@ export async function notificationTick(now = Date.now()) {
   if (workerRunning || !process.env.DATABASE_URL) return;
   await refreshTelegramToken(now);
   await refreshResendKey(now);
+  await loadPushKeys();
   const cfg = notificationConfigured();
-  if (!cfg.email && !cfg.telegram) return;
+  if (!cfg.email && !cfg.telegram && !cfg.push) return;
   workerRunning = true;
   try {
     try {
@@ -874,12 +905,16 @@ export function registerNotificationRoutes(app: Express) {
           .from(settings)
           .where(eq(settings.userId, s.locals.userId))
           .limit(1);
+      await loadPushKeys();
       s.json({
         configured: notificationConfigured(),
         verifiedEmail: await verifiedEmail(s.locals.userId),
+        pushKey: pushPublicKey(),
+        pushDevices: await pushDeviceCount(s.locals.userId),
         preferences: {
           emailEnabled: p?.emailEnabled || false,
           telegramEnabled: p?.telegramEnabled || false,
+          pushEnabled: p?.pushEnabled || false,
           hourBefore: p?.hourBefore ?? true,
           dayBefore: p?.dayBefore || false,
           recallMonths: p?.recallMonths || 0,
@@ -910,6 +945,7 @@ export function registerNotificationRoutes(app: Express) {
         .object({
           emailEnabled: z.boolean(),
           telegramEnabled: z.boolean(),
+          pushEnabled: z.boolean().optional(),
           hourBefore: z.boolean(),
           dayBefore: z.boolean(),
           recallMonths: z
@@ -934,7 +970,8 @@ export function registerNotificationRoutes(app: Express) {
       if (
         (p.emailEnabled &&
           (!cfg.email || !(await verifiedEmail(s.locals.userId)))) ||
-        (p.telegramEnabled && (!cfg.telegram || !old?.telegramChatId))
+        (p.telegramEnabled && (!cfg.telegram || !old?.telegramChatId)) ||
+        (p.pushEnabled && (!cfg.push || !(await pushDeviceCount(s.locals.userId))))
       ) {
         s.status(409).json({
           error:
@@ -952,14 +989,17 @@ export function registerNotificationRoutes(app: Express) {
             "dayBefore",
           ] as const
         ).every(key => old[key] === p[key]) &&
+        (p.pushEnabled === undefined || old.pushEnabled === p.pushEnabled) &&
         (p.recallMonths === undefined || old.recallMonths === p.recallMonths);
+      const pushEnabled = p.pushEnabled ?? old?.pushEnabled ?? false;
       const values = {
         emailEnabled: p.emailEnabled,
         telegramEnabled: p.telegramEnabled,
+        pushEnabled,
         hourBefore: p.hourBefore,
         dayBefore: p.dayBefore,
         recallMonths: p.recallMonths ?? old?.recallMonths ?? 0,
-        optedOut: !p.emailEnabled && !p.telegramEnabled,
+        optedOut: !p.emailEnabled && !p.telegramEnabled && !pushEnabled,
         consentedAt: unchanged ? old.consentedAt : new Date(),
       };
       await d
@@ -1028,13 +1068,58 @@ export function registerNotificationRoutes(app: Express) {
       s.json({ ok: true });
     })
   );
+  /** This device asked the browser for notifications: remember it and switch the channel on. */
+  app.post(
+    "/api/notifications/push/subscribe",
+    requireSameOrigin,
+    safe(async (r, s) => {
+      const body = z.object({ subscription: z.unknown() }).strict().safeParse(r.body);
+      if (!body.success || !validSubscription(body.data.subscription)) {
+        s.status(400).json({ error: "Браузер вернул неподдерживаемую подписку." });
+        return;
+      }
+      if (!(await loadPushKeys())) {
+        s.status(503).json({ error: "Уведомления в браузере временно недоступны." });
+        return;
+      }
+      await savePushSubscription(s.locals.userId, body.data.subscription, String(r.get("user-agent") || ""));
+      const d = await db(),
+        [old] = await d.select().from(settings).where(eq(settings.userId, s.locals.userId)).limit(1);
+      const values = { pushEnabled: true, optedOut: false, consentedAt: old?.pushEnabled ? old.consentedAt : new Date() };
+      await d
+        .insert(settings)
+        .values({ userId: s.locals.userId, hourBefore: true, dayBefore: true, ...values })
+        .onDuplicateKeyUpdate({ set: values });
+      s.json({ ok: true, devices: await pushDeviceCount(s.locals.userId) });
+    })
+  );
+  /** Forget this device (or every device when no address is given). */
+  app.delete(
+    "/api/notifications/push",
+    requireSameOrigin,
+    safe(async (r, s) => {
+      const endpoint = typeof r.body?.endpoint === "string" ? r.body.endpoint.slice(0, 1000) : undefined;
+      await removePushSubscription(s.locals.userId, endpoint);
+      const left = await pushDeviceCount(s.locals.userId);
+      if (!left) {
+        const d = await db(),
+          [old] = await d.select().from(settings).where(eq(settings.userId, s.locals.userId)).limit(1);
+        if (old)
+          await d
+            .update(settings)
+            .set({ pushEnabled: false, optedOut: !old.emailEnabled && !old.telegramEnabled })
+            .where(eq(settings.userId, s.locals.userId));
+      }
+      s.json({ ok: true, devices: left });
+    })
+  );
   app.post(
     "/api/notifications/test",
     requireSameOrigin,
     safe(async (r, s) => {
       const p = z
         .object({
-          channel: z.enum(["email", "telegram"]),
+          channel: z.enum(["email", "telegram", "push"]),
           consent: z.literal(true),
         })
         .strict()
@@ -1053,7 +1138,7 @@ export function registerNotificationRoutes(app: Express) {
       if (
         !notificationConfigured()[p.data.channel] ||
         !pref ||
-        !(p.data.channel === "email" ? pref.emailEnabled : pref.telegramEnabled)
+        !channelOn(pref, p.data.channel)
       ) {
         s.status(409).json({
           error: "Сначала подключите и включите этот канал.",
