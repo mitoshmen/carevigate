@@ -24,3 +24,21 @@
 html[data-theme=light] :is(#live-services-dialog,.live-services-page) { background:#f6f9ff; }
 
 :is(#live-services-dialog,.live-services-page) [data-request-form]{display:grid;gap:16px;margin:20px 0}:is(#live-services-dialog,.live-services-page) [data-request-form] label{margin:0;display:grid;gap:6px}:is(#live-services-dialog,.live-services-page) [data-request-form] .check-row{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start}:is(#live-services-dialog,.live-services-page) [data-request-form] .check-row input{margin:3px 0 0;min-height:20px}:is(#live-services-dialog,.live-services-page) .check-row>span{min-width:0}:is(#live-services-dialog,.live-services-page) .check-row a{display:inline;overflow-wrap:normal;word-break:normal}:is(#live-services-dialog,.live-services-page) .booking-clinic-summary{padding:12px;border:1px solid var(--line);border-radius:12px;margin:12px 0}:is(#live-services-dialog,.live-services-page) .booking-clinic-summary summary{cursor:pointer;font-weight:600;line-height:1.5}.booking-notify{padding:16px;border:1px solid var(--line);border-radius:12px}.booking-notify h3{margin-top:0!important}.booking-notify p{font-size:13px}.booking-notify select{font-size:16px}.live-services-page input[type=date],.live-services-page input[type=time]{appearance:none;min-height:48px;font-family:inherit}.live-services-page input::-webkit-date-and-time-value{text-align:left;min-height:1.5em}.live-services-page [data-service-status]{scroll-margin-top:150px}.live-services-page .button{max-width:100%;overflow-wrap:anywhere}@media(max-width:600px){:is(#live-services-dialog,.live-services-page) [data-request-form] .form-grid{grid-template-columns:minmax(0,1fr)}.live-services-page{padding:18px!important}.live-services-page .care-clinic{padding:12px;margin:12px 0}}
+/* Visit card: the trip to the clinic is the main action */
+.appointment-contact.visit-trip{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--soft,#f1f6fd);border:1px solid var(--line,#dbe5f2)}
+.visit-trip-addr{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:14px;line-height:1.45}
+.visit-trip-addr svg,.visit-trip-icon svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.visit-trip-addr svg{margin-top:1px;color:var(--accent,#1a62cc)}
+.visit-trip-go{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;border-radius:14px;cursor:pointer;text-align:left;color:#fff;font:inherit;background:linear-gradient(135deg,#2f86f6,#1554b4);box-shadow:0 8px 22px #1554b433;transition:transform .18s cubic-bezier(.2,.9,.3,1.2),box-shadow .18s}
+.visit-trip-go:hover{transform:translateY(-2px);box-shadow:0 12px 28px #1554b44d}
+.visit-trip-go:active{transform:scale(.98)}
+.visit-trip-go:focus-visible{outline:3px solid #8ebfff;outline-offset:3px}
+.visit-trip-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#ffffff26;flex:none}
+.visit-trip-text{display:grid;gap:2px;flex:1;min-width:0}
+.visit-trip-text b{font-size:15px}
+.visit-trip-text small{font-size:12px;opacity:.85}
+.visit-trip-arrow{font-size:18px;transition:transform .18s}
+.visit-trip-go:hover .visit-trip-arrow{transform:translateX(3px)}
+.visit-trip-more{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.visit-trip-more .button{margin:0;min-height:36px;padding:7px 12px;font-size:13px;border-radius:999px}
+@media(prefers-reduced-motion:reduce){.visit-trip-go,.visit-trip-arrow{transition:none}}
