@@ -24,10 +24,11 @@ import {
   refreshTelegramToken,
   telegramTokenVersion,
 } from "./telegramSettings";
+import { refreshResendKey, resendApiKey, resendFrom } from "./resendSettings";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export const notificationConfigured = () => ({
   telegram: TELEGRAM_TOKEN_RE.test(currentTelegramToken()),
-  email: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM),
+  email: Boolean(resendApiKey() && resendFrom()),
 });
 const safe = (fn: (r: Request, s: Response) => Promise<unknown>) => guard(fn);
 export async function verifiedEmail(userId: string) {
@@ -508,12 +509,12 @@ export async function dispatchNotification(
       const r = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
-          Authorization: "Bearer " + process.env.RESEND_API_KEY,
+          Authorization: "Bearer " + resendApiKey(),
           "Content-Type": "application/json",
           "Idempotency-Key": event.id,
         },
         body: JSON.stringify({
-          from: process.env.RESEND_FROM,
+          from: resendFrom(),
           to: [email],
           subject: "Carevigate — уведомление",
           text,
@@ -551,7 +552,7 @@ async function cancelResendEmail(id: string) {
     "https://api.resend.com/emails/" + encodeURIComponent(id) + "/cancel",
     {
       method: "POST",
-      headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY },
+      headers: { Authorization: "Bearer " + resendApiKey() },
       signal: AbortSignal.timeout(10000),
     }
   );
@@ -812,6 +813,7 @@ export function queueNotificationSnapshot(q: Pick<typeof hospitalQueue.$inferSel
 export async function notificationTick(now = Date.now()) {
   if (workerRunning || !process.env.DATABASE_URL) return;
   await refreshTelegramToken(now);
+  await refreshResendKey(now);
   const cfg = notificationConfigured();
   if (!cfg.email && !cfg.telegram) return;
   workerRunning = true;

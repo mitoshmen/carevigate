@@ -59,7 +59,7 @@
   const l=M[document.documentElement.lang]||M.ru;const box=document.createElement('section');box.className='owner-telegram';box.style.cssText='margin:18px 0;display:grid;gap:4px';
   const h=document.createElement('h3');h.textContent=l.title;box.append(h);
   const tg=data.telegramReminders||{};
-  for(const [name,value] of [[l.tg,tg.missing?l.none:tg.ok?l.ok(tg.bot):l.bad],[l.mail,data.emailReminders?l.on:l.off]]){const row=document.createElement('div');row.className='setting-row';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=name;b.textContent=value;row.append(a,b);box.append(row);}
+  for(const [name,value] of [[l.tg,tg.missing?l.none:tg.ok?l.ok(tg.bot):l.bad]]){const row=document.createElement('div');row.className='setting-row';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=name;b.textContent=value;row.append(a,b);box.append(row);}
   const form=document.createElement('form');form.className='owner-telegram-form';form.style.cssText='display:grid;gap:8px;margin-top:10px';
   const input=document.createElement('input');input.className='input';input.type='password';input.autocomplete='off';input.spellcheck=false;input.placeholder=l.ph;input.setAttribute('aria-label',l.ph);input.required=true;input.maxLength=200;
   const button=document.createElement('button');button.className='button full';button.type='submit';button.textContent=l.save;
@@ -69,6 +69,25 @@
   if(!tg.missing&&tg.ok)collapse(box,form);
   form.onsubmit=async e=>{e.preventDefault();button.disabled=true;out.textContent=l.saving;
    try{const r=await api('/api/owner/telegram-token',{method:'PUT',body:JSON.stringify({token:input.value.trim()})});input.value='';out.textContent=l.done(r.bot);setTimeout(()=>{if(current===generation)panel(generation);},1500);}
+   catch(err){out.textContent=err.message;}finally{button.disabled=false;}};
+  return box;
+ }
+ function mailBox(data,current){
+  const M={ru:{title:'Почта для напоминаний',on:'подключена · noreply@carevigate.com',off:'не подключена',row:'Resend',ph:'Ключ Resend (начинается с re_)',save:'Подключить почту',saving:'Проверяем ключ в Resend…',done:'Готово: письма-напоминания будут уходить с noreply@carevigate.com.',hint:'Resend → API Keys → Create API Key → Permission: Full access → скопируйте ключ и вставьте сюда. Он хранится на сервере зашифрованным и сюда больше не показывается.'},
+   en:{title:'Reminder email',on:'connected · noreply@carevigate.com',off:'not connected',row:'Resend',ph:'Resend key (starts with re_)',save:'Connect email',saving:'Checking the key with Resend…',done:'Done: reminder emails will be sent from noreply@carevigate.com.',hint:'Resend → API Keys → Create API Key → Permission: Full access → copy the key and paste it here. Stored encrypted on the server and never shown here again.'},
+   kk:{title:'Еске салу поштасы',on:'қосылған · noreply@carevigate.com',off:'қосылмаған',row:'Resend',ph:'Resend кілті (re_ деп басталады)',save:'Поштаны қосу',saving:'Кілтті Resend-те тексереміз…',done:'Дайын: хаттар noreply@carevigate.com мекенжайынан жіберіледі.',hint:'Resend → API Keys → Create API Key → Full access → кілтті көшіріп, осында қойыңыз. Серверде шифрланып сақталады.'}};
+  const l=M[document.documentElement.lang]||M.ru;const box=document.createElement('section');box.className='owner-mail';box.style.cssText='margin:18px 0;display:grid;gap:4px';
+  const h=document.createElement('h3');h.textContent=l.title;box.append(h);
+  const row=document.createElement('div');row.className='setting-row';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=l.row;b.textContent=data.emailReminders?l.on:l.off;row.append(a,b);box.append(row);
+  const form=document.createElement('form');form.className='owner-mail-form';form.style.cssText='display:grid;gap:8px;margin-top:10px';
+  const input=document.createElement('input');input.className='input';input.type='password';input.autocomplete='off';input.spellcheck=false;input.placeholder=l.ph;input.setAttribute('aria-label',l.ph);input.required=true;input.maxLength=200;
+  const button=document.createElement('button');button.className='button full';button.type='submit';button.textContent=l.save;
+  const hint=document.createElement('p');hint.className='small';hint.textContent=l.hint;
+  const out=document.createElement('p');out.className='small';out.setAttribute('role','status');
+  form.append(input,button,hint,out);box.append(form);
+  if(data.emailReminders)collapse(box,form);
+  form.onsubmit=async e=>{e.preventDefault();button.disabled=true;out.textContent=l.saving;
+   try{await api('/api/owner/resend-key',{method:'PUT',body:JSON.stringify({key:input.value.trim()})});input.value='';out.textContent=l.done;setTimeout(()=>{if(current===generation)panel(generation);},1500);}
    catch(err){out.textContent=err.message;}finally{button.disabled=false;}};
   return box;
  }
@@ -93,7 +112,7 @@
    catch(err){out.textContent=err.message;}finally{button.disabled=false;}};
   return box;
  }
- async function panel(current){const data=await api('/api/owner/status');if(current!==generation)return;const host=document.getElementById('account-content');host.replaceChildren();for(const [name,key]of [[t().db,'databaseConfigured'],[({ru:'ИИ-помощник',en:'AI assistant',kk:'ЖИ көмекшісі'})[document.documentElement.lang]||'AI','geminiConfigured'],[t().origin,'publicOriginConfigured']]){const row=document.createElement('div');row.className='setting-row';const label=document.createElement('span'),value=document.createElement('strong');label.textContent=name;value.textContent=data[key]?t().ready:t().missing;row.append(label,value);host.append(row);}host.append(telegramBox(data,current));host.append(qaidaBox(data,current));const note=document.createElement('p');note.className='small';note.textContent=t().note;const logout=document.createElement('button');logout.dataset.ownerPanel='true';logout.className='button secondary full';logout.textContent=t().logout;logout.onclick=async()=>{try{await api('/api/owner/logout',{method:'POST',body:'{}'});document.dispatchEvent(new Event('emqadam-owner-logout'));open(true);}catch(e){status(e.message);}};const dashboard=document.createElement('section');dashboard.dataset.ownerDashboard='';host.append(dashboard);host.append(note);host.append(logout);status('');}
+ async function panel(current){const data=await api('/api/owner/status');if(current!==generation)return;const host=document.getElementById('account-content');host.replaceChildren();for(const [name,key]of [[t().db,'databaseConfigured'],[({ru:'ИИ-помощник',en:'AI assistant',kk:'ЖИ көмекшісі'})[document.documentElement.lang]||'AI','geminiConfigured'],[t().origin,'publicOriginConfigured']]){const row=document.createElement('div');row.className='setting-row';const label=document.createElement('span'),value=document.createElement('strong');label.textContent=name;value.textContent=data[key]?t().ready:t().missing;row.append(label,value);host.append(row);}host.append(telegramBox(data,current));host.append(mailBox(data,current));host.append(qaidaBox(data,current));const note=document.createElement('p');note.className='small';note.textContent=t().note;const logout=document.createElement('button');logout.dataset.ownerPanel='true';logout.className='button secondary full';logout.textContent=t().logout;logout.onclick=async()=>{try{await api('/api/owner/logout',{method:'POST',body:'{}'});document.dispatchEvent(new Event('emqadam-owner-logout'));open(true);}catch(e){status(e.message);}};const dashboard=document.createElement('section');dashboard.dataset.ownerDashboard='';host.append(dashboard);host.append(note);host.append(logout);status('');}
  async function logoutAccount(){sessionEpoch++;sessionRequest=null;if(live())await api('/api/auth/logout',{method:'POST',body:'{}'});signedUser=null;document.getElementById('account-dialog')?.close();updateAccountLabel();document.dispatchEvent(new Event('dental-account-logout'));document.dispatchEvent(new Event('emqadam-owner-logout'));}
  window.DentalAccount={open,logout:logoutAccount,current:()=>signedUser,refresh:async()=>{const d=await readSession();setUser(d.user||null);return signedUser;}};
  const app=document.getElementById('app');if(app)new MutationObserver(updateAccountLabel).observe(app,{childList:true});

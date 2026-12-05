@@ -11,6 +11,7 @@ import {registerAppointmentOwnerRoutes} from './appointments';
 import {aiConfigured,saveAIKey} from './aiSettings';
 import {saveTelegramToken,TelegramTokenError,telegramTokenStatus} from './telegramSettings';
 import {notificationConfigured} from './notifications';
+import {saveResendKey,ResendKeyError,refreshResendKey} from './resendSettings';
 import {saveQaidaKeys,QaidaKeyError,qaidaStatus,refreshQaidaKeys} from './qaidaSettings';
 import {isTrustedOrigin} from './security';
 import {promisify} from 'node:util';
@@ -61,7 +62,7 @@ export function registerOwnerRoutes(app:Express){
   sessions.delete(digest(token(req)));attempts.delete(ip);const value=randomBytes(32).toString('base64url');sessions.set(digest(value),{expiresAt:now+30*60*1000,userId:requests.get(req)!});res.cookie(cookie,value,options()).json({authenticated:true});
   } catch { res.status(503).json({error:'Вход временно недоступен.'}); } finally { activeLogins--; }
  });
- app.get('/api/owner/status',async(req,res)=>{if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}try{res.json({databaseConfigured:Boolean(process.env.DATABASE_URL),geminiConfigured:await aiConfigured(),publicOriginConfigured:Boolean(process.env.APP_PUBLIC_ORIGIN),telegramReminders:await telegramTokenStatus(),qaida:(await refreshQaidaKeys(),qaidaStatus()),emailReminders:notificationConfigured().email,sessionMinutes:30});}catch{res.status(503).json({error:'Не удалось проверить настройки ИИ.'});};});
+ app.get('/api/owner/status',async(req,res)=>{if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}try{res.json({databaseConfigured:Boolean(process.env.DATABASE_URL),geminiConfigured:await aiConfigured(),publicOriginConfigured:Boolean(process.env.APP_PUBLIC_ORIGIN),telegramReminders:await telegramTokenStatus(),qaida:(await refreshQaidaKeys(),qaidaStatus()),emailReminders:(await refreshResendKey(),notificationConfigured().email),sessionMinutes:30});}catch{res.status(503).json({error:'Не удалось проверить настройки ИИ.'});};});
  app.put('/api/owner/ai-key',async(req,res)=>{if(!sameOrigin(req,res))return;if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}try{if(typeof req.body?.key!=='string')throw Error('invalid_api_key');await saveAIKey(req.body.key.trim());res.json({configured:true});}catch{res.status(400).json({error:'Не удалось сохранить ключ. Проверьте API-ключ и настройки шифрования сервера.'});}});
  app.put('/api/owner/telegram-token',async(req,res)=>{if(!sameOrigin(req,res))return;if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}
   const token=typeof req.body?.token==='string'?req.body.token.trim():'';
@@ -72,6 +73,11 @@ export function registerOwnerRoutes(app:Express){
   const pick=(v:unknown)=>typeof v==='string'&&v.length<=300?v:'';
   try{const status=await saveQaidaKeys({apiKey:pick(req.body?.apiKey),browserKey:pick(req.body?.browserKey)});console.info('[Route] qaida_keys_saved');res.json(status);}
   catch(e){const why=e instanceof QaidaKeyError?e.message:'storage';res.status(400).json({error:({empty:'Вставьте хотя бы один ключ.',api_format:'Серверный ключ — это 48 символов: цифры и буквы a–f. Скопируйте его из кабинета Qaida целиком.',api_rejected:'Qaida не приняла серверный ключ. Нажмите «Перевыпустить» в кабинете и вставьте новый.',browser_format:'Браузерный ключ выглядит неверно. Скопируйте его из письма Qaida целиком, без пробелов.',network:'Не удалось связаться с Qaida. Попробуйте через минуту.'} as Record<string,string>)[why]||'Не удалось сохранить ключи. Проверьте настройки шифрования сервера (APP_SETTINGS_KEY).'});}
+ });
+ app.put('/api/owner/resend-key',async(req,res)=>{if(!sameOrigin(req,res))return;if(!authorized(req)){res.status(401).json({error:'Войдите как владелец.'});return;}
+  const key=typeof req.body?.key==='string'&&req.body.key.length<=300?req.body.key:'';
+  try{await saveResendKey(key);console.info('[Notifications] resend_key_saved');res.json({configured:true});}
+  catch(e){const why=e instanceof ResendKeyError?e.message:'storage';res.status(400).json({error:({format:'Это не похоже на ключ Resend. Он начинается с re_ — скопируйте его целиком.',restricted:'Этот ключ только для отправки. Создайте в Resend ключ с правом Full access: он нужен, чтобы отменять письма, если запись перенесли.',rejected:'Resend не принял этот ключ. Создайте новый в Resend → API Keys и вставьте его.',network:'Не удалось связаться с Resend. Попробуйте ещё раз через минуту.'} as Record<string,string>)[why]||'Не удалось сохранить ключ. Проверьте настройки шифрования сервера (APP_SETTINGS_KEY).'});}
  });
  app.post('/api/owner/logout',(req,res)=>{if(!sameOrigin(req,res))return;sessions.delete(digest(token(req)));res.clearCookie(cookie,{...options(),maxAge:undefined}).json({ok:true});});
 }
