@@ -34,3 +34,19 @@ describe("Web Push subscriptions", () => {
     expect(validSubscription(null)).toBe(false);
   });
 });
+import { lateWindowOpen, slotOf } from "./runningLate";
+describe("Running late", () => {
+  const a = { status: "confirmed", confirmedDate: "2026-12-20", confirmedTime: "10:30" };
+  const at = +new Date("2026-12-20T10:30:00+05:00");
+  it("opens three hours before the visit and closes 30 minutes after", () => {
+    expect(lateWindowOpen(a, at - 3 * 3600000 - 1)).toBe(false);
+    expect(lateWindowOpen(a, at - 3 * 3600000)).toBe(true);
+    expect(lateWindowOpen(a, at + 30 * 60000)).toBe(true);
+    expect(lateWindowOpen(a, at + 30 * 60000 + 1)).toBe(false);
+  });
+  it("needs a confirmed visit with a time", () => {
+    expect(lateWindowOpen({ ...a, status: "requested" }, at)).toBe(false);
+    expect(lateWindowOpen({ ...a, confirmedTime: null }, at)).toBe(false);
+  });
+  it("ties the note to the exact slot", () => expect(slotOf(a)).toBe("2026-12-20T10:30"));
+});

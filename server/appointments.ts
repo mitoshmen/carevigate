@@ -4,6 +4,7 @@ import { and, eq, desc, inArray, getTableColumns } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "./db";
 import { getSession, requireSameOrigin } from "./socialAuth";
+import { delaysFor, lateWindowOpen } from "./runningLate";
 import { ScheduleError, loadClinicSchedule, scheduleAssignment, attendanceToken, attendanceCurrent } from "./clinicScheduling";
 import {
   careFamily,
@@ -172,7 +173,8 @@ export function registerAppointmentRoutes(app: Express) {
           .where(eq(appointmentRequests.userId, res.locals.userId))
           .orderBy(desc(appointmentRequests.createdAt))
           .limit(100);
-      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp)})) });
+      const late = await delaysFor(rows);
+      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateWindow:lateWindowOpen(a)})) });
     })
   );
   app.post('/api/booking/appointments/:id/attendance', requireSameOrigin, authenticated, guard(async (req,res)=>{

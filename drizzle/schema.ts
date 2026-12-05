@@ -212,6 +212,9 @@ export const clinicDeskAudit=mysqlTable('clinic_desk_audit',{
 export const clinicSchedules=mysqlTable('clinic_schedules',{
  clinicId:varchar('clinicId',{length:36}).primaryKey().references(()=>bookingClinics.id,{onDelete:'cascade'}),configuration:json('configuration').$type<Record<string,unknown>>().notNull(),updatedAt:timestamp('updatedAt').defaultNow().onUpdateNow().notNull(),
 });
+export const appointmentDelays=mysqlTable('appointment_delays',{
+ appointmentId:varchar('appointmentId',{length:36}).primaryKey().references(()=>appointmentRequests.id,{onDelete:'cascade'}),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),slot:varchar('slot',{length:16}).notNull(),minutes:int('minutes').notNull(),reportedAt:timestamp('reportedAt').defaultNow().onUpdateNow().notNull(),
+});
 export const appointmentAttendance=mysqlTable('appointment_attendance',{
  appointmentId:varchar('appointmentId',{length:36}).primaryKey().references(()=>appointmentRequests.id,{onDelete:'cascade'}),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),slotStamp:varchar('slotStamp',{length:64}).notNull(),acceptedAt:timestamp('acceptedAt').defaultNow().notNull(),
 });

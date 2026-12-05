@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db, authenticated, guard, transitionInput, validVisitDate } from "./appointments";
 import { requireSameOrigin } from "./socialAuth";
 import { bookingClinics, appointmentRequests, appointmentReschedules, appointmentAttendance, clinicSchedules, socialUsers, socialProfiles, clinicManagers, clinicDeskAudit } from "../drizzle/schema";
+import { delaysFor } from "./runningLate";
 import { loadClinicSchedule, scheduleAssignment, scheduleInput, attendanceCurrent, validateProviderTime } from "./clinicScheduling";
 
 // Operational access is independent of the self-selected patient/doctor role.
@@ -35,7 +36,8 @@ export function registerClinicDesk(app: Express) {
     }
     const rows=await d.select(bookingFields).from(appointmentRequests).leftJoin(appointmentAttendance,eq(appointmentRequests.id,appointmentAttendance.appointmentId))
       .where(eq(appointmentRequests.clinicId, r.params.clinicId)).orderBy(desc(appointmentRequests.createdAt)).limit(200);
-    s.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceConfirmed:attendanceCurrent(a,attendanceStamp)})),
+    const late = await delaysFor(rows);
+    s.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateReportedAt:late.get(a.id)?.reportedAt??null})),
       reschedules: await d.select({ id: appointmentReschedules.id, name: appointmentRequests.name,
         date: appointmentReschedules.date, time: appointmentReschedules.time,
         previousDate: appointmentReschedules.previousDate, previousTime: appointmentReschedules.previousTime })
