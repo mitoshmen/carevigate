@@ -101,3 +101,20 @@ html[data-theme="dark"] .clinic-chip[aria-pressed="true"] .clinic-chip-dot{backg
 .visit-docs-pick.is-busy{opacity:.6;pointer-events:none}
 .visit-docs-pick:focus-within{outline:3px solid #8ebfff;outline-offset:2px}
 @media(max-width:560px){.visit-docs-add select,.visit-docs-pick{flex:1 1 100%}}
+/* Book again from a finished visit */
+.visit-again{margin:14px 0 6px;padding:14px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(59,130,246,.08),rgba(34,197,94,.06))}
+.visit-again-title{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-weight:700;font-size:16px}
+.visit-again-title svg{width:20px;height:20px;fill:none;stroke:var(--accent,#2563eb);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.visit-again>.small{margin:0 0 10px}
+.visit-again-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.visit-again-chip{display:grid;gap:2px;justify-items:center;min-height:56px;padding:8px 6px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;cursor:pointer;transition:border-color .15s,transform .15s}
+.visit-again-chip b{font-size:14px}
+.visit-again-chip small{font-size:12px;opacity:.75}
+.visit-again-chip:hover{border-color:var(--accent);transform:translateY(-1px)}
+.visit-again-chip:focus-visible{outline:3px solid #8ebfff;outline-offset:2px}
+.visit-again-chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:#fff}
+html[data-theme=dark] .visit-again-chip[aria-pressed="true"]{color:#0b1323}
+.visit-again-chip:disabled{opacity:.6;cursor:progress}
+.visit-again-status:empty{display:none}
+.visit-again-status{margin:10px 0 0}
+@media(max-width:520px){.visit-again-chips{grid-template-columns:repeat(2,minmax(0,1fr))}}

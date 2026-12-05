@@ -473,6 +473,8 @@ export async function dispatchNotification(
     if (event.kind === "recall") {
       url.pathname = "/booking";
       url.hash = "";
+      // The booking form opens filled in from that visit: clinic, time and who it is for.
+      if (event.referenceId) url.searchParams.set("rebook", event.referenceId);
     }
     if(event.kind==='queue')url.searchParams.set('view','queue');
     const language = await noticeLanguage(event.userId);
@@ -935,6 +937,29 @@ export function registerNotificationRoutes(app: Express) {
             .limit(20)
         ).map(e => ({ ...e, text: message(e.kind) })),
       });
+    })
+  );
+  // "Book again in N months" from a finished visit: only the check-up reminder changes.
+  app.put(
+    "/api/notifications/recall",
+    requireSameOrigin,
+    safe(async (r, s) => {
+      const parsed = z
+        .object({ months: z.union([z.literal(0), z.literal(3), z.literal(6), z.literal(12)]) })
+        .strict()
+        .safeParse(r.body);
+      if (!parsed.success) {
+        s.status(400).json({ error: "Выберите срок: 3, 6 или 12 месяцев." });
+        return;
+      }
+      const d = await db(),
+        [old] = await d.select().from(settings).where(eq(settings.userId, s.locals.userId)).limit(1);
+      if (parsed.data.months && !(old && (old.emailEnabled || old.telegramEnabled || old.pushEnabled))) {
+        s.status(409).json({ error: "Чтобы мы напомнили, включите уведомления: на телефоне, в Telegram или по почте.", needChannel: true });
+        return;
+      }
+      if (old) await d.update(settings).set({ recallMonths: parsed.data.months }).where(eq(settings.userId, s.locals.userId));
+      s.json({ ok: true, months: parsed.data.months });
     })
   );
   app.put(

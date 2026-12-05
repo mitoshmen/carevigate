@@ -159,6 +159,17 @@ describe("Check-up recall reminders", () => {
     expect(writes[0].recallMonths).toBe(6);
     expect((await req("/api/notifications", { ...p, recallMonths: 5 }, "PUT")).status).toBe(400);
   });
+  it("sets a book-again reminder only when a channel is on", async () => {
+    queue = [[{ emailEnabled: false, telegramEnabled: false, pushEnabled: false }]];
+    const off = await req("/api/notifications/recall", { months: 6 }, "PUT");
+    expect(off.status).toBe(409);
+    expect((await off.json()).needChannel).toBe(true);
+    expect(writes).toHaveLength(0);
+    queue = [[{ emailEnabled: false, telegramEnabled: false, pushEnabled: true }]];
+    expect((await req("/api/notifications/recall", { months: 6 }, "PUT")).status).toBe(200);
+    expect(writes[0]).toEqual({ update: { recallMonths: 6 } });
+    expect((await req("/api/notifications/recall", { months: 2 }, "PUT")).status).toBe(400);
+  });
 });
 describe("Opt-in reminders and delivery channels", () => {
   it("skips a queued hour reminder after its delivery window even while the visit is still in the future", async () => {
