@@ -138,3 +138,41 @@ html[data-theme=light] .mobile-quick-nav{background:#fff}
 /* Language dropdown: keep the option list readable in the dark theme */
 #language option{background:var(--panel,#142037);color:var(--text,#eaf1ff)}
 @media(max-width:600px){.app-header:not(.with-profile) #language{width:auto;max-width:150px;padding-right:6px}}
+
+/* "Which doctor do I need?" */
+#patient-ai-dialog .ai-quick .ai-quick-triage{background:linear-gradient(135deg,#2563eb,#3b82f6);border-color:transparent;color:#fff;font-weight:650}
+#patient-ai-dialog .ai-mode{margin:0 16px;padding:10px 12px;border-radius:14px;border:1px solid #93c5fd;background:rgba(59,130,246,.08);font-size:12.5px;line-height:1.5}
+#patient-ai-dialog .ai-mode[hidden]{display:none}
+#patient-ai-dialog .ai-mode p{margin:0 0 6px}
+#patient-ai-dialog .ai-mode-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#patient-ai-dialog .ai-mode-child{display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:32px}
+#patient-ai-dialog .ai-mode-child input{width:18px;height:18px;margin:0;accent-color:#2563eb}
+#patient-ai-dialog .ai-mode .text-button{margin:0;font-size:12.5px;min-height:32px}
+#patient-ai-dialog .ai-triage{display:grid;gap:6px;border:1px solid var(--line,#cddbee)}
+#patient-ai-dialog .ai-triage p{margin:0}
+#patient-ai-dialog .ai-triage-label{font-size:11px;text-transform:uppercase;letter-spacing:.04em;opacity:.7;margin-top:2px}
+#patient-ai-dialog .ai-triage-spec{font-size:20px;line-height:1.25}
+#patient-ai-dialog .ai-triage-when{justify-self:start;font-size:12px;font-weight:650;border-radius:999px;padding:3px 10px;background:rgba(34,197,94,.14);color:#15803d}
+#patient-ai-dialog .ai-triage-when.is-soon{background:rgba(234,179,8,.18);color:#a16207}
+#patient-ai-dialog .ai-triage-when.is-today{background:rgba(249,115,22,.16);color:#c2410c}
+#patient-ai-dialog .ai-triage-clinics{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#patient-ai-dialog .ai-triage-clinics li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:12px;background:var(--card,#eef3fb)}
+#patient-ai-dialog .ai-triage-clinics span{display:grid;min-width:0}
+#patient-ai-dialog .ai-triage-clinics b{overflow-wrap:anywhere}
+#patient-ai-dialog .ai-triage-clinics small{opacity:.75;font-size:11.5px;overflow-wrap:anywhere}
+#patient-ai-dialog .ai-triage-clinics .button{flex:none;min-height:36px;padding:7px 14px}
+#patient-ai-dialog .ai-triage-none{font-size:12.5px;opacity:.85}
+#patient-ai-dialog .ai-triage-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:2px}
+#patient-ai-dialog .ai-triage-actions .button{min-height:38px;padding:8px 14px;text-decoration:none;display:inline-flex;align-items:center}
+#patient-ai-dialog .ai-triage-actions .text-button{margin:0;font-size:12.5px}
+#patient-ai-dialog .ai-triage-note{font-size:11px;opacity:.7;line-height:1.4}
+#patient-ai-dialog .ai-triage.is-emergency{border-color:#ef4444;background:rgba(239,68,68,.08)}
+#patient-ai-dialog .ai-triage-urgent{color:#dc2626;font-size:16px}
+:root[data-theme="dark"] #patient-ai-dialog .ai-triage-when{color:#86efac}
+:root[data-theme="dark"] #patient-ai-dialog .ai-triage-when.is-soon{color:#fde047}
+:root[data-theme="dark"] #patient-ai-dialog .ai-triage-when.is-today{color:#fdba74}
+:root[data-theme="dark"] #patient-ai-dialog .ai-triage-urgent{color:#fca5a5}
+:root[data-theme="dark"] #patient-ai-dialog .ai-triage-clinics li{background:rgba(255,255,255,.05)}
+.clinic-ai-hint{display:inline-flex;align-items:center;gap:7px;margin:10px 0 0;padding:8px 14px;border-radius:999px;border:1px dashed #7fb0f0;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer;min-height:40px}
+.clinic-ai-hint span{color:#3b82f6}
+.clinic-ai-hint:hover{background:rgba(59,130,246,.08)}
