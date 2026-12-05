@@ -5,7 +5,7 @@
  //   8 March   1 – 9 Mar       falling petals, a flower garland
  //   Nauryz   14 – 25 Mar      falling blossoms, an ornament band under the header
  // Each adds a greeting with a countdown on the home page and a postcard to send to
- // someone close. Falling particles stay off for reduced motion and can be switched off.
+ // someone close. With reduced motion the particles fall slower and fewer; a button switches them off.
  // Preview any theme with ?season=newyear|march8|nauryz (or ?season=none).
  const root = document.documentElement;
  const now = () => new Date();
@@ -95,7 +95,7 @@
  const lang = () => (['kk', 'en'].includes(root.lang) ? root.lang : 'ru');
 
  // ---- Falling particles: snow or petals ----
- let canvas = null, ctx = null, bits = [], frame = 0, last = 0, w = 0, h = 0, checked = -1e9, busy = false;
+ let canvas = null, ctx = null, bits = [], frame = 0, last = 0, w = 0, h = 0, checked = -1e9, busy = false, calm = false;
  const petals = theme.fx === 'petals';
  function size() {
   // Small soft dots need no retina resolution: a lighter canvas keeps phones smooth.
@@ -103,14 +103,16 @@
   w = innerWidth; h = innerHeight;
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const want = Math.min(petals ? 34 : 70, Math.round(w / (petals ? 40 : 22)));
+  const want = Math.round(Math.min(petals ? 34 : 70, Math.round(w / (petals ? 40 : 22))) * (calm ? .5 : 1));
   while (bits.length < want) bits.push(bit(true));
   bits.length = want;
  }
  function bit(anywhere) {
   const r = petals ? 3 + Math.random() * 3.5 : 1 + Math.random() * 2.6;
-  return {x: Math.random() * w, y: anywhere ? Math.random() * h : -10, r, vy: petals ? 16 + Math.random() * 18 : 14 + r * 11 + Math.random() * 10,
-   sway: petals ? 20 + Math.random() * 30 : 8 + Math.random() * 18, phase: Math.random() * 6.3,
+  // Reduced motion: half as many flakes, falling at half speed, barely swaying.
+  const slow = calm ? .45 : 1, still = calm ? .3 : 1;
+  return {x: Math.random() * w, y: anywhere ? Math.random() * h : -10, r, vy: (petals ? 16 + Math.random() * 18 : 14 + r * 11 + Math.random() * 10) * slow,
+   sway: (petals ? 20 + Math.random() * 30 : 8 + Math.random() * 18) * still, phase: Math.random() * 6.3,
    spin: (Math.random() - .5) * 2.4, rot: Math.random() * 6.3, a: petals ? .55 + Math.random() * .35 : .35 + Math.random() * .5,
    c: Math.floor(Math.random() * 3)};
  }
@@ -120,7 +122,8 @@
   if (last && t - last < 30) return;
   const dt = Math.min(.08, (t - (last || t)) / 1000); last = t;
   // The 3D building view is heavy on phones: rest the effect while any other canvas is on screen.
-  if (t - checked > 1000) { checked = t; busy = Boolean(document.querySelector('canvas:not(.cv-snow)')); canvas.style.visibility = busy ? 'hidden' : ''; }
+  // Only a large canvas actually on screen counts: pages keep hidden ones after you leave them.
+  if (t - checked > 1000) { checked = t; busy = [...document.querySelectorAll('canvas:not(.cv-snow)')].some(onScreen); canvas.style.visibility = busy ? 'hidden' : ''; }
   if (busy) return;
   ctx.clearRect(0, 0, w, h);
   const palette = theme.colors[root.dataset.theme === 'dark' ? 'dark' : 'light'];
@@ -137,8 +140,14 @@
   }
   ctx.globalAlpha = 1;
  }
+ function onScreen(el) {
+  if (el.checkVisibility && !el.checkVisibility({visibilityProperty: true, opacityProperty: true})) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 160 && r.height > 160 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+ }
  function start() {
-  if (canvas || store.get() || reduced.matches) return;
+  if (canvas || store.get()) return;
+  calm = reduced.matches;
   canvas = document.createElement('canvas');
   canvas.className = 'cv-snow'; canvas.setAttribute('aria-hidden', 'true');
   document.body.prepend(canvas);
@@ -156,7 +165,7 @@
   if (document.hidden) { cancelAnimationFrame(frame); frame = 0; }
   else if (!frame) { last = 0; frame = requestAnimationFrame(draw); }
  });
- reduced.addEventListener?.('change', () => (reduced.matches ? stop() : start()));
+ reduced.addEventListener?.('change', () => { if (canvas) { stop(); start(); } });
 
  // ---- Greeting on the home page ----
  function headline(t) {
@@ -200,7 +209,6 @@
   const b = box.querySelector('.cv-ny-snow');
   const label = canvas ? t.fxOff : t.fxOn, span = b.querySelector('span'), pressed = String(Boolean(canvas));
   // Only touch what changed: the page observer below would otherwise wake on our own writes.
-  if (b.hidden !== reduced.matches) b.hidden = reduced.matches;
   if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed);
   if (span.textContent !== label) span.textContent = label;
   if (b.title !== label) b.title = label;
