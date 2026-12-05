@@ -98,7 +98,8 @@
  let canvas = null, ctx = null, bits = [], frame = 0, last = 0, w = 0, h = 0, checked = -1e9, busy = false;
  const petals = theme.fx === 'petals';
  function size() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  // Small soft dots need no retina resolution: a lighter canvas keeps phones smooth.
+  const dpr = Math.min(devicePixelRatio || 1, 1.5);
   w = innerWidth; h = innerHeight;
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -115,7 +116,9 @@
  }
  function draw(t) {
   frame = requestAnimationFrame(draw);
-  const dt = Math.min(.05, (t - (last || t)) / 1000); last = t;
+  // Slow drift looks the same at 30 fps; drawing every other frame halves the work.
+  if (last && t - last < 30) return;
+  const dt = Math.min(.08, (t - (last || t)) / 1000); last = t;
   // The 3D building view is heavy on phones: rest the effect while any other canvas is on screen.
   if (t - checked > 1000) { checked = t; busy = Boolean(document.querySelector('canvas:not(.cv-snow)')); canvas.style.visibility = busy ? 'hidden' : ''; }
   if (busy) return;

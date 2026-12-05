@@ -42,5 +42,4 @@
  new MutationObserver(()=>sync()).observe(document.body,{attributes:true,attributeFilter:['class']});
  const app=document.getElementById('app');if(app)new MutationObserver(()=>sync(true)).observe(app,{childList:true});
  sync(true);
- document.addEventListener('click',e=>{const b=e.target.closest('[data-lang-set]');if(!b)return;const sel=document.getElementById('language');if(!sel||sel.value===b.dataset.langSet)return;sel.value=b.dataset.langSet;sel.dispatchEvent(new Event('change',{bubbles:true}));});
 })();

@@ -62,8 +62,38 @@
 :root[data-theme="dark"] .cv-ny-cta{color:var(--cvs-ink-dark)}
 :root[data-theme="dark"] .cv-ny-snow,:root[data-theme="dark"] .cv-ny-card{background:rgba(255,255,255,.06);color:var(--cvs-ink-dark);border-color:rgba(var(--cvs-a),.4)}
 :root[data-theme="dark"] .cv-ny-snow[aria-pressed="true"]{background:rgb(var(--cvs-a));border-color:rgb(var(--cvs-a));color:#fff}
-@media (max-width:560px){.cv-ny-snow span,.cv-ny .cv-ny-card span{display:none}.cv-ny-snow,.cv-ny-card{padding:6px 10px}.cv-ny-text{flex-basis:calc(100% - 52px)}.cv-ny-actions{margin-left:52px}}
-@media (prefers-reduced-motion:reduce){.cv-season .app-header::after,.cv-ny{animation:none}}
+/* Phones: icon and text in one row, then two full-width buttons with their labels */
+@media (max-width:560px){
+ .cv-ny{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px 12px;padding:12px;margin-bottom:16px}
+ .cv-ny-text strong{font-size:15.5px}
+ .cv-ny-cta{font-size:13.5px}
+ .cv-ny-actions{grid-column:1/-1;display:flex;gap:8px;margin:0}
+ .cv-ny-actions>button{flex:1 1 0;justify-content:center;min-height:44px;padding:8px 10px;white-space:normal;text-align:center;line-height:1.2;font-size:13px}
+ .cv-ny-status{grid-column:1/-1}
+ .cv-recap{padding:14px}
+ .cv-recap-stats b{font-size:23px}
+ .cv-recap-foot .cv-ny-card{min-height:44px}
+}
+/* Logo: a snow cap in winter and a few flakes, petals or sparkles drifting past it */
+.cv-season .brand-mark{position:relative;overflow:visible}
+.cv-season-newyear .brand-mark::after{content:"";position:absolute;z-index:2;inset:0;pointer-events:none;
+ background:
+  radial-gradient(ellipse 16% 7% at 49% 13%,#fff 62%,transparent 74%),
+  radial-gradient(ellipse 8% 6.5% at 41% 11%,#fff 62%,transparent 74%),
+  radial-gradient(ellipse 8% 6.5% at 57% 11.5%,#fff 62%,transparent 74%),
+  radial-gradient(ellipse 12% 5.5% at 25% 30%,#fff 62%,transparent 74%),
+  radial-gradient(ellipse 6% 5% at 20% 28.5%,#fff 62%,transparent 74%),
+  radial-gradient(ellipse 12% 5.5% at 73% 30%,#fff 62%,transparent 74%),
+  radial-gradient(ellipse 6% 5% at 78% 28.5%,#fff 62%,transparent 74%);
+ filter:drop-shadow(0 1px 1px rgba(40,80,140,.4))}
+.cv-season .brand::before{content:"";position:absolute;z-index:3;left:-4px;top:-14px;width:44px;height:30px;pointer-events:none;opacity:0;
+ background:radial-gradient(circle at 8px 4px,var(--cvs-flake,#fff) 0 1.6px,transparent 2.2px),radial-gradient(circle at 24px 0,var(--cvs-flake,#fff) 0 1.2px,transparent 1.8px),radial-gradient(circle at 38px 8px,var(--cvs-flake,#fff) 0 1.5px,transparent 2.1px);
+ filter:drop-shadow(0 0 1px rgba(40,80,140,.45));animation:cv-logo-fall 3.6s linear infinite;will-change:transform,opacity}
+.cv-season .brand{position:relative}
+.cv-season-march8{--cvs-flake:#ff8fb8}
+.cv-season-nauryz{--cvs-flake:#f2b705}
+@keyframes cv-logo-fall{0%{transform:translateY(0);opacity:0}15%{opacity:1}80%{opacity:.9}100%{transform:translateY(46px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.cv-season .app-header::after,.cv-ny,.cv-season .brand::before{animation:none}.cv-season .brand::before{display:none}}
 
 /* Year in review on "My visits" */
 .cv-recap{margin:0 0 16px;padding:16px;border-radius:20px;border:1px solid rgba(var(--cvs-a),.35);
