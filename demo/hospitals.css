@@ -892,3 +892,6 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 @keyframes eqRouteFlash{0%{box-shadow:0 0 0 0 #2f86f680}60%{box-shadow:0 0 0 10px #2f86f600}100%{box-shadow:0 0 0 0 #2f86f600}}
 .eq-route-flash{animation:eqRouteFlash .9s ease-out;border-radius:18px}
 @media(prefers-reduced-motion:reduce){.eq-route-flash{animation:none}}
+.cv-facility-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.cv-facility-actions>:first-child,.cv-facility-actions>:last-child:nth-child(2){grid-column:1/-1}
+.cv-facility-actions .button{width:100%;min-height:48px;justify-content:center;text-align:center;margin:0}
