@@ -118,3 +118,11 @@ html[data-theme=dark] .visit-again-chip[aria-pressed="true"]{color:#0b1323}
 .visit-again-status:empty{display:none}
 .visit-again-status{margin:10px 0 0}
 @media(max-width:520px){.visit-again-chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* OpenStreetMap for patients outside the cities Carevigate covers */
+.osm-card{display:grid;gap:10px;margin:12px 0;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+.osm-title{margin:0;font-weight:600;line-height:1.45}
+.osm-frame{width:100%;height:260px;border:0;border-radius:12px;background:#dfe7f1}
+.osm-actions{display:flex;flex-wrap:wrap;gap:8px}
+.osm-actions .button{min-height:42px;text-decoration:none;display:inline-flex;align-items:center}
+.osm-credit{font-size:11px;opacity:.65}
+@media(max-width:520px){.osm-frame{height:220px}.osm-actions .button{flex:1 1 100%;justify-content:center}}

@@ -745,7 +745,7 @@ export function registerClinicalRoutes(app: Express) {
       await clinicalAccess(s.locals.userId, doc.appointmentId, d);
       s.set({
         "Content-Type": "image/jpeg",
-        "Content-Disposition": 'inline; filename="Dental-X-document.jpg"',
+        "Content-Disposition": 'inline; filename="Carevigate-document.jpg"',
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "no-store",
         "Content-Security-Policy": "default-src 'none'; sandbox",

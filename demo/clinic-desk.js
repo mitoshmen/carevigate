@@ -172,7 +172,7 @@
     const n = ++refreshEpoch;
     clinics = []; document.querySelectorAll("[data-desk-open], [data-desk-crm]").forEach(b => b.remove());
     if (!window.DentalAccount?.current()?.profile) return;
-    try { const d = await api("/api/clinic-desk"); if (n === refreshEpoch) { clinics = d.clinics; mount(); } } catch { /* No privileges are inferred from a local role. */ }
+    try { const d = await api("/api/clinic-desk"); if (n === refreshEpoch) { clinics = Array.isArray(d.clinics) ? d.clinics : []; mount(); } } catch { /* No privileges are inferred from a local role. */ }
   }
   document.addEventListener("click", e => {
     if (e.target.closest("[data-desk-open]")) open();
@@ -186,6 +186,6 @@
   document.addEventListener("dental-account-profile", refreshAccess);
   document.addEventListener("dental-account-logout", () => { refreshEpoch++; clinics = []; dialog?.close(); document.querySelectorAll("[data-desk-open], [data-desk-crm]").forEach(b => b.remove()); });
   new MutationObserver(mount).observe(document.body, { childList: true, subtree: true });
-  window.CarevigateClinicDesk = { open, refreshAccess };
+  window.CarevigateClinicDesk = { open, refreshAccess, isManager: () => Array.isArray(clinics) && clinics.length > 0 };
   refreshAccess();
 })();

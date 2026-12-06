@@ -176,3 +176,14 @@ html[data-theme=light] .mobile-quick-nav{background:#fff}
 .clinic-ai-hint{display:inline-flex;align-items:center;gap:7px;margin:10px 0 0;padding:8px 14px;border-radius:999px;border:1px dashed #7fb0f0;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer;min-height:40px}
 .clinic-ai-hint span{color:#3b82f6}
 .clinic-ai-hint:hover{background:rgba(59,130,246,.08)}
+#patient-ai-dialog .ai-sos{display:grid;gap:8px;padding:12px;border-radius:15px;border:1.5px solid #ef4444;background:rgba(239,68,68,.09);font-size:13px;line-height:1.45}
+#patient-ai-dialog .ai-sos>strong{color:#dc2626;font-size:15px}
+#patient-ai-dialog .ai-sos-calls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#patient-ai-dialog .ai-sos-calls .button{min-height:44px;padding:6px 4px;font-size:12.5px;text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center;margin:0}
+#patient-ai-dialog .ai-sos .text-button{justify-self:start;margin:0;font-size:13px;min-height:32px}
+#patient-ai-dialog .ai-sos small{font-size:11px;opacity:.8}
+#patient-ai-dialog .ai-sos .osm-card{margin:0;padding:8px}
+#patient-ai-dialog .ai-sos .osm-frame{height:190px}
+#patient-ai-dialog .ai-sos .osm-actions .button{flex:1 1 auto;font-size:12px;min-height:38px}
+:root[data-theme="dark"] #patient-ai-dialog .ai-sos>strong{color:#fca5a5}
+@media(max-width:420px){#patient-ai-dialog .ai-sos-calls{grid-template-columns:1fr}}

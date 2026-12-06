@@ -82,6 +82,53 @@ async function osmGeocode(address: string): Promise<[number, number] | null> {
   osmChain = run.catch(() => null);
   return run.catch(() => null);
 }
+/** A town or city centre, for showing a patient from elsewhere a map of their own area. */
+export function osmSettlement(data: unknown): [number, number] | null {
+  const first = Array.isArray(data) ? (data[0] as { lat?: unknown; lon?: unknown; addresstype?: unknown }) : null;
+  if (!first || !["city", "town", "village", "hamlet", "suburb", "municipality", "county"].includes(String(first.addresstype))) return null;
+  const lat = Number(first.lat), lon = Number(first.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lon < 46 || lon > 88 || lat < 40 || lat > 56) return null;
+  return [lon, lat];
+}
+export const validCityName = (q: string) => /^[\p{L}][\p{L} .'-]{1,59}$/u.test(q);
+const cities = new Map<string, { point: [number, number] | null; at: number }>();
+let cityWaiting = 0;
+export async function cityPoint(name: string, now = Date.now()) {
+  const key = name.trim().toLocaleLowerCase("ru");
+  if (!validCityName(key)) return null;
+  const hit = cities.get(key);
+  if (hit && now - hit.at < 7 * 86400000) return hit.point;
+  // Nominatim allows one request a second; a long queue means someone is flooding the endpoint.
+  if (cityWaiting >= 5) return null;
+  cityWaiting++;
+  const run = osmChain.then(async () => {
+    const wait = osmLast + 1100 - Date.now();
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    osmLast = Date.now();
+    const url = new URL("https://nominatim.openstreetmap.org/search");
+    url.searchParams.set("q", key);
+    url.searchParams.set("format", "jsonv2");
+    url.searchParams.set("countrycodes", "kz");
+    url.searchParams.set("featureType", "settlement");
+    url.searchParams.set("limit", "1");
+    const r = await fetch(url, {
+      headers: { "User-Agent": "Carevigate/1.0 (+https://carevigate.com)", "Accept-Language": "ru" },
+      signal: AbortSignal.timeout(8000),
+    });
+    return r.ok ? osmSettlement(await r.json()) : null;
+  });
+  osmChain = run.catch(() => null);
+  try {
+    const point = await run;
+    cities.set(key, { point, at: point ? now : now - 7 * 86400000 + 3600000 });
+    if (cities.size > 300) cities.delete(cities.keys().next().value!);
+    return point;
+  } catch {
+    return null;
+  } finally {
+    cityWaiting--;
+  }
+}
 const pending = new Set<string>();
 /**
  * For lists: the cached point right away, or null while the address is looked
@@ -153,6 +200,15 @@ export function externalRouteLinks(
 }
 
 export function registerClinicRouteRoutes(app: Express) {
+  app.get("/api/route/city", async (req, res) => {
+    res.set("Cache-Control", "public, max-age=86400");
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (!validCityName(q)) {
+      res.status(400).json({ error: "Укажите название города." });
+      return;
+    }
+    res.json({ point: await cityPoint(q) });
+  });
   app.get("/api/route/config", async (_req, res) => {
     await refreshQaidaKeys();
     res.set("Cache-Control", "no-store").json(routeConfig());

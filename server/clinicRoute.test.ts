@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 vi.mock("./db", () => ({ getDb: vi.fn() }));
-import { qaidaPoint, osmPoint, externalRouteLinks, geocodeAddress, routeConfig } from "./clinicRoute";
+import { qaidaPoint, osmPoint, osmSettlement, validCityName, cityPoint, externalRouteLinks, geocodeAddress, routeConfig } from "./clinicRoute";
 
 afterEach(() => vi.unstubAllEnvs());
 describe("Directions to a clinic", () => {
@@ -70,5 +70,27 @@ describe("Directions to a clinic", () => {
     expect(osmPoint([{ lat: "55.75", lon: "37.62", addresstype: "building" }])).toBeNull();
     expect(osmPoint([])).toBeNull();
     expect(osmPoint([{ lat: "51.13", lon: "71.43", addresstype: "building" }])).toEqual([71.43, 51.13]);
+  });
+  it("finds a town centre for patients from another city", async () => {
+    expect(osmSettlement([{ lat: "49.80", lon: "73.10", addresstype: "city" }])).toEqual([73.1, 49.8]);
+    expect(osmSettlement([{ lat: "49.80", lon: "73.10", addresstype: "building" }])).toBeNull();
+    expect(osmSettlement([{ lat: "55.75", lon: "37.62", addresstype: "city" }])).toBeNull();
+    expect(validCityName("Караганда")).toBe(true);
+    expect(validCityName("Усть-Каменогорск")).toBe(true);
+    expect(validCityName("<script>")).toBe(false);
+    expect(validCityName("a".repeat(80))).toBe(false);
+    const real = globalThis.fetch, calls: string[] = [];
+    globalThis.fetch = (async (url: any) => {
+      calls.push(String(url));
+      return new Response(JSON.stringify([{ lat: "49.80", lon: "73.10", addresstype: "city" }]), { status: 200 });
+    }) as typeof fetch;
+    try {
+      expect(await cityPoint("Караганда")).toEqual([73.1, 49.8]);
+      expect(await cityPoint("караганда ")).toEqual([73.1, 49.8]);
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("featureType=settlement");
   });
 });
