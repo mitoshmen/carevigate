@@ -479,6 +479,7 @@ export function registerCareRoutes(app: Express) {
               phone: w.phone,
               requestedDate: w.offerDate!,
               requestedTime: w.offerTime!,
+              source: "waitlist",
               consentAt: new Date(),
             });
         }

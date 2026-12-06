@@ -1,0 +1,102 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import express from "express";
+import { createServer, type Server } from "node:http";
+const mocks = vi.hoisted(() => ({ session: vi.fn(), db: vi.fn(), manager: vi.fn() }));
+vi.mock("./db", () => ({ getDb: mocks.db }));
+vi.mock("./clinicAccess", () => ({ verifiedClinicManager: mocks.manager }));
+vi.mock("./socialAuth", () => ({ getSession: mocks.session, requireSameOrigin: (_r: any, _s: any, n: any) => n() }));
+import { clinicAnalytics, registerClinicAnalytics, type AnalyticsRow } from "./clinicAnalytics";
+
+const now = Date.parse("2026-12-06T12:00:00+05:00");
+const row = (id: string, o: Partial<AnalyticsRow>): AnalyticsRow => ({
+  id,
+  status: "requested",
+  source: "site",
+  requestedDate: "2026-12-10",
+  requestedTime: "10:00",
+  confirmedDate: null,
+  confirmedTime: null,
+  createdAt: new Date("2026-12-01T06:00:00Z"),
+  ...o,
+});
+const rows = [
+  row("a", { status: "completed", source: "qr", confirmedDate: "2026-12-01", confirmedTime: "10:30" }), // Tuesday
+  row("b", { status: "confirmed", source: "qr", confirmedDate: "2026-12-02", confirmedTime: "10:00" }), // past, never closed
+  row("c", { status: "confirmed", source: "rebook", confirmedDate: "2026-12-08", confirmedTime: "15:00" }), // upcoming, Tuesday
+  row("d", { status: "cancelled", source: "waitlist" }),
+  row("e", { status: "requested", createdAt: new Date("2026-12-06T05:00:00Z") }),
+];
+
+describe("The clinic's own numbers", () => {
+  it("counts requests by status and by where they came from", () => {
+    const a = clinicAnalytics(rows, new Set(["c"]), [5, 4], now, 7);
+    expect(a.total).toBe(5);
+    expect(a.source).toEqual({ site: 1, qr: 2, rebook: 1, waitlist: 1 });
+    expect(a.status).toEqual({ requested: 1, confirmed: 2, cancelled: 1, completed: 1 });
+    expect(a.confirmRate).toBe(75);
+    expect(a.cancelRate).toBe(20);
+    expect(a.attendanceConfirmed).toBe(1);
+    expect(a.upcoming).toBe(1);
+    expect(a.rating).toBe(4.5);
+  });
+  it("treats a past visit never closed as a possible no-show", () => {
+    const a = clinicAnalytics(rows, new Set(), [], now, 7);
+    expect(a.past).toBe(2);
+    expect(a.unclosed).toBe(1);
+    expect(a.noShowRate).toBe(50);
+  });
+  it("finds the busiest day and hour by the agreed visit time", () => {
+    const a = clinicAnalytics(rows, new Set(), [], now, 7);
+    expect(a.hourFrom).toBe(8);
+    expect(a.heat[1][10 - 8]).toBe(1); // Tuesday 10:30
+    expect(a.heat[2][10 - 8]).toBe(1); // Wednesday 10:00
+    expect(a.heat[1][15 - 8]).toBe(1); // Tuesday 15:00
+    expect(a.peak).toEqual({ hour: 10, count: 2 });
+  });
+  it("lays requests out per day of the period, today last", () => {
+    const a = clinicAnalytics(rows, new Set(), [], now, 7);
+    expect(a.perDay).toHaveLength(7);
+    expect(a.perDay.at(-1)).toEqual({ day: "2026-12-06", count: 1 });
+    expect(a.perDay.find(x => x.day === "2026-12-01")?.count).toBe(4);
+  });
+  it("gives nothing to divide when there are no requests", () => {
+    const a = clinicAnalytics([], new Set(), [], now, 30);
+    expect(a).toMatchObject({ total: 0, confirmRate: null, noShowRate: null, peak: null, rating: null });
+  });
+});
+
+let server: Server, origin: string;
+beforeEach(async () => {
+  mocks.session.mockResolvedValue({ userId: "manager-1" });
+  const chain = (rows: any[]) => {
+    const c: any = { from: () => c, where: () => c, orderBy: () => c, limit: () => c, then: (y: any, n: any) => Promise.resolve(rows).then(y, n) };
+    return c;
+  };
+  const queue = [rows, [], []];
+  mocks.db.mockResolvedValue({ select: () => chain(queue.shift() || []) });
+  const app = express();
+  registerClinicAnalytics(app);
+  server = createServer(app);
+  await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
+  origin = "http://127.0.0.1:" + (server.address() as any).port;
+});
+afterEach(async () => {
+  await new Promise<void>(r => server.close(() => r()));
+  vi.clearAllMocks();
+});
+describe("The analytics endpoint", () => {
+  it("is for the clinic's own managers only and returns counts without names", async () => {
+    mocks.manager.mockResolvedValue(false);
+    expect((await fetch(origin + "/api/clinic-desk/c1/analytics")).status).toBe(403);
+    mocks.manager.mockResolvedValue(true);
+    const r = await fetch(origin + "/api/clinic-desk/c1/analytics?days=90");
+    const d = await r.json();
+    expect(d.days).toBe(90);
+    expect(d.total).toBe(5);
+    expect(JSON.stringify(d)).not.toMatch(/name|phone|userId/);
+  });
+  it("refuses a signed-out visitor", async () => {
+    mocks.session.mockResolvedValue(null);
+    expect((await fetch(origin + "/api/clinic-desk/c1/analytics")).status).toBe(401);
+  });
+});

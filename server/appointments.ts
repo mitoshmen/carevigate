@@ -69,6 +69,7 @@ export const bookingInput = z
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     consent: z.literal(true),
     requestId: z.string().uuid(),
+    source: z.enum(["site", "qr", "rebook"]).optional(),
   })
   .strict()
   .refine(p => +new Date(p.date + "T" + p.time + ":00+05:00") > Date.now());
@@ -283,6 +284,7 @@ export function registerAppointmentRoutes(app: Express) {
         phone: p.phone,
         requestedDate: p.date,
         requestedTime: p.time,
+        source: p.source || "site",
         consentAt: new Date(),
       });
       // The booking consent covers service messages about this visit: reminders switch on automatically.

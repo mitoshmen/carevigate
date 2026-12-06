@@ -1,0 +1,130 @@
+import type { Express } from "express";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { db, authenticated, guard } from "./appointments";
+import { verifiedClinicManager } from "./clinicAccess";
+import { appointmentAttendance, appointmentRequests, clinicReviews } from "../drizzle/schema";
+
+/**
+ * The clinic's own numbers for a period: how many requests came and from
+ * where (the QR poster, a repeat booking, the waitlist, the site), how many
+ * were confirmed, cancelled or finished, how many past visits were never
+ * closed (possible no-shows), and which days and hours are busiest. Only
+ * counts: no names or phones leave this endpoint.
+ */
+export type AnalyticsRow = {
+  id: string;
+  status: "requested" | "confirmed" | "cancelled" | "completed";
+  source: "site" | "qr" | "rebook" | "waitlist";
+  requestedDate: string;
+  requestedTime: string;
+  confirmedDate: string | null;
+  confirmedTime: string | null;
+  createdAt: Date;
+};
+export const PERIODS = [7, 30, 90] as const;
+const almatyDay = (t: number) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Almaty", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+
+export function clinicAnalytics(rows: AnalyticsRow[], attended: Set<string>, ratings: number[], now: number, days: number) {
+  const today = almatyDay(now);
+  const by = <K extends string>(keys: readonly K[], pick: (r: AnalyticsRow) => K) =>
+    Object.fromEntries(keys.map(k => [k, rows.filter(r => pick(r) === k).length])) as Record<K, number>;
+  const status = by(["requested", "confirmed", "cancelled", "completed"] as const, r => r.status);
+  const source = by(["site", "qr", "rebook", "waitlist"] as const, r => r.source);
+  const visitDate = (r: AnalyticsRow) => r.confirmedDate || r.requestedDate;
+  const visitTime = (r: AnalyticsRow) => r.confirmedTime || r.requestedTime;
+  // Visits whose day has passed: finished, or still "confirmed" (never closed: a possible no-show).
+  const past = rows.filter(r => (r.status === "confirmed" || r.status === "completed") && visitDate(r) < today);
+  const unclosed = past.filter(r => r.status === "confirmed").length;
+  const heldOrBooked = rows.filter(r => r.status === "confirmed" || r.status === "completed");
+  // Busy days and hours: weekday (Mon = 0) × hour, by the agreed (or wished) visit time.
+  const heat = Array.from({ length: 7 }, () => Array(24).fill(0) as number[]);
+  for (const r of heldOrBooked) {
+    const d = new Date(visitDate(r) + "T00:00:00Z"),
+      h = Number(visitTime(r).slice(0, 2));
+    if (Number.isNaN(+d) || !(h >= 0 && h < 24)) continue;
+    heat[(d.getUTCDay() + 6) % 7][h]++;
+  }
+  const hours = heat.reduce((a, row) => row.map((v, i) => v + a[i]), Array(24).fill(0) as number[]);
+  const used = hours.map((v, h) => [h, v]).filter(([, v]) => v > 0);
+  const first = used.length ? Math.min(8, used[0][0]) : 8,
+    last = used.length ? Math.max(19, used[used.length - 1][0]) : 19;
+  const peak = used.length ? used.reduce((a, b) => (b[1] > a[1] ? b : a)) : null;
+  // Requests per day of the period, oldest first.
+  const created = new Map<string, number>();
+  for (const r of rows) {
+    const day = almatyDay(+r.createdAt);
+    created.set(day, (created.get(day) || 0) + 1);
+  }
+  const perDay = Array.from({ length: days }, (_, i) => {
+    const day = almatyDay(now - (days - 1 - i) * 86400000);
+    return { day, count: created.get(day) || 0 };
+  });
+  const decided = status.confirmed + status.completed + status.cancelled;
+  return {
+    days,
+    total: rows.length,
+    status,
+    source,
+    confirmRate: decided ? Math.round(((status.confirmed + status.completed) / decided) * 100) : null,
+    cancelRate: rows.length ? Math.round((status.cancelled / rows.length) * 100) : null,
+    past: past.length,
+    unclosed,
+    noShowRate: past.length ? Math.round((unclosed / past.length) * 100) : null,
+    attendanceConfirmed: heldOrBooked.filter(r => attended.has(r.id)).length,
+    upcoming: rows.filter(r => r.status === "confirmed" && visitDate(r) >= today).length,
+    heat: heat.map(row => row.slice(first, last + 1)),
+    hourFrom: first,
+    peak: peak ? { hour: peak[0], count: peak[1] } : null,
+    perDay,
+    rating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
+    ratingCount: ratings.length,
+  };
+}
+
+export function registerClinicAnalytics(app: Express) {
+  app.get(
+    "/api/clinic-desk/:clinicId/analytics",
+    authenticated,
+    guard(async (r, s) => {
+      const d = await db(),
+        clinicId = String(r.params.clinicId);
+      if (!(await verifiedClinicManager(d, s.locals.userId, clinicId))) {
+        s.status(403).json({ error: "Кабинет этой клиники недоступен." });
+        return;
+      }
+      const days = (PERIODS as readonly number[]).includes(Number(r.query.days)) ? Number(r.query.days) : 30;
+      const now = Date.now(),
+        since = new Date(now - days * 86400000);
+      const rows = (await d
+        .select({
+          id: appointmentRequests.id,
+          status: appointmentRequests.status,
+          source: appointmentRequests.source,
+          requestedDate: appointmentRequests.requestedDate,
+          requestedTime: appointmentRequests.requestedTime,
+          confirmedDate: appointmentRequests.confirmedDate,
+          confirmedTime: appointmentRequests.confirmedTime,
+          createdAt: appointmentRequests.createdAt,
+        })
+        .from(appointmentRequests)
+        .where(and(eq(appointmentRequests.clinicId, clinicId), gte(appointmentRequests.createdAt, since)))
+        .orderBy(desc(appointmentRequests.createdAt))
+        .limit(5000)) as AnalyticsRow[];
+      const ids = rows.map(x => x.id);
+      const attended = new Set<string>(
+        ids.length
+          ? (await d.select({ id: appointmentAttendance.appointmentId }).from(appointmentAttendance).where(inArray(appointmentAttendance.appointmentId, ids.slice(0, 1000)))).map(x => x.id)
+          : []
+      );
+      const ratings = (
+        await d
+          .select({ rating: clinicReviews.rating })
+          .from(clinicReviews)
+          .where(and(eq(clinicReviews.clinicId, clinicId), gte(clinicReviews.createdAt, since)))
+          .limit(5000)
+      ).map(x => x.rating);
+      s.json(clinicAnalytics(rows, attended, ratings, now, days));
+    })
+  );
+}

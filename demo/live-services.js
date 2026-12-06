@@ -211,6 +211,7 @@
         // From a clinic's QR poster: /booking?clinic=<id> opens the form with that clinic chosen.
         const fromQr=qrClinic();
         if(fromQr&&!selectedClinic)selectedClinic=fromQr;
+        f.dataset.qrClinic=fromQr&&clinics.some(c=>c.id===fromQr)?fromQr:'';
         if(selectedClinic&&clinics.some(c=>c.id===selectedClinic))f.elements.clinicId.value=selectedClinic;
         selectedClinic='';
         f.elements.name.value =
@@ -222,7 +223,7 @@
           if(!pre&&/^[0-9a-f-]{36}$/i.test(link))try{const a=(await api('/api/booking/appointments')).appointments?.find(x=>x.id===link);if(a)pre={clinicId:a.clinicId,clinicName:a.clinicName,date:addDays(dateToday(),1),time:a.confirmedTime||a.requestedTime,name:a.name,phone:a.phone,familyId:a.familyId||""};}catch{}
           if(!host.isConnected||generation!==accountGeneration)return;}
         if(pre&&!clinics.some(c=>c.id===pre.clinicId)){message(host,'Клиника из прошлого визита сейчас не принимает заявки. Выберите другую.');pre=null;}
-        if(pre){f.elements.clinicId.value=pre.clinicId;f.elements.date.value=pre.date;if(/^\d{2}:\d{2}$/.test(pre.time||''))f.elements.time.value=pre.time;f.elements.phone.value=pre.phone||'';if(!pre.familyId&&pre.name)f.elements.name.value=pre.name;
+        if(pre){f.dataset.rebook=pre.clinicId;f.elements.clinicId.value=pre.clinicId;f.elements.date.value=pre.date;if(/^\d{2}:\d{2}$/.test(pre.time||''))f.elements.time.value=pre.time;f.elements.phone.value=pre.phone||'';if(!pre.familyId&&pre.name)f.elements.name.value=pre.name;
           f.insertAdjacentHTML('beforebegin',`<p class="notice visit-again-note">Заполнили по прошлому визиту в «${esc(pre.clinicName||'')}». Проверьте дату и время, отметьте согласие и отправьте.</p>`);}
         Promise.resolve(window.DentalCare?.enhanceBooking?.(f)).then(()=>{const s=f.elements.familyId;if(pre?.familyId&&s&&[...s.options].some(o=>o.value===pre.familyId)){s.value=pre.familyId;s.dispatchEvent(new Event('change'));}f.elements.clinicId.dispatchEvent(new Event('change'));});
         if(pre)setTimeout(()=>{if(f.isConnected){f.elements.consent.scrollIntoView({block:'center',behavior:'smooth'});f.elements.consent.focus({preventScroll:true});}},300);
@@ -272,6 +273,8 @@
               time: p.time,
               consent: p.consent === "on",
               requestId,
+              // Where the booking came from, for the clinic's own statistics.
+              source: f.dataset.qrClinic && f.dataset.qrClinic === p.clinicId ? "qr" : f.dataset.rebook && f.dataset.rebook === p.clinicId ? "rebook" : "site",
             });
             pendingNotice = "Заявка получена. Дождитесь подтверждения даты и времени клиникой. " + (notice?.warning || "");
             if(window.DentalDemo){document.getElementById('live-services-dialog')?.close();window.DentalDemo.navigate('visits');}
