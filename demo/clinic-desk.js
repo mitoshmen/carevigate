@@ -1,6 +1,32 @@
 (() => {
   "use strict";
   let dialog, clinics = [], ownerMode = false, epoch = 0, selected = "", filter = "requested", refreshEpoch = 0, currentSchedule = null, deskView = "requests";
+  // QR poster: the code opens booking with this clinic already chosen.
+  const qrLink = id => location.origin + "/booking?clinic=" + encodeURIComponent(id);
+  function qrMatrix(text) { if (!window.qrcode) return null; const q = window.qrcode(0, "M"); q.addData(text); q.make(); return q; }
+  function qrSvg(text) {
+    const q = qrMatrix(text); if (!q) return "";
+    const n = q.getModuleCount(); let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
+    return `<svg viewBox="0 0 ${n + 4} ${n + 4}" role="img" aria-label="QR-код для записи" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#13233d"/></svg>`;
+  }
+  function printPoster(name, address, link) {
+    const w = window.open("", "_blank", "width=820,height=1100");
+    if (!w) return false;
+    w.document.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>QR · ${esc(name)}</title><style>@page{size:A4;margin:14mm}body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#13233d;text-align:center}.top{background:#1d4ed8;color:#fff;border-radius:22px;padding:26px 20px}.top b{display:block;font-size:30px}.top span{font-size:18px;opacity:.9}h1{font-size:38px;margin:34px 0 6px}h1+p{font-size:22px;margin:0 0 26px}.qr{width:118mm;margin:0 auto}.qr svg{width:100%;height:auto;display:block}.addr{font-size:17px;margin:22px 0 4px}.link{font-size:13px;color:#5b6b82;word-break:break-all}.kk{font-size:19px;margin:8px 0 0;color:#334a6b}</style></head><body><div class="top"><b>${esc(name)}</b><span>Carevigate</span></div><h1>Запишитесь онлайн</h1><p>Наведите камеру телефона на код</p><p class="kk">Онлайн жазылу үшін камераны кодқа бағыттаңыз</p><div class="qr">${qrSvg(link)}</div>${address ? `<p class="addr">${esc(address)}</p>` : ""}<p class="link">${esc(link)}</p></body></html>`);
+    w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
+    return true;
+  }
+  function posterPng(name, link) {
+    const q = qrMatrix(link), c = document.createElement("canvas"), W = 1200, H = 1600, x = c.getContext("2d");
+    c.width = W; c.height = H; x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#1d4ed8"; x.beginPath(); x.roundRect ? x.roundRect(60, 60, W - 120, 170, 36) : x.rect(60, 60, W - 120, 170); x.fill();
+    x.fillStyle = "#fff"; x.textAlign = "center"; x.font = "700 54px Arial"; x.fillText(name.length > 32 ? name.slice(0, 31) + "…" : name, W / 2, 140); x.font = "34px Arial"; x.fillText("Carevigate", W / 2, 198);
+    x.fillStyle = "#13233d"; x.font = "700 64px Arial"; x.fillText("Запишитесь онлайн", W / 2, 340); x.font = "36px Arial"; x.fillText("Наведите камеру телефона на код", W / 2, 400); x.fillStyle = "#334a6b"; x.font = "30px Arial"; x.fillText("Онлайн жазылу үшін камераны кодқа бағыттаңыз", W / 2, 448); x.fillStyle = "#13233d";
+    if (q) { const n = q.getModuleCount(), s = Math.floor(860 / (n + 4)), o = (W - s * n) / 2, top = 480 + 2 * s; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(o + k * s, top + r * s, s, s); }
+    x.fillStyle = "#5b6b82"; x.font = "28px Arial"; x.fillText(link, W / 2, 1450);
+    return c.toDataURL("image/png");
+  }
   const esc = x => String(x ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const states = { requested: "Ожидает подтверждения", confirmed: "Подтверждено", cancelled: "Отменено", completed: "Завершено" };
   async function api(path, method = "GET", body) {
@@ -56,7 +82,7 @@
       if (n !== epoch || !dialog.open) return;
       currentSchedule = scheduleData.configuration || null;
       const requested = result.appointments.filter(a=>a.status==='requested').length;
-      host.innerHTML = `<div class="clinic-workspace"><aside class="clinic-sidebar" aria-label="Разделы кабинета клиники"><p class="clinic-eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</p><label>Клиника<select class="input" data-desk-clinic>${clinics.map(c=>`<option value="${esc(c.id)}" ${selected===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><nav><button class="clinic-nav" data-desk-view="requests" aria-pressed="${deskView==='requests'}">Заявки и визиты <span>${requested}</span></button><button class="clinic-nav" data-clinic-crm="${esc(selected)}">CRM · Клиенты и задачи</button><button class="clinic-nav" data-desk-schedule>Врачи и расписание</button><button class="clinic-nav" data-desk-view="delivery" aria-pressed="${deskView==='delivery'}">Уведомления</button><button class="clinic-nav" data-desk-view="pilot" aria-pressed="${deskView==='pilot'}">Подготовка к пилоту</button></nav><p class="small">Только ваша организация. Доступ к снимкам и медицинским документам не выдаётся этим кабинетом.</p></aside><section class="clinic-main" data-desk-main></section></div>`;
+      host.innerHTML = `<div class="clinic-workspace"><aside class="clinic-sidebar" aria-label="Разделы кабинета клиники"><p class="clinic-eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</p><label>Клиника<select class="input" data-desk-clinic>${clinics.map(c=>`<option value="${esc(c.id)}" ${selected===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><nav><button class="clinic-nav" data-desk-view="requests" aria-pressed="${deskView==='requests'}">Заявки и визиты <span>${requested}</span></button><button class="clinic-nav" data-clinic-crm="${esc(selected)}">CRM · Клиенты и задачи</button><button class="clinic-nav" data-desk-schedule>Врачи и расписание</button><button class="clinic-nav" data-desk-view="delivery" aria-pressed="${deskView==='delivery'}">Уведомления</button><button class="clinic-nav" data-desk-view="qr" aria-pressed="${deskView==='qr'}">QR для записи</button><button class="clinic-nav" data-desk-view="pilot" aria-pressed="${deskView==='pilot'}">Подготовка к пилоту</button></nav><p class="small">Только ваша организация. Доступ к снимкам и медицинским документам не выдаётся этим кабинетом.</p></aside><section class="clinic-main" data-desk-main></section></div>`;
       host.querySelector('[data-desk-clinic]').onchange=e=>{selected=e.target.value;status('');load();};
       host.querySelector('[data-desk-schedule]').onclick=()=>window.CarevigateSchedule?.open(selected);
       const renderView = async () => {
@@ -70,6 +96,15 @@
             const cfg=d.configured||{};
             main.innerHTML=`<p class="clinic-eyebrow">ПОДКЛЮЧЕНИЯ</p><h3>Уведомления пациентам</h3><p>Подтверждение записи, изменения и напоминание за час используют выбранный пациентом канал.</p><div class="clinic-channel"><strong>Email · Resend</strong><span>${cfg.email?'Параметры заданы — нужна проверка доставки':'Не настроен'}</span><p>Владелец подключает купленный домен, DNS, адрес отправителя и серверный ключ. Затем проверяется доставка. Ключи сотрудникам не показываются.</p></div><div class="clinic-channel"><strong>Telegram</strong><span>${cfg.telegram?'Параметры заданы — нужна проверка доставки':'Не настроен'}</span><p>Нужны серверный токен бота, привязка Telegram пациентом и его согласие. Вход через Telegram сам по себе не включает напоминания.</p></div><p class="notice">Наличие настроек не гарантирует получение сообщения. До пилота проверяем отправку на тестовом аккаунте, перенос и отмену, а также работу обработчика без сна сервера.</p><p>Пока канал не проверен, менеджер согласует визит по телефону. Запись сохраняется независимо от доставки.</p>`;
           } catch(e) { if(n===epoch&&dialog.open&&deskView==='delivery'){main.textContent='Не удалось проверить настройки. '+e.message;} }
+          return;
+        }
+        if(deskView==='qr') {
+          const c=clinics.find(x=>x.id===selected)||{},link=qrLink(selected);
+          main.innerHTML=`<p class="clinic-eyebrow">QR-ПЛАКАТ</p><h3>Запись по QR-коду</h3><p>Распечатайте и поставьте на ресепшене, в окне или на двери. Пациент наводит камеру — и открывается запись сразу в «${esc(c.name)}».</p><div class="desk-qr"><div class="desk-qr-code">${qrSvg(link)}</div><p class="desk-qr-link">${esc(link)}</p></div><div class="actions"><button class="button" type="button" data-qr-print>Распечатать плакат</button><button class="button secondary" type="button" data-qr-png>Скачать PNG</button><button class="button secondary" type="button" data-qr-copy>Скопировать ссылку</button></div><p class="small" role="status" data-qr-status></p>`;
+          const out=main.querySelector('[data-qr-status]');
+          main.querySelector('[data-qr-print]').onclick=()=>{if(!printPoster(c.name||'',c.address||'',link))out.textContent='Браузер заблокировал окно печати. Разрешите всплывающие окна или скачайте PNG.';};
+          main.querySelector('[data-qr-png]').onclick=()=>{const a=document.createElement('a');a.href=posterPng(c.name||'',link);a.download='Carevigate-QR.png';a.click();};
+          main.querySelector('[data-qr-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(link);out.textContent='Ссылка скопирована.';}catch{out.textContent=link;}};
           return;
         }
         if(deskView==='pilot') {

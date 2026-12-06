@@ -224,6 +224,17 @@
   if (line && !dry) c.fillText(line, x, y);
   return y + lh;
  }
+ const cardLink = () => (/^https:$/.test(location.protocol) ? location.origin : 'https://carevigate.com') + '/booking';
+ function drawQR(c, text, x, y, size) {
+  try {
+   const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+   const n = q.getModuleCount(), m = size / n;
+   c.fillStyle = '#ffffff'; c.fillRect(x - 10, y - 10, size + 20, size + 20);
+   c.fillStyle = '#13233d';
+   for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (q.isDark(r, col)) c.fillRect(Math.floor(x + col * m), Math.floor(y + r * m), Math.ceil(m), Math.ceil(m));
+   return true;
+  } catch { return false; }
+ }
  function drawCard(l, title, body) {
   const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d'), [deep, mid, accent] = theme.card;
@@ -253,11 +264,18 @@
    c.fillStyle = '#33415c'; c.font = `500 ${Math.round(44 * k)}px ${F}`;
    return wrap(c, body, W / 2, y + 30 * k, W - 320, 60 * k, dry);
   };
+  // A QR code under the wish opens the booking page straight from the phone camera.
+  const Q = window.qrcode ? 210 : 0, BOTTOM = 1035;
   let k = 1;
-  while (k > .6 && layout(k, true) + 70 * k > 1010) k -= .05;
+  while (k > .6 && layout(k, true) + (Q ? Q + 120 : 70 * k) > BOTTOM) k -= .05;
   const y = layout(k, false);
+  let urlY = Math.min(1010, Math.max(y + 40, 960));
+  if (Q) {
+   const top = y + Math.max(28, (BOTTOM - y - Q - 92) / 2);
+   if (drawQR(c, cardLink(), W / 2 - Q / 2, top, Q)) urlY = top + Q + 68;
+  }
   c.fillStyle = mid; c.font = `700 ${Math.round(56 * Math.max(k, .8))}px ${F}`;
-  c.fillText('carevigate.com', W / 2, Math.min(1010, Math.max(y + 40, 960)));
+  c.fillText('carevigate.com', W / 2, urlY);
   c.fillStyle = 'rgba(255,255,255,.92)'; c.font = '600 40px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   c.fillText('Carevigate', W / 2, H - 120);
   c.globalAlpha = .75; c.font = '400 30px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';

@@ -1,3 +1,4 @@
+import { emailHtml, emailSubject } from "./emailTemplate";
 import { verifiedStaff } from "./clinicalWorkflow";
 import type { Express, Request, Response } from "express";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -548,8 +549,9 @@ export async function dispatchNotification(
         body: JSON.stringify({
           from: resendFrom(),
           to: [email],
-          subject: "Carevigate — уведомление",
+          subject: emailSubject(event.kind, language),
           text,
+          html: emailHtml({ notice, link: url, manage: new URL("/demo/#notifications", origin), origin: new URL(origin).origin, lang: language, kind: event.kind }),
           ...(at ? { scheduled_at: new Date(at).toISOString() } : {}),
         }),
         signal: AbortSignal.timeout(10000),

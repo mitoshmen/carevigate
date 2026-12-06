@@ -175,6 +175,11 @@
     };
   }
   let accountGeneration = 0, pendingNotice = "", selectedClinic="";
+  // A clinic's QR poster links to /booking?clinic=<id>. Kept for the tab until the
+  // booking form opens, so signing in first does not lose the clinic.
+  try{const qp=new URLSearchParams(location.search),id=qp.get('clinic');
+    if(id){qp.delete('clinic');history.replaceState(history.state,'',location.pathname+(qp.size?'?'+qp:'')+location.hash);if(/^[A-Za-z0-9-]{1,36}$/.test(id))sessionStorage.setItem('cv-qr-clinic',JSON.stringify({id,at:Date.now()}));}}catch{}
+  function qrClinic(){try{const v=JSON.parse(sessionStorage.getItem('cv-qr-clinic')||'null');sessionStorage.removeItem('cv-qr-clinic');return v&&Date.now()-v.at<3600000&&/^[A-Za-z0-9-]{1,36}$/.test(v.id)?v.id:'';}catch{return '';}}
   async function patient(host) {
     const generation = accountGeneration;
     host.innerHTML = '<p role="status">Загружаем ваши записи…</p>';
@@ -195,6 +200,9 @@
 
       const f = host.querySelector("form");
       if (f) {
+        // From a clinic's QR poster: /booking?clinic=<id> opens the form with that clinic chosen.
+        const fromQr=qrClinic();
+        if(fromQr&&!selectedClinic)selectedClinic=fromQr;
         if(selectedClinic&&clinics.some(c=>c.id===selectedClinic))f.elements.clinicId.value=selectedClinic;
         selectedClinic='';
         f.elements.name.value =

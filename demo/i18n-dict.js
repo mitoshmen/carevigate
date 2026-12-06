@@ -621,4 +621,11 @@ window.CarevigateDict = [
 ["Желаемая дата", "Қалаған күн", "Preferred date"],
 ["Желаемое время", "Қалаған уақыт", "Preferred time"],
 ["Согласен на обработку имени и телефона администратором Carevigate, передачу выбранной клинике для организации визита и на сервисные сообщения об этой записи (подтверждение, напоминания за сутки и за час) в привязанный Telegram или на email.", "Carevigate әкімшісінің атым мен телефонымды өңдеуіне, сапарды ұйымдастыру үшін таңдалған клиникаға беруге және осы жазба туралы қызметтік хабарламаларға (растау, бір тәулік және бір сағат бұрын еске салу) байланыстырылған Telegram-ға немесе email-ге келісемін.", "I agree to the Carevigate administrator processing my name and phone, passing them to the chosen clinic to arrange the visit, and to service messages about this booking (confirmation, reminders a day and an hour before) in my linked Telegram or by email."],
+["QR для записи", "Жазылу QR-коды", "Booking QR"],
+["QR-ПЛАКАТ", "QR-ПЛАКАТ", "QR POSTER"],
+["Запись по QR-коду", "QR-код арқылы жазылу", "Booking by QR code"],
+["Распечатайте и поставьте на ресепшене, в окне или на двери. Пациент наводит камеру — и открывается запись сразу в «{}».", "Басып шығарып, ресепшнге, терезеге немесе есікке қойыңыз. Пациент камераны бағыттайды — «{}» клиникасына жазылу бірден ашылады.", "Print it and place it at reception, in a window or on the door. A patient points the camera and booking at «{}» opens right away."],
+["Распечатать плакат", "Плакатты басып шығару", "Print poster"],
+["Скачать PNG", "PNG жүктеу", "Download PNG"],
+["Браузер заблокировал окно печати. Разрешите всплывающие окна или скачайте PNG.", "Браузер басып шығару терезесін бұғаттады. Қалқымалы терезелерге рұқсат беріңіз немесе PNG жүктеңіз.", "The browser blocked the print window. Allow pop-ups or download the PNG."],
 ];
