@@ -16,6 +16,7 @@ const SUBJECT: Record<string, Record<Lang, string>> = {
   reply: { ru: "Новое сообщение от клиники", kk: "Клиникадан жаңа хабарлама", en: "New message from the clinic" },
   queue: { ru: "Вас пригласили на приём", kk: "Сізді қабылдауға шақырды", en: "You are being called in" },
   recall: { ru: "Пора на профилактический осмотр", kk: "Профилактикалық тексеруге уақыт келді", en: "Time for a check-up" },
+  review: { ru: "Как прошёл визит?", kk: "Қабылдау қалай өтті?", en: "How was your visit?" },
   waitlist: { ru: "Освободилось время для записи", kk: "Жазылуға уақыт босады", en: "A time opened up for you" },
   test: { ru: "Проверка уведомлений", kk: "Хабарландыру тексерісі", en: "Notification test" },
 };

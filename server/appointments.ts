@@ -165,12 +165,13 @@ export function registerAppointmentRoutes(app: Express) {
         ? await d.select().from(clinicSchedules).where(inArray(clinicSchedules.clinicId, clinics.map(c => c.id)))
         : [];
       const now = Date.now();
+      const ratings = clinics.length ? await (await import("./clinicReviews")).clinicRatings(now).catch(() => new Map()) : new Map();
       res.json({
         clinics: clinics.map(c => {
           const row = schedules.find(s => s.clinicId === c.id);
           const parsed = row ? scheduleInput.safeParse(row.configuration) : null;
           const point = peekPoint(c.address, now);
-          return { ...c, hours: clinicHours(parsed?.success ? parsed.data : null, now), point: point ? [point[1], point[0]] : null };
+          return { ...c, hours: clinicHours(parsed?.success ? parsed.data : null, now), point: point ? [point[1], point[0]] : null, rating: ratings.get(c.id) ?? null };
         }),
       });
     })
@@ -194,7 +195,9 @@ export function registerAppointmentRoutes(app: Express) {
         .from(clinicalDocuments).where(eq(clinicalDocuments.userId, userId)).orderBy(desc(clinicalDocuments.createdAt)).limit(100);
       const grants = !rows.length ? [] : await d.select({ appointmentId: clinicalGrants.appointmentId }).from(clinicalGrants)
         .where(and(eq(clinicalGrants.userId, userId), isNull(clinicalGrants.revokedAt)));
-      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateWindow:lateWindowOpen(a),documents:docs.filter(x=>x.appointmentId===a.id).map(({appointmentId,...x})=>x),clinicAccess:grants.some(g=>g.appointmentId===a.id)})) });
+      const done = rows.filter(a => a.status === "completed").map(a => a.id);
+      const reviews = done.length ? await (await import("./clinicReviews")).ownReviews(userId, done) : new Map();
+      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateWindow:lateWindowOpen(a),documents:docs.filter(x=>x.appointmentId===a.id).map(({appointmentId,...x})=>x),clinicAccess:grants.some(g=>g.appointmentId===a.id),review:reviews.get(a.id)??null})) });
     })
   );
   app.post('/api/booking/appointments/:id/attendance', requireSameOrigin, authenticated, guard(async (req,res)=>{

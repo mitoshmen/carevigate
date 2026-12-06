@@ -5,6 +5,7 @@ import {setDefaultAutoSelectFamily} from "node:net";
 setDefaultResultOrder("ipv4first");
 setDefaultAutoSelectFamily(false);
 import {registerClinicDesk} from "../clinicDesk";
+import { registerReviewRoutes } from "../clinicReviews";
 import { registerRunningLate } from "../runningLate";
 import {registerPublicRoutes} from '../publicRoutes';
 import {registerHospitalRoutes} from '../hospital';
@@ -79,6 +80,7 @@ async function startServer() {
   registerClinicRouteRoutes(app);
   registerAppointmentRoutes(app);
   registerClinicDesk(app);
+  registerReviewRoutes(app);
   registerRunningLate(app);
   registerHospitalRoutes(app);
   registerVisitCompanion(app);

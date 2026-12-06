@@ -19,6 +19,7 @@ import {
   hospitalProfiles,
   bookingClinics,
   careWaitlist,
+  clinicReviews,
 } from "../drizzle/schema";
 import {
   TELEGRAM_TOKEN_RE,
@@ -88,6 +89,7 @@ const message = (kind: string) =>
     test: "Это проверка уведомлений Carevigate.",
     queue: "Вас пригласили по электронному талону. Откройте Carevigate и проверьте актуальный статус и кабинет.",
     recall: "Пора на профилактический осмотр. Запишитесь в Carevigate.",
+    review: "Оцените прошедший визит в Carevigate.",
     waitlist: "Освободилось время из вашего листа ожидания. Откройте Carevigate, чтобы принять предложение.",
   })[kind] || "В аккаунте есть обновления.";
 export function appointmentSnapshot(a: {
@@ -227,6 +229,11 @@ export function waitlistOfferText(
   if (language === "en")
     return `A time opened up at «${clinic}»: ${day} at ${time}. You are first on the waiting list. Accept by ${until} — after that it goes to the next person.`;
   return `В «${clinic}» освободилось время: ${day} в ${time}. Вы первый в листе ожидания. Примите предложение до ${until} — потом оно перейдёт следующему.`;
+}
+export function reviewRequestText(clinic: string, language: NoticeLanguage = "ru") {
+  if (language === "kk") return `«${clinic}» клиникасындағы қабылдау қалай өтті? 1-ден 5-ке дейін бағалаңыз — 10 секунд қана, ал клиникаға жақсаруға көмектеседі.`;
+  if (language === "en") return `How was your visit to «${clinic}»? Rate it from 1 to 5 — it takes ten seconds and helps the clinic improve.`;
+  return `Как прошёл визит в «${clinic}»? Оцените от 1 до 5 — это займёт 10 секунд и поможет клинике стать лучше.`;
 }
 export async function notifyWaitlistOffer(userId: string, entryId: string, stamp: string) {
   await enqueue(userId, "waitlist", entryId, stamp, "waitlist:" + entryId + ":" + stamp);
@@ -369,6 +376,15 @@ export async function notificationEventValid(
 ) {
   const d = await db();
   if (event.kind === "test") return true;
+  if (event.kind === "review") {
+    const [a] = await d
+      .select({ status: appointmentRequests.status })
+      .from(appointmentRequests)
+      .where(and(eq(appointmentRequests.id, event.referenceId!), eq(appointmentRequests.userId, event.userId)))
+      .limit(1);
+    const [r] = await d.select({ id: clinicReviews.appointmentId }).from(clinicReviews).where(eq(clinicReviews.appointmentId, event.referenceId!)).limit(1);
+    return a?.status === "completed" && !r;
+  }
   if (event.kind === "waitlist") {
     const [w] = await d
       .select()
@@ -522,6 +538,11 @@ export async function dispatchNotification(
       if (event.referenceId) url.searchParams.set("rebook", event.referenceId);
     }
     if(event.kind==='queue')url.searchParams.set('view','queue');
+    if (event.kind === "review") {
+      url.pathname = "/visits";
+      url.hash = "";
+      if (event.referenceId) url.searchParams.set("review", event.referenceId);
+    }
     if (event.kind === "waitlist") {
       url.pathname = "/visits";
       url.hash = "";
@@ -548,6 +569,18 @@ export async function dispatchNotification(
         return;
       }
       notice = bookingNotificationText(event.kind, a, language);
+    }
+    if (event.kind === "review") {
+      const [a] = await d
+        .select({ clinic: appointmentRequests.clinicName })
+        .from(appointmentRequests)
+        .where(eq(appointmentRequests.id, event.referenceId!))
+        .limit(1);
+      if (!a || !(await notificationEventValid(event, now))) {
+        await d.update(events).set({ state: "skipped" }).where(eq(events.id, event.id));
+        return;
+      }
+      notice = reviewRequestText(a.clinic, language);
     }
     if (event.kind === "waitlist") {
       const [w] = await d
@@ -909,6 +942,29 @@ async function generateEvents(now: number) {
       String(p.recallMonths),
       "recall:" + a.id + ":" + p.recallMonths
     );
+  }
+  // The day after a finished visit, in daytime hours: one request to rate it.
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Almaty", hour: "2-digit", hourCycle: "h23" }).format(new Date(now)));
+  if (scanRecall && hour >= 10 && hour < 20) {
+    const done = await d
+      .select({ id: appointmentRequests.id, userId: appointmentRequests.userId, updatedAt: appointmentRequests.updatedAt })
+      .from(appointmentRequests)
+      .where(
+        and(
+          inArray(appointmentRequests.userId, users),
+          eq(appointmentRequests.status, "completed"),
+          gte(appointmentRequests.updatedAt, new Date(now - 72 * 3600000)),
+          lte(appointmentRequests.updatedAt, new Date(now - 20 * 3600000))
+        )
+      )
+      .limit(500);
+    const rated = done.length
+      ? new Set((await d.select({ id: clinicReviews.appointmentId }).from(clinicReviews).where(inArray(clinicReviews.appointmentId, done.map(a => a.id)))).map(r => r.id))
+      : new Set();
+    for (const a of done) {
+      const p = byUser.get(a.userId);
+      if (p && !rated.has(a.id) && +a.updatedAt >= +p.consentedAt) await enqueue(a.userId, "review", a.id, null, "review:" + a.id);
+    }
   }
   const called=await d.select().from(hospitalQueue).where(and(inArray(hospitalQueue.userId,users),eq(hospitalQueue.status,'called'),eq(hospitalQueue.visitDate,today),gte(hospitalQueue.updatedAt,since))).limit(1000);
   for(const q of called){const p=byUser.get(q.userId);if(p&&q.updatedAt>=p.consentedAt){const snapshot=queueNotificationSnapshot(q);await enqueue(q.userId,'queue',q.id,snapshot,'queue:'+q.id+':'+snapshot);}}
