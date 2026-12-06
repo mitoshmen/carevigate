@@ -10,6 +10,9 @@ RUN --mount=type=secret,id=proxy_ca \
     if [ -f /run/secrets/proxy_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/proxy_ca; fi; \
     CI=1 pnpm install --frozen-lockfile
 COPY . .
+# Public operator details for the static legal pages (Render passes service env vars as build args).
+ARG SITE_OPERATOR_NAME=""
+ARG SITE_CONTACT_EMAIL=""
 RUN pnpm check && pnpm build
 
 FROM node:22-bookworm-slim AS runtime
