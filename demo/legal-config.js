@@ -1,1 +1,1 @@
-window.DentalLegalPublicConfig=Object.freeze({"operator":"mitosh holding","email":"mitoshmen@gmail.com"});
+window.DentalLegalPublicConfig=Object.freeze({"operator":"mitosh holding","email":"info@carevigate.com"});
