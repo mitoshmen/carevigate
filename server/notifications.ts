@@ -23,7 +23,9 @@ import {
   medicationReminders,
   medicationDoses,
   careFamily,
+  familyDocuments,
 } from "../drizzle/schema";
+import { nextDoseSoon, documentReminderText } from "./familyDocuments";
 import { dueDoses, onDay, timesOf, slotAt, medicationText } from "./medications";
 import {
   TELEGRAM_TOKEN_RE,
@@ -95,6 +97,7 @@ const message = (kind: string) =>
     recall: "Пора на профилактический осмотр. Запишитесь в Carevigate.",
     review: "Оцените прошедший визит в Carevigate.",
     medication: "Пора принять лекарство по вашему расписанию.",
+    document: "Скоро плановая прививка. Откройте документы семьи в Carevigate.",
     waitlist: "Освободилось время из вашего листа ожидания. Откройте Carevigate, чтобы принять предложение.",
   })[kind] || "В аккаунте есть обновления.";
 export function appointmentSnapshot(a: {
@@ -381,6 +384,14 @@ export async function notificationEventValid(
 ) {
   const d = await db();
   if (event.kind === "test") return true;
+  if (event.kind === "document") {
+    const [doc] = await d
+      .select({ nextDate: familyDocuments.nextDate })
+      .from(familyDocuments)
+      .where(and(eq(familyDocuments.id, event.referenceId!), eq(familyDocuments.userId, event.userId)))
+      .limit(1);
+    return !!doc && doc.nextDate === event.snapshot && nextDoseSoon(doc.nextDate, now);
+  }
   if (event.kind === "medication") {
     const [m] = await d
       .select()
@@ -565,6 +576,11 @@ export async function dispatchNotification(
       url.hash = "";
       url.searchParams.set("meds", "today");
     }
+    if (event.kind === "document") {
+      url.pathname = "/";
+      url.hash = "";
+      if (event.referenceId) url.searchParams.set("docs", event.referenceId);
+    }
     if (event.kind === "review") {
       url.pathname = "/visits";
       url.hash = "";
@@ -609,6 +625,13 @@ export async function dispatchNotification(
         return;
       }
       notice = medicationText(m.m, m.who, language);
+    }
+    if (event.kind === "document") {
+      if (!(await notificationEventValid(event, now))) {
+        await d.update(events).set({ state: "skipped" }).where(eq(events.id, event.id));
+        return;
+      }
+      notice = documentReminderText(String(event.snapshot), language);
     }
     if (event.kind === "review") {
       const [a] = await d
@@ -1010,6 +1033,20 @@ async function generateEvents(now: number) {
       const p = byUser.get(a.userId);
       if (p && !rated.has(a.id) && +a.updatedAt >= +p.consentedAt) await enqueue(a.userId, "review", a.id, null, "review:" + a.id);
     }
+    // A planned vaccination from the family documents: one reminder in the three days before it.
+    const soon = await d
+      .select({ id: familyDocuments.id, userId: familyDocuments.userId, nextDate: familyDocuments.nextDate })
+      .from(familyDocuments)
+      .where(
+        and(
+          inArray(familyDocuments.userId, users),
+          gte(familyDocuments.nextDate, today),
+          lte(familyDocuments.nextDate, new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Almaty", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now + 3 * 86400000)))
+        )
+      )
+      .limit(1000);
+    for (const doc of soon)
+      if (nextDoseSoon(doc.nextDate, now)) await enqueue(doc.userId, "document", doc.id, doc.nextDate, "doc:" + doc.id + ":" + doc.nextDate);
   }
   const called=await d.select().from(hospitalQueue).where(and(inArray(hospitalQueue.userId,users),eq(hospitalQueue.status,'called'),eq(hospitalQueue.visitDate,today),gte(hospitalQueue.updatedAt,since))).limit(1000);
   for(const q of called){const p=byUser.get(q.userId);if(p&&q.updatedAt>=p.consentedAt){const snapshot=queueNotificationSnapshot(q);await enqueue(q.userId,'queue',q.id,snapshot,'queue:'+q.id+':'+snapshot);}}

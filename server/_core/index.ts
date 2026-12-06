@@ -7,6 +7,7 @@ setDefaultAutoSelectFamily(false);
 import {registerClinicDesk} from "../clinicDesk";
 import { registerReviewRoutes } from "../clinicReviews";
 import { registerMedicationRoutes } from "../medications";
+import { registerFamilyDocumentRoutes } from "../familyDocuments";
 import { registerRunningLate } from "../runningLate";
 import {registerPublicRoutes} from '../publicRoutes';
 import {registerHospitalRoutes} from '../hospital';
@@ -83,6 +84,7 @@ async function startServer() {
   registerClinicDesk(app);
   registerReviewRoutes(app);
   registerMedicationRoutes(app);
+  registerFamilyDocumentRoutes(app);
   registerRunningLate(app);
   registerHospitalRoutes(app);
   registerVisitCompanion(app);
