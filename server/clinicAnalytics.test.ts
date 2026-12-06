@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ session: vi.fn(), db: vi.fn(), manager: vi.fn(
 vi.mock("./db", () => ({ getDb: mocks.db }));
 vi.mock("./clinicAccess", () => ({ verifiedClinicManager: mocks.manager }));
 vi.mock("./socialAuth", () => ({ getSession: mocks.session, requireSameOrigin: (_r: any, _s: any, n: any) => n() }));
-import { clinicAnalytics, registerClinicAnalytics, type AnalyticsRow } from "./clinicAnalytics";
+import { clinicAnalytics, monthRange, previousMonth, registerClinicAnalytics, type AnalyticsRow } from "./clinicAnalytics";
 
 const now = Date.parse("2026-12-06T12:00:00+05:00");
 const row = (id: string, o: Partial<AnalyticsRow>): AnalyticsRow => ({
@@ -59,6 +59,17 @@ describe("The clinic's own numbers", () => {
     expect(a.perDay.at(-1)).toEqual({ day: "2026-12-06", count: 1 });
     expect(a.perDay.find(x => x.day === "2026-12-01")?.count).toBe(4);
   });
+  it("lays a calendar month out from its first to its last day", () => {
+    const m = monthRange("2026-11")!;
+    expect(m.days).toBe(30);
+    expect(new Date(m.start).toISOString()).toBe("2026-10-31T19:00:00.000Z");
+    expect(monthRange("2026-02")!.days).toBe(28);
+    expect(monthRange("2026-13")).toBeNull();
+    expect(previousMonth("2027-01")).toBe("2026-12");
+    const a = clinicAnalytics(rows, new Set(), [], now, m.days, m.end - 1);
+    expect(a.perDay[0].day).toBe("2026-11-01");
+    expect(a.perDay.at(-1)!.day).toBe("2026-11-30");
+  });
   it("gives nothing to divide when there are no requests", () => {
     const a = clinicAnalytics([], new Set(), [], now, 30);
     expect(a).toMatchObject({ total: 0, confirmRate: null, noShowRate: null, peak: null, rating: null });
@@ -94,6 +105,16 @@ describe("The analytics endpoint", () => {
     expect(d.days).toBe(90);
     expect(d.total).toBe(5);
     expect(JSON.stringify(d)).not.toMatch(/name|phone|userId/);
+  });
+  it("reports a calendar month next to the month before it", async () => {
+    mocks.manager.mockResolvedValue(true);
+    const d = await (await fetch(origin + "/api/clinic-desk/c1/analytics?month=2026-11")).json();
+    expect(d.month).toBe("2026-11");
+    expect(d.perDay).toHaveLength(30);
+    expect(d.total).toBe(5);
+    expect(d.previous).toMatchObject({ month: "2026-10", total: 0 });
+    expect((await fetch(origin + "/api/clinic-desk/c1/analytics?month=2099-01")).status).toBe(400);
+    expect((await fetch(origin + "/api/clinic-desk/c1/analytics?month=nov")).status).toBe(400);
   });
   it("refuses a signed-out visitor", async () => {
     mocks.session.mockResolvedValue(null);

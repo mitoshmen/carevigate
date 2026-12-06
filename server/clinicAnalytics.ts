@@ -1,5 +1,5 @@
 import type { Express } from "express";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { db, authenticated, guard } from "./appointments";
 import { verifiedClinicManager } from "./clinicAccess";
 import { appointmentAttendance, appointmentRequests, clinicReviews } from "../drizzle/schema";
@@ -25,7 +25,23 @@ export const PERIODS = [7, 30, 90] as const;
 const almatyDay = (t: number) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Almaty", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
 
-export function clinicAnalytics(rows: AnalyticsRow[], attended: Set<string>, ratings: number[], now: number, days: number) {
+/** A calendar month in Almaty time: its first moment, the first moment of the next month, its length in days. */
+export function monthRange(month: string) {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
+  if (!m) return null;
+  const y = Number(m[1]),
+    mo = Number(m[2]);
+  const start = Date.parse(`${m[1]}-${m[2]}-01T00:00:00+05:00`);
+  const next = Date.parse(`${mo === 12 ? y + 1 : y}-${String(mo === 12 ? 1 : mo + 1).padStart(2, "0")}-01T00:00:00+05:00`);
+  return { start, end: next, days: Math.round((next - start) / 86400000) };
+}
+export const previousMonth = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+};
+
+/** `end` is the last moment the per-day chart covers (now, or a past month's end); `now` decides what is past or upcoming. */
+export function clinicAnalytics(rows: AnalyticsRow[], attended: Set<string>, ratings: number[], now: number, days: number, end = now) {
   const today = almatyDay(now);
   const by = <K extends string>(keys: readonly K[], pick: (r: AnalyticsRow) => K) =>
     Object.fromEntries(keys.map(k => [k, rows.filter(r => pick(r) === k).length])) as Record<K, number>;
@@ -57,7 +73,7 @@ export function clinicAnalytics(rows: AnalyticsRow[], attended: Set<string>, rat
     created.set(day, (created.get(day) || 0) + 1);
   }
   const perDay = Array.from({ length: days }, (_, i) => {
-    const day = almatyDay(now - (days - 1 - i) * 86400000);
+    const day = almatyDay(end - (days - 1 - i) * 86400000);
     return { day, count: created.get(day) || 0 };
   });
   const decided = status.confirmed + status.completed + status.cancelled;
@@ -93,38 +109,60 @@ export function registerClinicAnalytics(app: Express) {
         s.status(403).json({ error: "Кабинет этой клиники недоступен." });
         return;
       }
+      const now = Date.now();
+      // Either the last 7/30/90 days, or one calendar month (?month=YYYY-MM) compared with the month before it.
+      const month = typeof r.query.month === "string" ? r.query.month : "";
+      const range = month ? monthRange(month) : null;
+      if (month && (!range || range.start > now)) {
+        s.status(400).json({ error: "Выберите прошедший или текущий месяц." });
+        return;
+      }
+      const load = async (from: number, to: number) => {
+        const rows = (await d
+          .select({
+            id: appointmentRequests.id,
+            status: appointmentRequests.status,
+            source: appointmentRequests.source,
+            requestedDate: appointmentRequests.requestedDate,
+            requestedTime: appointmentRequests.requestedTime,
+            confirmedDate: appointmentRequests.confirmedDate,
+            confirmedTime: appointmentRequests.confirmedTime,
+            createdAt: appointmentRequests.createdAt,
+          })
+          .from(appointmentRequests)
+          .where(and(eq(appointmentRequests.clinicId, clinicId), gte(appointmentRequests.createdAt, new Date(from)), lt(appointmentRequests.createdAt, new Date(to))))
+          .orderBy(desc(appointmentRequests.createdAt))
+          .limit(5000)) as AnalyticsRow[];
+        const ids = rows.map(x => x.id);
+        const attended = new Set<string>(
+          ids.length
+            ? (await d.select({ id: appointmentAttendance.appointmentId }).from(appointmentAttendance).where(inArray(appointmentAttendance.appointmentId, ids.slice(0, 1000)))).map(x => x.id)
+            : []
+        );
+        const ratings = (
+          await d
+            .select({ rating: clinicReviews.rating })
+            .from(clinicReviews)
+            .where(and(eq(clinicReviews.clinicId, clinicId), gte(clinicReviews.createdAt, new Date(from)), lt(clinicReviews.createdAt, new Date(to))))
+            .limit(5000)
+        ).map(x => x.rating);
+        return { rows, attended, ratings };
+      };
+      if (range) {
+        const cur = await load(range.start, range.end);
+        const before = monthRange(previousMonth(month))!;
+        const prev = await load(before.start, before.end);
+        const p = clinicAnalytics(prev.rows, prev.attended, prev.ratings, now, before.days, before.end - 1);
+        s.json({
+          ...clinicAnalytics(cur.rows, cur.attended, cur.ratings, now, range.days, range.end - 1),
+          month,
+          previous: { month: previousMonth(month), total: p.total, confirmRate: p.confirmRate, cancelRate: p.cancelRate, noShowRate: p.noShowRate, rating: p.rating, source: p.source },
+        });
+        return;
+      }
       const days = (PERIODS as readonly number[]).includes(Number(r.query.days)) ? Number(r.query.days) : 30;
-      const now = Date.now(),
-        since = new Date(now - days * 86400000);
-      const rows = (await d
-        .select({
-          id: appointmentRequests.id,
-          status: appointmentRequests.status,
-          source: appointmentRequests.source,
-          requestedDate: appointmentRequests.requestedDate,
-          requestedTime: appointmentRequests.requestedTime,
-          confirmedDate: appointmentRequests.confirmedDate,
-          confirmedTime: appointmentRequests.confirmedTime,
-          createdAt: appointmentRequests.createdAt,
-        })
-        .from(appointmentRequests)
-        .where(and(eq(appointmentRequests.clinicId, clinicId), gte(appointmentRequests.createdAt, since)))
-        .orderBy(desc(appointmentRequests.createdAt))
-        .limit(5000)) as AnalyticsRow[];
-      const ids = rows.map(x => x.id);
-      const attended = new Set<string>(
-        ids.length
-          ? (await d.select({ id: appointmentAttendance.appointmentId }).from(appointmentAttendance).where(inArray(appointmentAttendance.appointmentId, ids.slice(0, 1000)))).map(x => x.id)
-          : []
-      );
-      const ratings = (
-        await d
-          .select({ rating: clinicReviews.rating })
-          .from(clinicReviews)
-          .where(and(eq(clinicReviews.clinicId, clinicId), gte(clinicReviews.createdAt, since)))
-          .limit(5000)
-      ).map(x => x.rating);
-      s.json(clinicAnalytics(rows, attended, ratings, now, days));
+      const cur = await load(now - days * 86400000, now + 60000);
+      s.json(clinicAnalytics(cur.rows, cur.attended, cur.ratings, now, days));
     })
   );
 }
