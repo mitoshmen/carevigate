@@ -24,6 +24,8 @@ import {
   recallSendAt,
   dispatchNotification,
   reconcileScheduledEmails,
+  validEmail,
+  emailCodeHash,
 } from "./notifications";
 let server: Server, origin: string, queue: any[][], writes: any[];
 function database() {
@@ -451,5 +453,68 @@ describe("Email reminders scheduled ahead with Resend", () => {
     queue = [[{ ...event, state: "scheduled", providerId: "resend-1" }]];
     await reconcileScheduledEmails(Date.parse("2026-12-10T09:30:00+05:00"));
     expect(writes.at(-1)).toMatchObject({ update: { state: "sent" } });
+  });
+});
+
+describe("Any email, confirmed with a code", () => {
+  const withResend = async (run: (calls: any[]) => Promise<void>) => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("RESEND_FROM", "Carevigate <no-reply@example.com>");
+    const calls: any[] = [], real = globalThis.fetch;
+    globalThis.fetch = (async (url: any, init: any) => {
+      if (String(url).startsWith("https://api.resend.com/")) {
+        calls.push({ url: String(url), body: JSON.parse(init.body) });
+        return new Response("{}", { status: 200 });
+      }
+      return real(url, init);
+    }) as any;
+    try { await run(calls); } finally { globalThis.fetch = real; }
+  };
+  it("accepts plain addresses only", () => {
+    expect(validEmail("aigerim.k@mail.kz")).toBe(true);
+    expect(validEmail("a+b@gmail.com")).toBe(true);
+    for (const bad of ["no-at.kz", "a@b", "a b@mail.kz", "a@@mail.kz", "x@mail..kz", "<a>@mail.kz", "a@mail.kz\nBcc: c@d.kz"]) expect(validEmail(bad)).toBe(false);
+  });
+  it("mails a six-digit code and stores only its hash", async () => {
+    await withResend(async calls => {
+      queue = [[], [{ language: "kk" }]];
+      const r = await req("/api/notifications/email/code", { email: "aigerim@mail.kz" });
+      expect(r.status).toBe(200);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].body.to).toEqual(["aigerim@mail.kz"]);
+      expect(calls[0].body.subject).toContain("растау");
+      const code = /(\d{6})/.exec(calls[0].body.text)![1];
+      expect(writes[0]).toMatchObject({ userId: "account-A", optedOut: true, pendingEmail: "aigerim@mail.kz", emailCodeTries: 0, emailCodeSends: 1 });
+      expect(writes[0].emailCodeHash).toBe(emailCodeHash("account-A", "aigerim@mail.kz", code));
+      expect(JSON.stringify(writes)).not.toContain(code);
+    });
+  });
+  it("waits a minute between codes and caps them per day", async () => {
+    await withResend(async calls => {
+      queue = [[{ emailCodeSentAt: new Date(Date.now() - 20000), emailCodeSends: 1 }]];
+      expect((await req("/api/notifications/email/code", { email: "a@mail.kz" })).status).toBe(429);
+      queue = [[{ emailCodeSentAt: new Date(Date.now() - 3600000), emailCodeSends: 5 }]];
+      expect((await req("/api/notifications/email/code", { email: "a@mail.kz" })).status).toBe(429);
+      queue = [];
+      expect((await req("/api/notifications/email/code", { email: "not an email" })).status).toBe(400);
+      expect(calls).toHaveLength(0);
+    });
+  });
+  it("confirms the address only with the right code, five tries at most", async () => {
+    const row = { pendingEmail: "a@mail.kz", emailCodeHash: emailCodeHash("account-A", "a@mail.kz", "123456"), emailCodeExpiresAt: new Date(Date.now() + 600000), emailCodeTries: 0, contactEmail: null };
+    queue = [[row]];
+    const wrong = await req("/api/notifications/email/confirm", { code: "654321" });
+    expect(wrong.status).toBe(400);
+    expect(writes).toEqual([{ update: { emailCodeTries: 1 } }]);
+    queue = [[{ ...row, emailCodeTries: 5 }]];
+    expect((await req("/api/notifications/email/confirm", { code: "123456" })).status).toBe(400);
+    queue = [[{ ...row, emailCodeExpiresAt: new Date(Date.now() - 1000) }]];
+    expect((await req("/api/notifications/email/confirm", { code: "123456" })).status).toBe(400);
+    writes = [];
+    queue = [[row]];
+    const ok = await req("/api/notifications/email/confirm", { code: "123456" });
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).email).toBe("a@mail.kz");
+    expect(writes.at(-1)).toEqual({ update: { contactEmail: "a@mail.kz", pendingEmail: null, emailCodeHash: null, emailCodeExpiresAt: null, emailCodeTries: 0 } });
   });
 });

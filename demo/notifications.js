@@ -99,6 +99,50 @@
       if (out) out.textContent = message;
     }
   }
+  // Any address: the patient types it, gets a 6-digit code and confirms it here.
+  function emailSection(d) {
+    if (!d.configured.email) return "<p>Почтовая отправка пока не подключена.</p>";
+    const addr = d.verifiedEmail;
+    return `${addr ? `<p class="notify-email-addr">Адрес: <b>${esc(addr)}</b></p>` : "<p>Укажите почту — пришлём код, чтобы убедиться, что адрес ваш.</p>"}`
+      + `<form class="notify-email-form" data-email-form ${addr && !d.pendingEmail ? "hidden" : ""}><label>Почта<input class="input" name="email" type="email" inputmode="email" autocomplete="email" maxlength="254" required value="${esc(d.pendingEmail || "")}" placeholder="name@mail.kz"></label><button class="button secondary" type="submit">${d.pendingEmail ? "Отправить код ещё раз" : "Прислать код"}</button></form>`
+      + (d.pendingEmail ? `<form class="notify-email-form" data-email-code><p class="notice">Код отправлен на <b>${esc(d.pendingEmail)}</b>. Проверьте «Входящие» и «Спам».</p><label>Код из письма<input class="input notify-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"></label><button class="button" type="submit">Подтвердить</button></form>` : "")
+      + (addr && !d.pendingEmail ? `<div class="actions"><button class="button secondary" type="button" data-email-change>Изменить адрес</button>${d.contactEmail ? '<button class="text-button" type="button" data-email-remove>Убрать адрес</button>' : ""}</div>` : "")
+      + (!addr ? '<p class="small">Или <a href="/api/auth/google/start?intent=link">подключите Google</a> — тогда возьмём почту из него.</p>' : "");
+  }
+  function bindEmail(d, n) {
+    const q = sel => dialog.querySelector(sel);
+    q("[data-email-change]")?.addEventListener("click", e => { e.target.closest(".actions").hidden = true; const f = q("[data-email-form]"); f.hidden = false; f.elements.email.focus(); });
+    q("[data-email-form]")?.addEventListener("submit", async e => {
+      e.preventDefault();
+      const f = e.target, b = f.querySelector("button");
+      if (!f.reportValidity()) return;
+      b.disabled = true;
+      try { await api("/email/code", "POST", { email: f.elements.email.value.trim() }); if (n === epoch) { await load("Код отправлен."); dialog.querySelector("[data-email-code] input")?.focus(); } }
+      catch (err) { setStatus(err.message, n); }
+      finally { if (b.isConnected) b.disabled = false; }
+    });
+    q("[data-email-code]")?.addEventListener("submit", async e => {
+      e.preventDefault();
+      const f = e.target, b = f.querySelector("button");
+      if (!f.reportValidity()) return;
+      b.disabled = true;
+      try {
+        const r = await api("/email/confirm", "POST", { code: f.elements.code.value.trim() });
+        const p = d.preferences;
+        // Confirming an address for reminders means the patient wants them there.
+        if (!p.emailEnabled) await api("", "PUT", { emailEnabled: true, telegramEnabled: !!(p.telegramEnabled && p.telegramLinked), hourBefore: p.hourBefore, dayBefore: p.dayBefore, recallMonths: p.recallMonths, consent: true }).catch(() => {});
+        document.dispatchEvent(new Event("dental-notifications-changed"));
+        if (n === epoch) await load(`Почта ${r.email} подтверждена. Напоминания будут приходить на неё.`);
+      } catch (err) { setStatus(err.message, n); }
+      finally { if (b.isConnected) b.disabled = false; }
+    });
+    q("[data-email-remove]")?.addEventListener("click", async e => {
+      e.target.disabled = true;
+      try { await api("/email", "DELETE"); document.dispatchEvent(new Event("dental-notifications-changed")); if (n === epoch) await load("Адрес убран."); }
+      catch (err) { setStatus(err.message, n); }
+      finally { if (e.target.isConnected) e.target.disabled = false; }
+    });
+  }
   async function load(message = "") {
     if (!dialog?.open) return;
     const n = ++epoch;
@@ -109,9 +153,10 @@
       if (n !== epoch || !dialog.open) return;
       const p = d.preferences;
       dialog.querySelector("[data-notify-body]").innerHTML =
-        `<p>Уведомления на телефоне, Telegram и email вместо обычных SMS. Сообщения содержат только напоминание или факт обновления и ссылку на аккаунт — без снимков, жалоб и текста плана.</p><p class="notice">Выберите, куда присылать напоминания. Каналы включаются только с вашего согласия, выключить их можно в любой момент.</p>${pushSection(d, onDevice)}<section><h3>Telegram</h3><p>${d.configured.telegram ? (p.telegramLinked ? "Личный чат с ботом привязан." : "Настройки бота добавлены владельцем; привяжите свой личный чат.") : "Бот уведомлений ещё не подключён владельцем. Вход через Telegram и бот уведомлений — разные функции."}</p>${d.configured.telegram ? `<button class="button secondary" type="button" data-telegram-link>Привязать мой Telegram</button>${p.telegramLinked ? '<button class="text-button" type="button" data-telegram-unlink>Отвязать Telegram</button>' : ""}<p data-bot-link></p><p class="small">Откройте ссылку в своём Telegram и нажмите Start. Через 30 секунд нажмите «Обновить» — канал включится сам. Ссылка одноразовая, действует 10 минут. Не передавайте её другим людям.</p>` : ""}</section><section><h3>Email</h3><p>${d.configured.email ? "Настройки почтовой отправки добавлены владельцем. После включения проверьте канал кнопкой ниже." : "Почтовая отправка пока не подключена владельцем."}</p><p>Адрес: ${esc(d.verifiedEmail || "Нужен связанный Google-аккаунт с подтверждённым email.")}</p>${!d.verifiedEmail ? '<a class="button secondary" href="/api/auth/google/start?intent=link">Подключить Google к этому аккаунту</a>' : ""}</section><form data-notify-form><label class="check-row"><input name="telegramEnabled" type="checkbox" ${p.telegramEnabled && d.configured.telegram && p.telegramLinked ? "checked" : ""} ${!d.configured.telegram || !p.telegramLinked ? "disabled" : ""}>Уведомления в Telegram</label><label class="check-row"><input name="emailEnabled" type="checkbox" ${p.emailEnabled && d.configured.email && d.verifiedEmail ? "checked" : ""} ${!d.configured.email || !d.verifiedEmail ? "disabled" : ""}>Уведомления на подтверждённый email</label><label class="check-row"><input name="hourBefore" type="checkbox" ${p.hourBefore ? "checked" : ""}>Напомнить за час</label><label class="check-row"><input name="dayBefore" type="checkbox" ${p.dayBefore ? "checked" : ""}>Напомнить за сутки</label><label class="notify-recall">Напомнить о следующем профосмотре<select class="input" name="recallMonths">${[[0,"Не напоминать"],[3,"Через 3 месяца после визита"],[6,"Через 6 месяцев (рекомендуем)"],[12,"Через 12 месяцев"]].map(([v,l])=>`<option value="${v}" ${Number(p.recallMonths||0)===v?"selected":""}>${l}</option>`).join("")}</select><span class="small">Это напоминание о плановом осмотре, например у стоматолога раз в полгода. Через выбранный срок после визита пришлём одно сообщение «Пора на профосмотр», если вы ещё не записались снова. Приходит днём по времени Алматы.</span></label><p class="small">При включённом канале также отправляются сообщения об изменении/отмене записи, опубликованном плане и новых ответах. При переносе учитывается актуальное подтверждённое время. Просроченные напоминания не отправляются задним числом.</p><label class="check-row"><input name="consent" type="checkbox" required>Разрешаю передавать выбранному сервису мой адрес / ID личного чата и короткие уведомления, включая дату и время приёма. В любой момент могу выключить каналы.</label><button class="button" type="submit">Сохранить настройки</button></form><div class="actions"></div><h3>Последние попытки доставки</h3>${d.events.map(e => `<p>${esc(e.text)} · ${esc({ push: "это устройство", email: "email", telegram: "Telegram" }[e.channel] || e.channel)} · ${{ pending: "В очереди", sending: "Отправляем", sent: "Принято сервисом доставки", failed: "Доставка не подтверждена", skipped: "Не отправлено: событие или настройки изменились" }[e.state]}</p>`).join("") || "<p>Попыток пока нет.</p>"}<p class="small">Статус «Принято сервисом» не означает, что сообщение прочитано. Проверка канала доступна раз в 5 минут.</p>`;
+        `<p>Уведомления на телефоне, Telegram и email вместо обычных SMS. Сообщения содержат только напоминание или факт обновления и ссылку на аккаунт — без снимков, жалоб и текста плана.</p><p class="notice">Выберите, куда присылать напоминания. Каналы включаются только с вашего согласия, выключить их можно в любой момент.</p>${pushSection(d, onDevice)}<section><h3>Telegram</h3><p>${d.configured.telegram ? (p.telegramLinked ? "Личный чат с ботом привязан." : "Настройки бота добавлены владельцем; привяжите свой личный чат.") : "Бот уведомлений ещё не подключён владельцем. Вход через Telegram и бот уведомлений — разные функции."}</p>${d.configured.telegram ? `<button class="button secondary" type="button" data-telegram-link>Привязать мой Telegram</button>${p.telegramLinked ? '<button class="text-button" type="button" data-telegram-unlink>Отвязать Telegram</button>' : ""}<p data-bot-link></p><p class="small">Откройте ссылку в своём Telegram и нажмите Start. Через 30 секунд нажмите «Обновить» — канал включится сам. Ссылка одноразовая, действует 10 минут. Не передавайте её другим людям.</p>` : ""}</section><section><h3>Email</h3>${emailSection(d)}</section><form data-notify-form><label class="check-row"><input name="telegramEnabled" type="checkbox" ${p.telegramEnabled && d.configured.telegram && p.telegramLinked ? "checked" : ""} ${!d.configured.telegram || !p.telegramLinked ? "disabled" : ""}>Уведомления в Telegram</label><label class="check-row"><input name="emailEnabled" type="checkbox" ${p.emailEnabled && d.configured.email && d.verifiedEmail ? "checked" : ""} ${!d.configured.email || !d.verifiedEmail ? "disabled" : ""}>Уведомления на подтверждённый email</label><label class="check-row"><input name="hourBefore" type="checkbox" ${p.hourBefore ? "checked" : ""}>Напомнить за час</label><label class="check-row"><input name="dayBefore" type="checkbox" ${p.dayBefore ? "checked" : ""}>Напомнить за сутки</label><label class="notify-recall">Напомнить о следующем профосмотре<select class="input" name="recallMonths">${[[0,"Не напоминать"],[3,"Через 3 месяца после визита"],[6,"Через 6 месяцев (рекомендуем)"],[12,"Через 12 месяцев"]].map(([v,l])=>`<option value="${v}" ${Number(p.recallMonths||0)===v?"selected":""}>${l}</option>`).join("")}</select><span class="small">Это напоминание о плановом осмотре, например у стоматолога раз в полгода. Через выбранный срок после визита пришлём одно сообщение «Пора на профосмотр», если вы ещё не записались снова. Приходит днём по времени Алматы.</span></label><p class="small">При включённом канале также отправляются сообщения об изменении/отмене записи, опубликованном плане и новых ответах. При переносе учитывается актуальное подтверждённое время. Просроченные напоминания не отправляются задним числом.</p><label class="check-row"><input name="consent" type="checkbox" required>Разрешаю передавать выбранному сервису мой адрес / ID личного чата и короткие уведомления, включая дату и время приёма. В любой момент могу выключить каналы.</label><button class="button" type="submit">Сохранить настройки</button></form><div class="actions"></div><h3>Последние попытки доставки</h3>${d.events.map(e => `<p>${esc(e.text)} · ${esc({ push: "это устройство", email: "email", telegram: "Telegram" }[e.channel] || e.channel)} · ${{ pending: "В очереди", sending: "Отправляем", sent: "Принято сервисом доставки", failed: "Доставка не подтверждена", skipped: "Не отправлено: событие или настройки изменились" }[e.state]}</p>`).join("") || "<p>Попыток пока нет.</p>"}<p class="small">Статус «Принято сервисом» не означает, что сообщение прочитано. Проверка канала доступна раз в 5 минут.</p>`;
       dialog.querySelector("[data-notify-status]").textContent = message;
-      const form = dialog.querySelector("form");
+      bindEmail(d, n);
+      const form = dialog.querySelector("form[data-notify-form]");
       form.onsubmit = async e => {
         e.preventDefault();
         if (!form.reportValidity()) return;

@@ -126,3 +126,4 @@ html[data-theme=dark] .visit-again-chip[aria-pressed="true"]{color:#0b1323}
 .osm-actions .button{min-height:42px;text-decoration:none;display:inline-flex;align-items:center}
 .osm-credit{font-size:11px;opacity:.65}
 @media(max-width:520px){.osm-frame{height:220px}.osm-actions .button{flex:1 1 100%;justify-content:center}}
+.notify-email-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:10px 0}.notify-email-form[hidden]{display:none}.notify-email-form>.notice{flex-basis:100%;margin:0}.notify-email-form label{flex:1 1 220px;display:flex;flex-direction:column;gap:6px}.notify-email-form .button{flex:0 0 auto}.notify-code{font-size:22px;letter-spacing:.4em;font-variant-numeric:tabular-nums;max-width:220px}.notify-email-addr b{word-break:break-all}

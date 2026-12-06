@@ -1,7 +1,7 @@
 import { emailHtml, emailSubject } from "./emailTemplate";
 import { verifiedStaff } from "./clinicalWorkflow";
 import type { Express, Request, Response } from "express";
-import { randomUUID, randomBytes, createHash } from "node:crypto";
+import { randomUUID, randomBytes, randomInt, createHash, timingSafeEqual } from "node:crypto";
 import { and, eq, desc, inArray, gt, gte, lte, lt, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, authenticated, guard } from "./appointments";
@@ -53,7 +53,14 @@ const channelOn = (
       ? p.pushEnabled
       : p.telegramEnabled && !!p.telegramChatId;
 const safe = (fn: (r: Request, s: Response) => Promise<unknown>) => guard(fn);
+/** An email the patient typed and confirmed with a code wins over the Google one. */
 export async function verifiedEmail(userId: string) {
+  const [own] = await (await db())
+    .select({ email: settings.contactEmail })
+    .from(settings)
+    .where(eq(settings.userId, userId))
+    .limit(1);
+  if (own?.email) return own.email;
   const rows = await (
     await db()
   )
@@ -629,6 +636,41 @@ export async function reconcileScheduledEmails(now = Date.now()) {
     }
   }
 }
+/** The address changed or was removed: emails already queued at Resend must not go to the old one. */
+async function dropScheduledEmails(userId: string) {
+  if (!notificationConfigured().email) return;
+  const d = await db();
+  const rows = await d
+    .select()
+    .from(events)
+    .where(and(eq(events.userId, userId), eq(events.state, "scheduled")));
+  for (const e of rows) {
+    try {
+      if (e.providerId) await cancelResendEmail(e.providerId);
+      await d.update(events).set({ state: "skipped" }).where(and(eq(events.id, e.id), eq(events.state, "scheduled")));
+    } catch {
+      console.warn("[Notifications] cancel_failed");
+    }
+  }
+}
+/** A plain address: one @, a dotted domain, no spaces, quotes or brackets. */
+export const validEmail = (e: string) =>
+  e.length <= 254 && !e.includes("..") && /^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}$/.test(e);
+export const emailCodeHash = (userId: string, email: string, code: string) =>
+  hash("email-code:" + userId + ":" + email.toLowerCase() + ":" + code);
+const CODE_COPY = {
+  ru: { subject: "Carevigate · Код подтверждения почты", title: "Код подтверждения", body: "Введите этот код в Carevigate, чтобы получать напоминания о записи на эту почту. Код действует 15 минут.", ignore: "Если вы не запрашивали код, просто удалите это письмо." },
+  kk: { subject: "Carevigate · Поштаны растау коды", title: "Растау коды", body: "Жазылу туралы еске салуларды осы поштаға алу үшін кодты Carevigate-ке енгізіңіз. Код 15 минут жарамды.", ignore: "Егер сіз код сұрамаған болсаңыз, бұл хатты өшіре салыңыз." },
+  en: { subject: "Carevigate · Email confirmation code", title: "Confirmation code", body: "Enter this code in Carevigate to get booking reminders at this address. It is valid for 15 minutes.", ignore: "If you did not ask for a code, just delete this email." },
+} as const;
+export function codeEmail(code: string, lang: NoticeLanguage) {
+  const c = CODE_COPY[lang] || CODE_COPY.ru;
+  return {
+    subject: c.subject,
+    text: `${c.title}: ${code}\n\n${c.body}\n\n${c.ignore}`,
+    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"></head><body style="margin:0;padding:24px 12px;background:#eef3fb;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#13233d"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#fff;border-radius:18px;overflow:hidden"><tr><td style="background:#1d4ed8;padding:18px 24px;color:#fff;font-size:20px;font-weight:700">Carevigate</td></tr><tr><td style="padding:24px"><h1 style="margin:0 0 12px;font-size:20px">${c.title}</h1><p style="margin:0 0 18px;font-size:34px;font-weight:700;letter-spacing:8px">${code}</p><p style="margin:0 0 12px;font-size:15px;line-height:1.6">${c.body}</p><p style="margin:0;font-size:12px;color:#5b6b82">${c.ignore}</p></td></tr></table></td></tr></table></body></html>`,
+  };
+}
 /** Called before an account is deleted, so no scheduled email reaches a deleted user. */
 export async function cancelScheduledEmails(userId: string) {
   if (!notificationConfigured().email) return;
@@ -913,6 +955,8 @@ export function registerNotificationRoutes(app: Express) {
       s.json({
         configured: notificationConfigured(),
         verifiedEmail: await verifiedEmail(s.locals.userId),
+        contactEmail: p?.contactEmail || null,
+        pendingEmail: p?.pendingEmail && p.emailCodeExpiresAt && +p.emailCodeExpiresAt > Date.now() && p.emailCodeTries < 5 ? p.pendingEmail : null,
         pushKey: pushPublicKey(),
         pushDevices: await pushDeviceCount(s.locals.userId),
         preferences: {
@@ -1033,6 +1077,106 @@ export function registerNotificationRoutes(app: Express) {
         .insert(settings)
         .values({ userId: s.locals.userId, ...values })
         .onDuplicateKeyUpdate({ set: values });
+      s.json({ ok: true });
+    })
+  );
+  // Any address the patient owns: a 6-digit code proves it before anything is sent there.
+  app.post(
+    "/api/notifications/email/code",
+    requireSameOrigin,
+    safe(async (r, s) => {
+      if (!notificationConfigured().email) {
+        s.status(503).json({ error: "Почтовая отправка пока не подключена." });
+        return;
+      }
+      const email = typeof r.body?.email === "string" ? r.body.email.trim() : "";
+      if (!validEmail(email)) {
+        s.status(400).json({ error: "Проверьте адрес почты." });
+        return;
+      }
+      const d = await db(),
+        now = Date.now(),
+        [old] = await d.select().from(settings).where(eq(settings.userId, s.locals.userId)).limit(1),
+        last = old?.emailCodeSentAt ? +old.emailCodeSentAt : 0;
+      if (now - last < 60000) {
+        s.status(429).json({ error: "Код уже отправлен. Новый можно запросить через минуту." });
+        return;
+      }
+      const sends = now - last < 86400000 ? old?.emailCodeSends || 0 : 0;
+      if (sends >= 5) {
+        s.status(429).json({ error: "Слишком много кодов за сутки. Попробуйте завтра." });
+        return;
+      }
+      const code = String(randomInt(0, 1000000)).padStart(6, "0"),
+        mail = codeEmail(code, await noticeLanguage(s.locals.userId));
+      const sent = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + resendApiKey(), "Content-Type": "application/json" },
+        body: JSON.stringify({ from: resendFrom(), to: [email], ...mail }),
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => null);
+      if (!sent?.ok) {
+        s.status(502).json({ error: "Не удалось отправить письмо. Проверьте адрес и попробуйте позже." });
+        return;
+      }
+      const values = {
+        pendingEmail: email,
+        emailCodeHash: emailCodeHash(s.locals.userId, email, code),
+        emailCodeExpiresAt: new Date(now + 15 * 60000),
+        emailCodeTries: 0,
+        emailCodeSends: sends + 1,
+        emailCodeSentAt: new Date(now),
+      };
+      if (old) await d.update(settings).set(values).where(eq(settings.userId, s.locals.userId));
+      else await d.insert(settings).values({ userId: s.locals.userId, optedOut: true, ...values });
+      s.json({ ok: true });
+    })
+  );
+  app.post(
+    "/api/notifications/email/confirm",
+    requireSameOrigin,
+    safe(async (r, s) => {
+      const code = typeof r.body?.code === "string" ? r.body.code.trim() : "";
+      const d = await db(),
+        [p] = await d.select().from(settings).where(eq(settings.userId, s.locals.userId)).limit(1);
+      if (!p?.pendingEmail || !p.emailCodeHash || !p.emailCodeExpiresAt || +p.emailCodeExpiresAt < Date.now() || p.emailCodeTries >= 5) {
+        s.status(400).json({ error: "Код устарел. Запросите новый." });
+        return;
+      }
+      await d.update(settings).set({ emailCodeTries: p.emailCodeTries + 1 }).where(eq(settings.userId, s.locals.userId));
+      const want = Buffer.from(p.emailCodeHash, "hex"),
+        got = Buffer.from(emailCodeHash(s.locals.userId, p.pendingEmail, /^\d{6}$/.test(code) ? code : "x"), "hex");
+      if (want.length !== got.length || !timingSafeEqual(want, got)) {
+        const left = 4 - p.emailCodeTries;
+        s.status(400).json({ error: left > 0 ? `Неверный код. Осталось попыток: ${left}.` : "Неверный код. Запросите новый." });
+        return;
+      }
+      if (p.contactEmail && p.contactEmail !== p.pendingEmail) await dropScheduledEmails(s.locals.userId);
+      await d
+        .update(settings)
+        .set({ contactEmail: p.pendingEmail, pendingEmail: null, emailCodeHash: null, emailCodeExpiresAt: null, emailCodeTries: 0 })
+        .where(eq(settings.userId, s.locals.userId));
+      s.json({ ok: true, email: p.pendingEmail });
+    })
+  );
+  app.delete(
+    "/api/notifications/email",
+    requireSameOrigin,
+    safe(async (_r, s) => {
+      const d = await db(),
+        [p] = await d.select().from(settings).where(eq(settings.userId, s.locals.userId)).limit(1);
+      if (!p?.contactEmail) {
+        s.json({ ok: true });
+        return;
+      }
+      await dropScheduledEmails(s.locals.userId);
+      await d.update(settings).set({ contactEmail: null }).where(eq(settings.userId, s.locals.userId));
+      // Without a Google address there is nowhere left to send to.
+      if (!(await verifiedEmail(s.locals.userId)))
+        await d
+          .update(settings)
+          .set({ emailEnabled: false, optedOut: !p.telegramEnabled && !p.pushEnabled })
+          .where(eq(settings.userId, s.locals.userId));
       s.json({ ok: true });
     })
   );
