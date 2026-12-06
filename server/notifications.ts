@@ -18,6 +18,7 @@ import {
   hospitalQueue,
   hospitalProfiles,
   bookingClinics,
+  careWaitlist,
 } from "../drizzle/schema";
 import {
   TELEGRAM_TOKEN_RE,
@@ -87,6 +88,7 @@ const message = (kind: string) =>
     test: "Это проверка уведомлений Carevigate.",
     queue: "Вас пригласили по электронному талону. Откройте Carevigate и проверьте актуальный статус и кабинет.",
     recall: "Пора на профилактический осмотр. Запишитесь в Carevigate.",
+    waitlist: "Освободилось время из вашего листа ожидания. Откройте Carevigate, чтобы принять предложение.",
   })[kind] || "В аккаунте есть обновления.";
 export function appointmentSnapshot(a: {
   updatedAt: Date;
@@ -209,6 +211,25 @@ export function recallNotificationText(
     months +
     " мес. Стоматологи советуют осмотр и чистку каждые 6–12 месяцев. Выберите удобное время — клиника подтвердит запись."
   );
+}
+/** A freed time offered from the waiting list: where, when, and by when to answer. */
+export function waitlistOfferText(
+  clinic: string,
+  date: string,
+  time: string,
+  expiresAt: Date,
+  language: NoticeLanguage = "ru"
+) {
+  const day = date.split("-").reverse().join("."),
+    until = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" }).format(expiresAt);
+  if (language === "kk")
+    return `«${clinic}» клиникасында уақыт босады: ${day}, ${time}. Сіз күту тізімінде бірінші тұрсыз. ${until} дейін қабылдаңыз — әйтпесе уақыт келесі адамға ұсынылады.`;
+  if (language === "en")
+    return `A time opened up at «${clinic}»: ${day} at ${time}. You are first on the waiting list. Accept by ${until} — after that it goes to the next person.`;
+  return `В «${clinic}» освободилось время: ${day} в ${time}. Вы первый в листе ожидания. Примите предложение до ${until} — потом оно перейдёт следующему.`;
+}
+export async function notifyWaitlistOffer(userId: string, entryId: string, stamp: string) {
+  await enqueue(userId, "waitlist", entryId, stamp, "waitlist:" + entryId + ":" + stamp);
 }
 async function latestCompletedVisit(
   d: Awaited<ReturnType<typeof db>>,
@@ -348,6 +369,22 @@ export async function notificationEventValid(
 ) {
   const d = await db();
   if (event.kind === "test") return true;
+  if (event.kind === "waitlist") {
+    const [w] = await d
+      .select()
+      .from(careWaitlist)
+      .where(and(eq(careWaitlist.id, event.referenceId!), eq(careWaitlist.userId, event.userId)))
+      .limit(1);
+    return (
+      !!w &&
+      w.status === "offered" &&
+      !!w.offerDate &&
+      !!w.offerTime &&
+      w.offerDate + "T" + w.offerTime === event.snapshot &&
+      !!w.expiresAt &&
+      +w.expiresAt > now
+    );
+  }
   if (event.kind === 'queue') {
     const [row] = await d.select({q:hospitalQueue,a:appointmentRequests,enabled:hospitalProfiles.queueEnabled,active:bookingClinics.active,agreement:bookingClinics.agreementConfirmed})
       .from(hospitalQueue).innerJoin(appointmentRequests,eq(hospitalQueue.appointmentId,appointmentRequests.id))
@@ -485,6 +522,11 @@ export async function dispatchNotification(
       if (event.referenceId) url.searchParams.set("rebook", event.referenceId);
     }
     if(event.kind==='queue')url.searchParams.set('view','queue');
+    if (event.kind === "waitlist") {
+      url.pathname = "/visits";
+      url.hash = "";
+      if (event.referenceId) url.searchParams.set("waitlist", event.referenceId);
+    }
     const language = await noticeLanguage(event.userId);
     let notice = message(event.kind);
     if (["appointment", "hour", "day"].includes(event.kind)) {
@@ -507,6 +549,19 @@ export async function dispatchNotification(
       }
       notice = bookingNotificationText(event.kind, a, language);
     }
+    if (event.kind === "waitlist") {
+      const [w] = await d
+        .select({ w: careWaitlist, clinic: bookingClinics.name })
+        .from(careWaitlist)
+        .innerJoin(bookingClinics, eq(careWaitlist.clinicId, bookingClinics.id))
+        .where(eq(careWaitlist.id, event.referenceId!))
+        .limit(1);
+      if (!w || !(await notificationEventValid(event, now))) {
+        await d.update(events).set({ state: "skipped" }).where(eq(events.id, event.id));
+        return;
+      }
+      notice = waitlistOfferText(w.clinic, w.w.offerDate!, w.w.offerTime!, w.w.expiresAt!, language);
+    }
     if (event.kind === "recall") {
       const a = await latestCompletedVisit(d, event.userId);
       if (!a) throw Error("recall_gone");
@@ -522,7 +577,7 @@ export async function dispatchNotification(
       new URL("/demo/#notifications", origin).href;
     if (event.channel === "push") {
       // A short card on the lock screen: the notice itself, tapping opens the account.
-      const ttl = event.kind === "hour" ? 3600 : event.kind === "day" ? 6 * 3600 : event.kind === "queue" ? 1800 : 86400;
+      const ttl = event.kind === "hour" ? 3600 : event.kind === "day" ? 6 * 3600 : event.kind === "queue" ? 1800 : event.kind === "waitlist" ? 7200 : 86400;
       const delivered = await sendPush(
         event.userId,
         {
@@ -909,6 +964,7 @@ export async function notificationTick(now = Date.now()) {
           : "unknown"
       );
     }
+    await (await import("./waitlistOffers")).expireAutoOffers(now).catch(() => console.warn("[Waitlist] expire_failed"));
     await generateEvents(now);
     const d = await db();
     const pending = await d

@@ -16,6 +16,7 @@ const SUBJECT: Record<string, Record<Lang, string>> = {
   reply: { ru: "Новое сообщение от клиники", kk: "Клиникадан жаңа хабарлама", en: "New message from the clinic" },
   queue: { ru: "Вас пригласили на приём", kk: "Сізді қабылдауға шақырды", en: "You are being called in" },
   recall: { ru: "Пора на профилактический осмотр", kk: "Профилактикалық тексеруге уақыт келді", en: "Time for a check-up" },
+  waitlist: { ru: "Освободилось время для записи", kk: "Жазылуға уақыт босады", en: "A time opened up for you" },
   test: { ru: "Проверка уведомлений", kk: "Хабарландыру тексерісі", en: "Notification test" },
 };
 const COPY: Record<Lang, { open: string; scan: string; manage: string; footer: string }> = {

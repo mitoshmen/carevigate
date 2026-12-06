@@ -69,8 +69,9 @@ export function registerClinicDesk(app: Express) {
       await tx.update(appointmentReschedules).set({ status: p.data.decision, pendingKey: null }).where(eq(appointmentReschedules.id, move.id));
       await tx.insert(clinicDeskAudit).values({ id: randomUUID(), clinicId: a.clinicId, actor: s.locals.userId,
         action: `reschedule:${p.data.decision}`, referenceId: move.id });
-      return { code: 200 };
+      return { code: 200, freed: p.data.decision === "approved" ? a : null };
     });
+    if ("freed" in result && result.freed) (await import("./waitlistOffers")).slotFreed(result.freed);
     s.status(result.code).json(result.error ? { error: result.error } : { ok: true });
   }));
   app.patch("/api/clinic-desk/:clinicId/appointments/:id", requireSameOrigin, guard(async (r, s) => {
@@ -99,8 +100,9 @@ export function registerClinicDesk(app: Express) {
       }).where(and(eq(appointmentRequests.id, a.id), eq(appointmentRequests.clinicId, r.params.clinicId)));
       await tx.insert(clinicDeskAudit).values({ id: randomUUID(), clinicId: a.clinicId,
         actor: s.locals.userId, action: `appointment:${a.status}:${status}`, referenceId: a.id });
-      return { code: 200 };
+      return { code: 200, freed: status === "cancelled" ? a : null };
     });
+    if ("freed" in result && result.freed) (await import("./waitlistOffers")).slotFreed(result.freed);
     s.status(result.code).json(result.error ? { error: result.error } : { ok: true });
   }));
   registerScheduleRoutes(app,'/api/clinic-desk',false);

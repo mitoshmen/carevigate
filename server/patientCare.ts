@@ -390,6 +390,13 @@ export function registerCareRoutes(app: Express) {
             consentAt: new Date(),
           });
       });
+      // Joining the list consents to hearing about a freed time: reminders switch on as for a booking.
+      try {
+        const { enableServiceReminders } = await import("./notifications");
+        await enableServiceReminders(s.locals.userId);
+      } catch {
+        console.warn("[Notifications] auto_enable_failed");
+      }
       s.status(201).json({ id });
     })
   );
@@ -404,6 +411,7 @@ export function registerCareRoutes(app: Express) {
       );
       if (!p) return;
       const d = await db();
+      let passOn: { clinicId: string; date: string; time: string } | null = null;
       await d.transaction(async tx => {
         await tx
           .select({ id: socialUsers.id })
@@ -474,6 +482,15 @@ export function registerCareRoutes(app: Express) {
               consentAt: new Date(),
             });
         }
+        // "Not this time": the patient keeps waiting, and a freed time goes to the next in line.
+        if (p.action === "decline" && w.status === "offered") {
+          if (w.autoOffer && w.offerDate && w.offerTime) passOn = { clinicId: w.clinicId, date: w.offerDate, time: w.offerTime };
+          await tx
+            .update(careWaitlist)
+            .set({ status: "waiting", offerDate: null, offerTime: null, expiresAt: null, autoOffer: false, skipSlot: w.offerDate && w.offerTime ? w.offerDate + "T" + w.offerTime : null })
+            .where(eq(careWaitlist.id, w.id));
+          return;
+        }
         await tx
           .update(careWaitlist)
           .set({
@@ -485,7 +502,14 @@ export function registerCareRoutes(app: Express) {
                   : "cancelled",
           })
           .where(eq(careWaitlist.id, w.id));
+        if (p.action === "cancel" && w.status === "offered" && w.autoOffer && w.offerDate && w.offerTime)
+          passOn = { clinicId: w.clinicId, date: w.offerDate, time: w.offerTime };
       });
+      const next = passOn as { clinicId: string; date: string; time: string } | null;
+      if (next) {
+        const { offerFreedSlot } = await import("./waitlistOffers");
+        await offerFreedSlot(next.clinicId, next.date, next.time).catch(() => null);
+      }
       s.json({ ok: true, needsConfirmation: p.action === "accept" });
     })
   );
@@ -626,6 +650,7 @@ export function registerCareOwnerRoutes(
       const p = parse(offerInput, r, s);
       if (!p) return;
       const d = await db();
+      let offered: { id: string; userId: string } | null = null;
       await d.transaction(async tx => {
         const [w] = await tx
           .select()
@@ -653,10 +678,12 @@ export function registerCareOwnerRoutes(
           )
           .limit(1);
         if (!clinic) fail(409, "Клиника приостановлена.");
+        offered = w;
         await tx
           .update(careWaitlist)
           .set({
             status: "offered",
+            autoOffer: false,
             offerDate: p.date,
             offerTime: p.time,
             expiresAt: new Date(
@@ -668,6 +695,11 @@ export function registerCareOwnerRoutes(
           })
           .where(eq(careWaitlist.id, w.id));
       });
+      const sent = offered as { id: string; userId: string } | null;
+      if (sent) {
+        const { notifyWaitlistOffer } = await import("./notifications");
+        await notifyWaitlistOffer(sent.userId, sent.id, p.date + "T" + p.time).catch(() => console.warn("[Waitlist] notify_failed"));
+      }
       s.json({ ok: true });
     })
   );

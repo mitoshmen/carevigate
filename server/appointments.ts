@@ -298,6 +298,11 @@ export function registerAppointmentRoutes(app: Express) {
     authenticated,
     guard(async (req, res) => {
       const d = await db();
+      const [before] = await d
+        .select()
+        .from(appointmentRequests)
+        .where(and(eq(appointmentRequests.id, req.params.id), eq(appointmentRequests.userId, res.locals.userId)))
+        .limit(1);
       const result = await d
         .update(appointmentRequests)
         .set({ status: "cancelled", slotKey: null })
@@ -308,9 +313,10 @@ export function registerAppointmentRoutes(app: Express) {
             inArray(appointmentRequests.status, ["requested", "confirmed"])
           )
         );
-      res.json({
-        updated: (result[0] as { affectedRows: number }).affectedRows === 1,
-      });
+      const updated = (result[0] as { affectedRows: number }).affectedRows === 1;
+      // The freed time goes to the first patient waiting for it.
+      if (updated && before) (await import("./waitlistOffers")).slotFreed(before);
+      res.json({ updated });
     })
   );
   app.get("/api/subscriptions/plans", (_req, res) =>
@@ -451,6 +457,7 @@ export function registerAppointmentOwnerRoutes(
         res.status(404).json({ error: "Заявка не найдена." });
         return;
       }
+      let freed: typeof initial | null = null;
       await d.transaction(async tx => {
       const configuration = await loadClinicSchedule(tx,initial.clinicId);
       const [a] = await tx.select().from(appointmentRequests).where(eq(appointmentRequests.id,initial.id)).limit(1).for('update');
@@ -505,7 +512,9 @@ export function registerAppointmentOwnerRoutes(
         return;
       }
       await tx.insert(clinicDeskAudit).values({id:randomUUID(),clinicId:a.clinicId,actor:'owner',action:`appointment:${a.status}:${status}`,referenceId:a.id});
+      if (status === "cancelled") freed = a;
       });
+      if (freed) (await import("./waitlistOffers")).slotFreed(freed);
       if(!res.headersSent)res.json({ok:true});
     })
   );

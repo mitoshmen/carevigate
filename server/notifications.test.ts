@@ -26,6 +26,7 @@ import {
   reconcileScheduledEmails,
   validEmail,
   emailCodeHash,
+  waitlistOfferText,
 } from "./notifications";
 let server: Server, origin: string, queue: any[][], writes: any[];
 function database() {
@@ -516,5 +517,12 @@ describe("Any email, confirmed with a code", () => {
     expect(ok.status).toBe(200);
     expect((await ok.json()).email).toBe("a@mail.kz");
     expect(writes.at(-1)).toEqual({ update: { contactEmail: "a@mail.kz", pendingEmail: null, emailCodeHash: null, emailCodeExpiresAt: null, emailCodeTries: 0 } });
+  });
+});
+describe("Waiting list offer", () => {
+  it("tells the patient where, when and by when", () => {
+    const until = new Date(Date.parse("2026-12-10T11:00:00+05:00"));
+    expect(waitlistOfferText("Dr. Smile", "2026-12-11", "10:00", until)).toBe("В «Dr. Smile» освободилось время: 11.12.2026 в 10:00. Вы первый в листе ожидания. Примите предложение до 11:00 — потом оно перейдёт следующему.");
+    expect(waitlistOfferText("Dr. Smile", "2026-12-11", "10:00", until, "kk")).toContain("11.12.2026, 10:00");
   });
 });

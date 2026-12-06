@@ -180,7 +180,8 @@ export async function decideReschedule(
   userId: string | null
 ) {
   const d = await db();
-  return d.transaction(async tx => {
+  let freed: { clinicId: string; status: string; confirmedDate: string | null; confirmedTime: string | null } | null = null;
+  const done = await d.transaction(async tx => {
     const [r0] = await tx
       .select()
       .from(appointmentReschedules)
@@ -214,6 +215,7 @@ export async function decideReschedule(
       )
         fail(409, "Время визита изменилось или запрос устарел.");
       const assignment=await scheduleAssignment(tx,a,r.date,r.time,configuration);
+      freed = { ...a };
       await tx
         .update(appointmentRequests)
         .set({
@@ -229,6 +231,9 @@ export async function decideReschedule(
       .set({ status: decision, pendingKey: null })
       .where(eq(appointmentReschedules.id, id));
   });
+  // The old time of a moved visit is free for the waiting list.
+  if (freed) (await import("./waitlistOffers")).slotFreed(freed);
+  return done;
 }
 export function registerClinicalRoutes(app: Express) {
   app.use("/api/clinical", authenticated);

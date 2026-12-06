@@ -170,10 +170,13 @@ describe("Real appointment boundaries", () => {
     await request("/api/booking/appointments", undefined, false, "GET");
     await request("/api/booking/appointments/" + id + "/cancel", {});
     expect(params()[0]).toContain("account-A");
+    // The visit is read first (its freed time goes to the waiting list), then cancelled: both scoped to the user.
     expect(params()[1]).toContain("account-A");
     expect(params()[1]).toContain(id);
-    expect(params()[1]).toContain("requested");
-    expect(params()[1]).toContain("confirmed");
+    expect(params()[2]).toContain("account-A");
+    expect(params()[2]).toContain(id);
+    expect(params()[2]).toContain("requested");
+    expect(params()[2]).toContain("confirmed");
   });
   it("rejects bookings against missing or paused clinics", async () => {
     queue = [[], []];

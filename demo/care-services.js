@@ -87,6 +87,12 @@
         mode === "owner" ? ownerMarkup(data) : patientMarkup(data);
       dialog.querySelector("[data-care-status]").textContent = notice;
       bind(data);
+      if (focusWait && mode === "patient") {
+        const box = dialog.querySelector("[data-care-waitlist]"),
+          row = (focusWait !== "*" && dialog.querySelector(`[data-wait-entry="${CSS.escape(focusWait)}"]`)) || box?.querySelector(".care-wait-offer");
+        focusWait = "";
+        if (box) { box.open = true; setTimeout(() => (row || box.querySelector("summary")).scrollIntoView({ block: "start", behavior: "smooth" }), 60); }
+      }
     } catch (e) {
       if (n !== epoch || !dialog.open) return;
       dialog.querySelector("[data-care-body]").textContent = e.message;
@@ -98,7 +104,7 @@
       records = d.records || [],
       clinics = d.clinics || [],
       entries = d.entries || [];
-    return `<p>Данные доступны в вашем аккаунте. Анкеты и запись требуют отдельных согласий. Отметка роли врача не открывает чужие данные.</p><button type="button" class="button secondary" data-family-schedule-open>Семейное расписание</button><details open><summary>Семейные профили</summary><p class="small">Для ребёнка — если вы его законный представитель; для взрослого близкого — с его разрешения. Это не отдельный аккаунт. Не вводите ИИН и документы.</p>${members.map(m => `<div class="care-row"><span>${esc(m.name)} · ${m.relationship === "child" ? "ребёнок" : "близкий"}${m.birthYear ? " · " + m.birthYear : ""}</span><button type="button" class="text-button" data-family-delete="${esc(m.id)}">Удалить</button></div>`).join("") || "<p>Пока нет семейных профилей.</p>"}<form data-care-form="family">${label("Имя", input("name", 80, "", "text", true))}${label("Кому помогаю", '<select class="input" name="relationship"><option value="child">Ребёнку</option><option value="relative">Взрослому близкому</option></select>')}${label("Год рождения — необязательно", input("birthYear", 4, "", "number"))}${check("consent", "Подтверждаю право представлять ребёнка или согласие взрослого на хранение данных в моём аккаунте.")}${button("Добавить профиль")}</form><p class="small">Удаление профиля не удаляет ранее отправленные заявки: в них остаётся имя получателя услуги. Для удаления всех данных используйте удаление аккаунта.</p><button type="button" class="button secondary" data-care-booking>Записать себя или близкого</button></details><details><summary>Лист ожидания</summary><p>Укажите удобный период. Если администратор согласует вариант с клиникой, предложение появится здесь. Проверяйте раздел кнопкой «Обновить»: push и SMS пока нет. Место не резервируется автоматически; после принятия ещё нужно подтверждение заявки.</p>${
+    return `<p>Данные доступны в вашем аккаунте. Анкеты и запись требуют отдельных согласий. Отметка роли врача не открывает чужие данные.</p><button type="button" class="button secondary" data-family-schedule-open>Семейное расписание</button><details open><summary>Семейные профили</summary><p class="small">Для ребёнка — если вы его законный представитель; для взрослого близкого — с его разрешения. Это не отдельный аккаунт. Не вводите ИИН и документы.</p>${members.map(m => `<div class="care-row"><span>${esc(m.name)} · ${m.relationship === "child" ? "ребёнок" : "близкий"}${m.birthYear ? " · " + m.birthYear : ""}</span><button type="button" class="text-button" data-family-delete="${esc(m.id)}">Удалить</button></div>`).join("") || "<p>Пока нет семейных профилей.</p>"}<form data-care-form="family">${label("Имя", input("name", 80, "", "text", true))}${label("Кому помогаю", '<select class="input" name="relationship"><option value="child">Ребёнку</option><option value="relative">Взрослому близкому</option></select>')}${label("Год рождения — необязательно", input("birthYear", 4, "", "number"))}${check("consent", "Подтверждаю право представлять ребёнка или согласие взрослого на хранение данных в моём аккаунте.")}${button("Добавить профиль")}</form><p class="small">Удаление профиля не удаляет ранее отправленные заявки: в них остаётся имя получателя услуги. Для удаления всех данных используйте удаление аккаунта.</p><button type="button" class="button secondary" data-care-booking>Записать себя или близкого</button></details><details data-care-waitlist><summary>Лист ожидания</summary><p>Укажите удобные дни и часы. Как только в этой клинике кто-то отменит или перенесёт визит на подходящее время, мы сразу предложим его вам — уведомлением на телефон, в Telegram или на почту.</p><p class="small">На ответ есть до 2 часов, потом время перейдёт следующему в очереди. «Не подходит» — вы остаётесь в листе ожидания. После принятия клиника подтвердит заявку.</p>${
       entries
         .map(w => {
           const available =
@@ -110,7 +116,7 @@
               cancelled: "Отменено",
               declined: "Предложение отклонено",
             }[w.status];
-          return `<article class="care-row-block"><strong>${esc(w.clinicName)} · ${esc(w.name)}</strong><p>${esc(w.dateFrom)} — ${esc(w.dateTo)}, ${esc(w.timeFrom)}–${esc(w.timeTo)} (Алматы)</p><p>${status}</p>${available ? `<p>Предложено: ${esc(w.offerDate)} ${esc(w.offerTime)}. Ответьте до ${esc(new Date(w.expiresAt).toLocaleString("ru-RU", { timeZone: "Asia/Almaty" }))} (Алматы).</p><button class="button" type="button" data-wait-action="accept" data-id="${esc(w.id)}">Принять и создать заявку</button><button class="button secondary" type="button" data-wait-action="decline" data-id="${esc(w.id)}">Не подходит</button>` : ""}${["waiting", "offered"].includes(w.status) ? `<button class="text-button" type="button" data-wait-action="cancel" data-id="${esc(w.id)}">Убрать из ожидания</button>` : ""}</article>`;
+          return `<article class="care-row-block${available ? " care-wait-offer" : ""}" data-wait-entry="${esc(w.id)}"><strong>${esc(w.clinicName)} · ${esc(w.name)}</strong><p>${esc(w.dateFrom)} — ${esc(w.dateTo)}, ${esc(w.timeFrom)}–${esc(w.timeTo)} (Алматы)</p><p>${status}</p>${available ? `<p class="care-wait-when">Предложено: <b>${esc(w.offerDate.split("-").reverse().join("."))} · ${esc(w.offerTime)}</b></p><p class="small">Ответьте до ${esc(new Date(w.expiresAt).toLocaleString("ru-RU", { timeZone: "Asia/Almaty", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))} (Алматы).</p><button class="button" type="button" data-wait-action="accept" data-id="${esc(w.id)}">Принять и создать заявку</button><button class="button secondary" type="button" data-wait-action="decline" data-id="${esc(w.id)}">Не подходит</button>` : ""}${["waiting", "offered"].includes(w.status) ? `<button class="text-button" type="button" data-wait-action="cancel" data-id="${esc(w.id)}">Убрать из ожидания</button>` : ""}</article>`;
         })
         .join("") || "<p>Лист ожидания пуст.</p>"
     }${clinics.length ? `<form data-care-form="wait">${label("Клиника", '<select class="input" name="clinicId">' + clinicOptions(clinics) + "</select>")}${label("Для кого", '<select class="input" name="familyId">' + membersOptions(members) + "</select>")}${label("Имя для связи", input("name", 80, window.DentalAccount?.current()?.profile?.name || "", "text", true))}${label("Телефон для связи", input("phone", 25, "", "tel", true))}<div class="form-grid">${label("С даты", input("dateFrom", 10, today(), "date", true))}${label("По дату", input("dateTo", 10, today(), "date", true))}${label("С времени (Алматы)", input("timeFrom", 5, "09:00", "time", true))}${label("До времени", input("timeTo", 5, "18:00", "time", true))}</div>${check("consent", "Согласен на хранение имени, телефона и пожеланий, обработку администратором и передачу выбранной клинике для организации приёма. При принятии предложения прошу создать заявку; дождусь её подтверждения.")}${button("Добавить в ожидание")}</form>` : "<p>Для листа ожидания пока нет подключённых клиник.</p>"}</details><details><summary>Анкета перед приёмом</summary><p>Аллергии, лекарства и жалобы можно сохранить к конкретной заявке. Это сведения с ваших слов, а не диагноз. В ИИ они не отправляются. Автоматической передачи в клинику нет.</p>${
@@ -443,6 +449,20 @@
           "Семейные профили и условия сейчас недоступны. Запись для себя остаётся доступной; сведения о клинике уточните по телефону.";
     }
   }
-  window.DentalCare = { open, clinicCard, api, enhanceBooking };
+  // Straight to the waiting list: from the "time opened up" notification or the booking form.
+  let focusWait = "";
+  function openWaitlist(id) { focusWait = String(id || "*"); if (dialog?.open) load(); else open(); }
+  try {
+    const qp = new URLSearchParams(location.search), id = qp.get("waitlist");
+    if (id) {
+      qp.delete("waitlist");
+      history.replaceState(history.state, "", location.pathname + (qp.size ? "?" + qp : "") + location.hash);
+      if (/^[A-Za-z0-9-]{1,36}$/.test(id)) {
+        const go = () => setTimeout(() => window.DentalAccount?.current?.() ? openWaitlist(id) : document.addEventListener("dental-account-profile", () => openWaitlist(id), { once: true }), 1200);
+        document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", go, { once: true }) : go();
+      }
+    }
+  } catch {}
+  window.DentalCare = { open, openWaitlist, clinicCard, api, enhanceBooking };
   mount();
 })();
