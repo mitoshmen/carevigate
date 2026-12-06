@@ -95,48 +95,94 @@
  const lang = () => (['kk', 'en'].includes(root.lang) ? root.lang : 'ru');
 
  // ---- Falling particles: snow or petals ----
- let canvas = null, ctx = null, bits = [], frame = 0, last = 0, w = 0, h = 0, checked = -1e9, busy = false, calm = false;
+ let canvas = null, ctx = null, bits = [], frame = 0, last = 0, w = 0, h = 0, dpr = 1, checked = -1e9, busy = false, calm = false, lag = 0;
  const petals = theme.fx === 'petals';
+ // Weak phones (few cores or little memory) get fewer flakes from the start.
+ const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2;
+ // Snowflakes are drawn once into small images (three crystal shapes per colour), then each frame only
+ // stamps those images: no path building per flake, so dozens of flakes cost about as much as dots did.
+ const SPRITE = 64, sprites = new Map();
+ function crystal(g, kind, R) {
+  // One arm, drawn six times at 60° steps: a straight spine with side branches, like a real ice crystal.
+  for (let i = 0; i < 6; i++) {
+   g.save(); g.rotate(i * Math.PI / 3);
+   g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -R);
+   if (kind === 0) { // dendrite: two pairs of feathery branches
+    for (const [at, len] of [[.42, .3], [.68, .22]]) { g.moveTo(0, -R * at); g.lineTo(-R * len, -R * (at + len * .9)); g.moveTo(0, -R * at); g.lineTo(R * len, -R * (at + len * .9)); }
+   } else if (kind === 1) { // stellar plate: a small hexagon in the middle and a leaf at each tip
+    g.moveTo(0, -R * .3); g.lineTo(R * .26, -R * .15);
+    g.moveTo(0, -R * .62); g.lineTo(-R * .14, -R * .78); g.lineTo(0, -R * .95); g.lineTo(R * .14, -R * .78); g.closePath();
+   } else { // fern: short twigs all along the arm
+    for (const at of [.3, .5, .7]) { g.moveTo(0, -R * at); g.lineTo(-R * .16, -R * (at + .14)); g.moveTo(0, -R * at); g.lineTo(R * .16, -R * (at + .14)); }
+   }
+   g.stroke(); g.restore();
+  }
+ }
+ function sprite(color, kind) {
+  const key = color + kind;
+  if (sprites.has(key)) return sprites.get(key);
+  const c = document.createElement('canvas'); c.width = c.height = SPRITE;
+  const g = c.getContext('2d'), R = SPRITE * .42;
+  g.translate(SPRITE / 2, SPRITE / 2);
+  g.strokeStyle = color; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = SPRITE * .06;
+  // A soft glow, baked into the image once, so it costs nothing while falling.
+  g.shadowColor = color; g.shadowBlur = SPRITE * .08;
+  crystal(g, kind, R);
+  g.shadowBlur = 0; g.fillStyle = color;
+  g.beginPath(); g.arc(0, 0, SPRITE * .045, 0, 6.2832); g.fill();
+  sprites.set(key, c);
+  return c;
+ }
  function size() {
-  // Small soft dots need no retina resolution: a lighter canvas keeps phones smooth.
-  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  // Small flakes need no retina resolution: a lighter canvas keeps phones smooth.
+  dpr = Math.min(devicePixelRatio || 1, weak ? 1.5 : 2);
   w = innerWidth; h = innerHeight;
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const want = Math.round(Math.min(petals ? 34 : 70, Math.round(w / (petals ? 40 : 22))) * (calm ? .5 : 1));
+  const want = Math.max(6, Math.round(Math.min(petals ? 34 : 60, Math.round(w / (petals ? 40 : 24))) * (calm ? .5 : 1) * (weak ? .6 : 1)));
   while (bits.length < want) bits.push(bit(true));
   bits.length = want;
  }
  function bit(anywhere) {
-  const r = petals ? 3 + Math.random() * 3.5 : 1 + Math.random() * 2.6;
+  // Flakes: 9–26 px across; bigger ones are "closer", so they fall faster and are brighter.
+  const r = petals ? 3 + Math.random() * 3.5 : 4.5 + Math.random() * Math.random() * 8.5;
   // Reduced motion: half as many flakes, falling at half speed, barely swaying.
   const slow = calm ? .45 : 1, still = calm ? .3 : 1;
-  return {x: Math.random() * w, y: anywhere ? Math.random() * h : -10, r, vy: (petals ? 16 + Math.random() * 18 : 14 + r * 11 + Math.random() * 10) * slow,
+  return {x: Math.random() * w, y: anywhere ? Math.random() * h : -24, r, vy: (petals ? 16 + Math.random() * 18 : 10 + r * 6 + Math.random() * 10) * slow,
    sway: (petals ? 20 + Math.random() * 30 : 8 + Math.random() * 18) * still, phase: Math.random() * 6.3,
-   spin: (Math.random() - .5) * 2.4, rot: Math.random() * 6.3, a: petals ? .55 + Math.random() * .35 : .35 + Math.random() * .5,
-   c: Math.floor(Math.random() * 3)};
+   spin: (Math.random() - .5) * (petals ? 2.4 : 1.2), rot: Math.random() * 6.3, tilt: Math.random() * 6.3,
+   a: petals ? .55 + Math.random() * .35 : .6 + (r - 4.5) / 8.5 * .35, c: Math.floor(Math.random() * 3)};
  }
  function draw(t) {
   frame = requestAnimationFrame(draw);
   // Slow drift looks the same at 30 fps; drawing every other frame halves the work.
   if (last && t - last < 30) return;
-  const dt = Math.min(.08, (t - (last || t)) / 1000); last = t;
+  const gap = t - (last || t), dt = Math.min(.08, gap / 1000); last = t;
+  // A phone that cannot keep up (frames come late again and again) sheds a third of the flakes.
+  if (gap > 70) { if (++lag > 12 && bits.length > 6) { bits.length = Math.max(6, Math.round(bits.length * .67)); lag = 0; } } else lag = Math.max(0, lag - 1);
   // The 3D building view is heavy on phones: rest the effect while any other canvas is on screen.
   // Only a large canvas actually on screen counts: pages keep hidden ones after you leave them.
   if (t - checked > 1000) { checked = t; busy = [...document.querySelectorAll('canvas:not(.cv-snow)')].some(onScreen); canvas.style.visibility = busy ? 'hidden' : ''; }
   if (busy) return;
-  ctx.clearRect(0, 0, w, h);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   const palette = theme.colors[root.dataset.theme === 'dark' ? 'dark' : 'light'];
   for (const b of bits) {
    b.y += b.vy * dt; b.phase += dt * .9; b.rot += b.spin * dt;
    const x = b.x + Math.sin(b.phase) * b.sway;
-   if (b.y > h + 10) Object.assign(b, bit(false), {x: Math.random() * w});
+   if (b.y > h + 24) Object.assign(b, bit(false), {x: Math.random() * w});
    ctx.globalAlpha = b.a;
-   ctx.fillStyle = palette[b.c % palette.length];
-   ctx.beginPath();
-   if (petals) ctx.ellipse(x, b.y, b.r, b.r * .55, b.rot, 0, 6.2832);
-   else ctx.arc(x, b.y, b.r, 0, 6.2832);
-   ctx.fill();
+   const color = palette[b.c % palette.length];
+   if (petals) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.ellipse(x, b.y, b.r, b.r * .55, b.rot, 0, 6.2832); ctx.fill();
+   } else {
+    // Turn the flake and tip it a little (narrower one way, as if it tumbles), then stamp its image.
+    b.tilt += dt * .7;
+    const cos = Math.cos(b.rot) * dpr, sin = Math.sin(b.rot) * dpr, k = .7 + .3 * Math.abs(Math.cos(b.tilt)), d = b.r * 1.2;
+    ctx.setTransform(cos * k, sin * k, -sin, cos, x * dpr, b.y * dpr);
+    ctx.drawImage(sprite(color, b.c), -d, -d, d * 2, d * 2); // the crystal fills 84% of its image: its arms reach about r
+   }
   }
   ctx.globalAlpha = 1;
  }
