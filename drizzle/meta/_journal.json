@@ -176,6 +176,13 @@
       "when": 1797100000000,
       "tag": "0024_clinic_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "5",
+      "when": 1797200000000,
+      "tag": "0025_medication_reminders",
+      "breakpoints": true
     }
   ]
 }

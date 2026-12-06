@@ -20,7 +20,11 @@ import {
   bookingClinics,
   careWaitlist,
   clinicReviews,
+  medicationReminders,
+  medicationDoses,
+  careFamily,
 } from "../drizzle/schema";
+import { dueDoses, onDay, timesOf, slotAt, medicationText } from "./medications";
 import {
   TELEGRAM_TOKEN_RE,
   currentTelegramToken,
@@ -90,6 +94,7 @@ const message = (kind: string) =>
     queue: "Вас пригласили по электронному талону. Откройте Carevigate и проверьте актуальный статус и кабинет.",
     recall: "Пора на профилактический осмотр. Запишитесь в Carevigate.",
     review: "Оцените прошедший визит в Carevigate.",
+    medication: "Пора принять лекарство по вашему расписанию.",
     waitlist: "Освободилось время из вашего листа ожидания. Откройте Carevigate, чтобы принять предложение.",
   })[kind] || "В аккаунте есть обновления.";
 export function appointmentSnapshot(a: {
@@ -376,6 +381,23 @@ export async function notificationEventValid(
 ) {
   const d = await db();
   if (event.kind === "test") return true;
+  if (event.kind === "medication") {
+    const [m] = await d
+      .select()
+      .from(medicationReminders)
+      .where(and(eq(medicationReminders.id, event.referenceId!), eq(medicationReminders.userId, event.userId)))
+      .limit(1);
+    const [day, time] = String(event.snapshot).split("T");
+    if (!m || !onDay(m, day) || !timesOf(m).includes(time)) return false;
+    const at = slotAt(day, time);
+    if (now < at || now > at + 60 * 60000) return false;
+    const [taken] = await d
+      .select({ id: medicationDoses.id })
+      .from(medicationDoses)
+      .where(and(eq(medicationDoses.reminderId, m.id), eq(medicationDoses.date, day), eq(medicationDoses.time, time)))
+      .limit(1);
+    return !taken;
+  }
   if (event.kind === "review") {
     const [a] = await d
       .select({ status: appointmentRequests.status })
@@ -538,6 +560,11 @@ export async function dispatchNotification(
       if (event.referenceId) url.searchParams.set("rebook", event.referenceId);
     }
     if(event.kind==='queue')url.searchParams.set('view','queue');
+    if (event.kind === "medication") {
+      url.pathname = "/";
+      url.hash = "";
+      url.searchParams.set("meds", "today");
+    }
     if (event.kind === "review") {
       url.pathname = "/visits";
       url.hash = "";
@@ -569,6 +596,19 @@ export async function dispatchNotification(
         return;
       }
       notice = bookingNotificationText(event.kind, a, language);
+    }
+    if (event.kind === "medication") {
+      const [m] = await d
+        .select({ m: medicationReminders, who: careFamily.name })
+        .from(medicationReminders)
+        .leftJoin(careFamily, eq(medicationReminders.familyId, careFamily.id))
+        .where(eq(medicationReminders.id, event.referenceId!))
+        .limit(1);
+      if (!m || !(await notificationEventValid(event, now))) {
+        await d.update(events).set({ state: "skipped" }).where(eq(events.id, event.id));
+        return;
+      }
+      notice = medicationText(m.m, m.who, language);
     }
     if (event.kind === "review") {
       const [a] = await d
@@ -610,7 +650,7 @@ export async function dispatchNotification(
       new URL("/demo/#notifications", origin).href;
     if (event.channel === "push") {
       // A short card on the lock screen: the notice itself, tapping opens the account.
-      const ttl = event.kind === "hour" ? 3600 : event.kind === "day" ? 6 * 3600 : event.kind === "queue" ? 1800 : event.kind === "waitlist" ? 7200 : 86400;
+      const ttl = event.kind === "hour" ? 3600 : event.kind === "day" ? 6 * 3600 : event.kind === "queue" ? 1800 : event.kind === "waitlist" ? 7200 : event.kind === "medication" ? 1800 : 86400;
       const delivered = await sendPush(
         event.userId,
         {
@@ -943,6 +983,11 @@ async function generateEvents(now: number) {
       "recall:" + a.id + ":" + p.recallMonths
     );
   }
+  // Medicine on the patient's own schedule: one reminder per dose, within half an hour of its time.
+  const meds = await d.select().from(medicationReminders).where(and(inArray(medicationReminders.userId, users), eq(medicationReminders.active, true))).limit(2000);
+  for (const m of meds)
+    for (const due of dueDoses(m, now))
+      await enqueue(m.userId, "medication", m.id, due.day + "T" + due.time, "med:" + m.id + ":" + due.day + "T" + due.time);
   // The day after a finished visit, in daytime hours: one request to rate it.
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Almaty", hour: "2-digit", hourCycle: "h23" }).format(new Date(now)));
   if (scanRecall && hour >= 10 && hour < 20) {

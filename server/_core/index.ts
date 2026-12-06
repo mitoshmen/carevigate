@@ -6,6 +6,7 @@ setDefaultResultOrder("ipv4first");
 setDefaultAutoSelectFamily(false);
 import {registerClinicDesk} from "../clinicDesk";
 import { registerReviewRoutes } from "../clinicReviews";
+import { registerMedicationRoutes } from "../medications";
 import { registerRunningLate } from "../runningLate";
 import {registerPublicRoutes} from '../publicRoutes';
 import {registerHospitalRoutes} from '../hospital';
@@ -81,6 +82,7 @@ async function startServer() {
   registerAppointmentRoutes(app);
   registerClinicDesk(app);
   registerReviewRoutes(app);
+  registerMedicationRoutes(app);
   registerRunningLate(app);
   registerHospitalRoutes(app);
   registerVisitCompanion(app);
