@@ -1,4 +1,5 @@
 import {setDefaultResultOrder} from "node:dns";
+import { logTelegramSetup } from "../telegramSettings";
 import {setDefaultAutoSelectFamily} from "node:net";
 // Render egress has no IPv6 route, and Node's happy-eyeballs gives up after 250 ms per address:
 // api.telegram.org (Europe) is slower than that from Singapore, so connect over IPv4 directly.
@@ -131,7 +132,7 @@ async function startServer() {
   server.keepAliveTimeout=5000;
   server.maxRequestsPerSocket=200;
   server.on("error", error => { console.error("Server failed:", error.message); process.exit(1); });
-  server.listen(port, "0.0.0.0", () => { console.log(`Server listening on port ${port}`); startNotificationWorker(); });
+  server.listen(port, "0.0.0.0", () => { console.log(`Server listening on port ${port}`); startNotificationWorker(); void logTelegramSetup().catch(()=>{}); });
 }
 
 startServer().catch(error => { console.error(error); process.exit(1); });

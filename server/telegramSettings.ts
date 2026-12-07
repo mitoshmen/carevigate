@@ -95,3 +95,23 @@ export async function telegramTokenStatus(now = Date.now()) {
   statusCache = { version, token, at: now, value };
   return { ...value, missing: false };
 }
+
+/** One line per Telegram setting at startup, so a revoked token or a switched-off login shows in the log. Never prints a token. */
+export async function logTelegramSetup() {
+  const check = async (name: string, token: string) => {
+    if (!token) return `${name}=missing`;
+    if (!TELEGRAM_TOKEN_RE.test(token)) return `${name}=bad_format`;
+    try { return `${name}=accepted(@${await checkTelegramToken(token)})`; }
+    catch (e) { return `${name}=${e instanceof TelegramTokenError ? e.message : "error"}`; }
+  };
+  const login = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
+  const notify = (process.env.TELEGRAM_NOTIFICATION_BOT_TOKEN || "").trim();
+  const parts = [
+    `login_enabled=${process.env.TELEGRAM_LOGIN_ENABLED === "false" ? "false" : "true"}`,
+    `username_env=@${(process.env.TELEGRAM_BOT_USERNAME || "").trim() || "missing"}`,
+    await check("TELEGRAM_BOT_TOKEN", login),
+    await check("TELEGRAM_NOTIFICATION_BOT_TOKEN", notify),
+    `same_token=${Boolean(login) && login === notify}`,
+  ];
+  console.log("[Telegram:SETUP] " + parts.join(" "));
+}
