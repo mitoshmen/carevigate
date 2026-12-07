@@ -71,7 +71,8 @@
         }
         const d = await api();
         if (n !== epoch || !host.isConnected) return;
-        host.innerHTML = `<section class="panel"><h2>Начнём с вашего визита</h2><p>Пожелания относятся к конкретной клинике и записи. Врач увидит их только после отправки и при действующем разрешении доступа.</p>${d.appointments.length ? field("Выберите запись", '<select class="input" data-life-select><option value="">Выберите клинику и дату</option>' + d.appointments.map(a => `<option value="${esc(a.id)}">${esc(a.clinicName)} · ${esc(a.date || a.requestedDate)} · ${esc(a.name)}</option>`).join("") + "</select>") : '<p>Записей пока нет. Сначала отправьте заявку в подключённую клинику. Пожелания можно составить ещё до появления этапов лечения.</p><button class="button" data-real-booking>Выбрать клинику</button>'}</section>`;
+        const list = Array.isArray(d?.appointments) ? d.appointments : [];
+        host.innerHTML = `<section class="panel"><h2>Начнём с вашего визита</h2><p>Пожелания относятся к конкретной клинике и записи. Врач увидит их только после отправки и при действующем разрешении доступа.</p>${list.length ? field("Выберите запись", '<select class="input" data-life-select><option value="">Выберите клинику и дату</option>' + list.map(a => `<option value="${esc(a.id)}">${esc(a.clinicName)} · ${esc(a.date || a.requestedDate)} · ${esc(a.name)}</option>`).join("") + "</select>") : '<p>Записей пока нет. Сначала отправьте заявку в подключённую клинику. Пожелания можно составить ещё до появления этапов лечения.</p><button class="button" data-real-booking>Выбрать клинику</button>'}</section>`;
         return;
       }
       const d = await api("/" + selected);
@@ -81,7 +82,7 @@
       paint(host);
     } catch (e) {
       if (n === epoch && host.isConnected)
-        host.innerHTML = `<section class="panel"><p role="status">${esc(e.message)}</p><button class="button secondary" data-life-retry>Повторить</button><button class="text-button" data-account-open>Войти в аккаунт</button></section>`;
+        host.innerHTML = `<section class="panel"><p role="status">${esc(e instanceof TypeError ? "Не удалось загрузить план. Проверьте интернет и попробуйте ещё раз." : e.message)}</p><div class="btn-row"><button class="button secondary" data-life-retry>Повторить</button><button class="button secondary" data-account-open>Войти в аккаунт</button></div></section>`;
     }
   }
   function preferences(p) {
