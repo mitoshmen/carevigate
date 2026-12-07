@@ -141,3 +141,13 @@ html[data-theme=dark] .visit-again-chip[aria-pressed="true"]{color:#0b1323}
 .docs-group{margin:0 0 16px}.docs-group h3{display:flex;align-items:center;gap:8px;margin:0 0 8px}.docs-count{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--surface-2,rgba(21,87,192,.1));color:var(--muted,#69788e)}
 .docs-card{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--border,#d6deea);border-radius:14px;margin-bottom:8px}.docs-card.is-focus{border-color:var(--primary,#1557c0);box-shadow:0 0 0 3px rgba(21,87,192,.18)}.docs-card-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.docs-who{font-size:13px;font-weight:600;color:var(--muted,#69788e);white-space:nowrap}.docs-meta{color:var(--muted,#69788e)}.docs-next{color:#b36b00;font-weight:600}.docs-note{margin:2px 0 0;font-size:14px;white-space:pre-wrap}.docs-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:2px}.docs-actions a.text-button{text-decoration:none;line-height:inherit}.docs-upcoming>*{margin:0}
 .docs-form{margin-top:10px}.docs-form textarea{resize:vertical}.docs-form>label{display:block;margin-top:10px}.docs-privacy,.docs-empty{margin-top:12px}
+/* Free times of the clinic's doctors */
+.slot-list{display:grid;gap:12px;margin:4px 0 14px}
+.slot-doctor{display:grid;gap:6px}
+.slot-name{margin:0;font-weight:600}
+.slot-times{display:flex;flex-wrap:wrap;gap:8px}
+.slot-chip{min-width:68px;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);background:transparent;color:inherit;font:inherit;font-variant-numeric:tabular-nums;cursor:pointer}
+.slot-chip:hover{border-color:currentColor}
+.slot-chip[aria-pressed="true"]{background:var(--accent,#2f7dff);border-color:var(--accent,#2f7dff);color:#fff;font-weight:600}
+.slot-chip:focus-visible{outline:3px solid var(--accent,#2f7dff);outline-offset:2px}
+.visit-move{display:grid;gap:10px;margin-top:10px;padding:12px;border-radius:14px;border:1px dashed color-mix(in srgb,currentColor 25%,transparent)}

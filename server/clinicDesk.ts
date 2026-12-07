@@ -118,7 +118,7 @@ function registerScheduleRoutes(app:Express,prefix:string,isOwner:boolean,ownerM
   }));
   app.put(prefix+'/:clinicId/schedule',access,requireSameOrigin,guard(async(r,s)=>{
     const p=scheduleInput.safeParse(r.body);
-    if(!p.success){s.status(400).json({error:'Проверьте врачей, рабочие дни, часы, перерывы и длительность услуг (5–180 минут).'});return;}
+    if(!p.success){s.status(400).json({error:'Проверьте врачей, рабочие дни, часы, перерывы, длительность услуг (5–180 минут) и цены (целое число тенге, «до» не меньше «от»).'});return;}
     const result=await(await db()).transaction(async tx=>{
       if(!isOwner&&!await membership(tx,s.locals.userId,r.params.clinicId,true))return {code:403,error:'Доступ отозван.'};
       const[clinic]=await tx.select().from(bookingClinics).where(eq(bookingClinics.id,r.params.clinicId)).limit(1).for('update');

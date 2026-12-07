@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db, authenticated, guard, validVisitDate } from "./appointments";
 import { requireSameOrigin } from "./socialAuth";
 import { careJsonRows } from "./patientCare";
-import { loadClinicSchedule, scheduleAssignment } from "./clinicScheduling";
+import { loadClinicSchedule, scheduleAssignment, validateProviderTime, busyByProvider, overlaps, visitInterval, ScheduleError } from "./clinicScheduling";
 import {
   clinicalStaff,
   clinicalGrants,
@@ -792,6 +792,18 @@ export function registerClinicalRoutes(app: Express) {
           fail(409, "Перенос доступен владельцу подтверждённой записи.");
         if (a.confirmedDate === p.date && a.confirmedTime === p.time)
           fail(400, "Выберите другое время.");
+        // With a doctor from the clinic's schedule, refuse at once a time that is outside the shift or taken.
+        if (a.providerKey) {
+          const config = await loadClinicSchedule(tx, a.clinicId, false);
+          if (config) {
+            const duration = a.durationMinutes || config.services.find(x => x.id === a.serviceKey)?.durationMinutes || 30;
+            try { validateProviderTime(config, a.providerKey, p.date, p.time, duration); }
+            catch (e) { fail(409, e instanceof ScheduleError ? e.message : "Выберите другое время."); }
+            const busy = (await busyByProvider(tx, a.clinicId, p.date, config, a.id)).get(a.providerKey) || [];
+            if (busy.some(b => overlaps(visitInterval(p.time, duration), b)))
+              fail(409, "У врача это время занято. Выберите другое.");
+          }
+        }
         await tx.insert(appointmentReschedules).values({
           id,
           appointmentId: a.id,

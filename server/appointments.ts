@@ -7,7 +7,7 @@ import { getSession, requireSameOrigin } from "./socialAuth";
 import { delaysFor, lateWindowOpen } from "./runningLate";
 import { clinicHours } from "./clinicHours";
 import { peekPoint } from "./clinicRoute";
-import { ScheduleError, scheduleInput, loadClinicSchedule, scheduleAssignment, attendanceToken, attendanceCurrent } from "./clinicScheduling";
+import { ScheduleError, scheduleInput, loadClinicSchedule, scheduleAssignment, attendanceToken, attendanceCurrent, freeTimes, busyByProvider, almatyNotBefore, validateProviderTime, visitInterval, overlaps } from "./clinicScheduling";
 import {
   careFamily,
   bookingClinics,
@@ -18,6 +18,7 @@ import {
   clinicSchedules,
   clinicalDocuments,
   clinicalGrants,
+  appointmentReschedules,
 } from "../drizzle/schema";
 export const plans = [
   { id: "patient", name: "Пациент", amount: 0, currency: "KZT" },
@@ -70,6 +71,8 @@ export const bookingInput = z
     consent: z.literal(true),
     requestId: z.string().uuid(),
     source: z.enum(["site", "qr", "rebook"]).optional(),
+    providerId: z.string().uuid().optional(),
+    serviceId: z.string().uuid().optional(),
   })
   .strict()
   .refine(p => +new Date(p.date + "T" + p.time + ":00+05:00") > Date.now());
@@ -172,8 +175,48 @@ export function registerAppointmentRoutes(app: Express) {
           const row = schedules.find(s => s.clinicId === c.id);
           const parsed = row ? scheduleInput.safeParse(row.configuration) : null;
           const point = peekPoint(c.address, now);
-          return { ...c, hours: clinicHours(parsed?.success ? parsed.data : null, now), point: point ? [point[1], point[0]] : null, rating: ratings.get(c.id) ?? null };
+          const config = parsed?.success ? parsed.data : null;
+          return { ...c, hours: clinicHours(config, now), point: point ? [point[1], point[0]] : null, rating: ratings.get(c.id) ?? null,
+            // Only what a patient needs to choose: names, durations and the clinic's own prices.
+            services: (config?.services || []).filter(x => x.active).map(x => ({ id: x.id, name: x.name, durationMinutes: x.durationMinutes, price: x.price ?? null, priceTo: x.priceTo ?? null })),
+            doctors: (config?.providers || []).filter(x => x.active).map(x => ({ id: x.id, name: x.name })) };
         }),
+      });
+    })
+  );
+  const slotQuery = z.object({ date: z.string().refine(x => validVisitDate(x)), serviceId: z.string().uuid().optional(), exclude: z.string().uuid().optional() }).strict();
+  app.get(
+    "/api/booking/clinics/:id/slots",
+    guard(async (req, res) => {
+      res.set("Cache-Control", "no-store");
+      const q = slotQuery.safeParse(req.query);
+      if (!q.success || !z.string().uuid().safeParse(req.params.id).success) {
+        res.status(400).json({ error: "Выберите дату в ближайшие 90 дней." });
+        return;
+      }
+      const d = await db();
+      const [clinic] = await d.select({ id: bookingClinics.id }).from(bookingClinics)
+        .where(and(eq(bookingClinics.id, req.params.id), eq(bookingClinics.active, true))).limit(1);
+      if (!clinic) { res.status(404).json({ error: "Клиника сейчас не принимает заявки." }); return; }
+      const config = await loadClinicSchedule(d, clinic.id, false);
+      if (!config) { res.json({ configured: false, doctors: [] }); return; }
+      const service = q.data.serviceId ? config.services.find(x => x.id === q.data.serviceId && x.active) : null;
+      if (q.data.serviceId && !service) { res.status(409).json({ error: "Эта услуга сейчас недоступна." }); return; }
+      const duration = service?.durationMinutes || 30;
+      // Only the patient's own visit may be left out (rescheduling it should not block its own time).
+      let exclude: string | undefined;
+      if (q.data.exclude) {
+        const session = await getSession(req);
+        const [own] = session ? await d.select({ id: appointmentRequests.id }).from(appointmentRequests)
+          .where(and(eq(appointmentRequests.id, q.data.exclude), eq(appointmentRequests.userId, session.userId))).limit(1) : [];
+        exclude = own?.id;
+      }
+      const busy = await busyByProvider(d, clinic.id, q.data.date, config, exclude);
+      const notBefore = almatyNotBefore(q.data.date);
+      res.json({
+        configured: true,
+        duration,
+        doctors: config.providers.filter(p => p.active).map(p => ({ id: p.id, name: p.name, times: freeTimes(config, p.id, q.data.date, duration, busy.get(p.id) || [], notBefore) })),
       });
     })
   );
@@ -196,9 +239,12 @@ export function registerAppointmentRoutes(app: Express) {
         .from(clinicalDocuments).where(eq(clinicalDocuments.userId, userId)).orderBy(desc(clinicalDocuments.createdAt)).limit(100);
       const grants = !rows.length ? [] : await d.select({ appointmentId: clinicalGrants.appointmentId }).from(clinicalGrants)
         .where(and(eq(clinicalGrants.userId, userId), isNull(clinicalGrants.revokedAt)));
+      // A move the patient asked for that the clinic has not answered yet.
+      const moves = !rows.length ? [] : await d.select({ id: appointmentReschedules.id, appointmentId: appointmentReschedules.appointmentId, date: appointmentReschedules.date, time: appointmentReschedules.time })
+        .from(appointmentReschedules).where(and(eq(appointmentReschedules.userId, userId), eq(appointmentReschedules.status, "pending"))).limit(100);
       const done = rows.filter(a => a.status === "completed").map(a => a.id);
       const reviews = done.length ? await (await import("./clinicReviews")).ownReviews(userId, done) : new Map();
-      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateWindow:lateWindowOpen(a),documents:docs.filter(x=>x.appointmentId===a.id).map(({appointmentId,...x})=>x),clinicAccess:grants.some(g=>g.appointmentId===a.id),review:reviews.get(a.id)??null})) });
+      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateWindow:lateWindowOpen(a),documents:docs.filter(x=>x.appointmentId===a.id).map(({appointmentId,...x})=>x),clinicAccess:grants.some(g=>g.appointmentId===a.id),review:reviews.get(a.id)??null,reschedule:moves.find(m=>m.appointmentId===a.id)??null})) });
     })
   );
   app.post('/api/booking/appointments/:id/attendance', requireSameOrigin, authenticated, guard(async (req,res)=>{
@@ -272,6 +318,24 @@ export function registerAppointmentRoutes(app: Express) {
           .json({ error: "У вас уже 10 открытых заявок. Отмените лишние." });
         return;
       }
+      // A doctor and service picked from the clinic's schedule: the time must still be free.
+      let assignment: { providerKey?: string; serviceKey?: string } = {};
+      if (p.providerId || p.serviceId) {
+        const config = await loadClinicSchedule(d, clinic.id, false);
+        const service = config?.services.find(x => x.id === p.serviceId && x.active);
+        if (!config || !service || !p.providerId) {
+          res.status(409).json({ error: "Расписание клиники изменилось. Выберите врача и услугу заново." });
+          return;
+        }
+        try { validateProviderTime(config, p.providerId, p.date, p.time, service.durationMinutes); }
+        catch (e) { res.status(409).json({ error: e instanceof ScheduleError ? e.message : "Выберите другое время." }); return; }
+        const busy = (await busyByProvider(d, clinic.id, p.date, config)).get(p.providerId) || [];
+        if (busy.some(b => overlaps(visitInterval(p.time, service.durationMinutes), b))) {
+          res.status(409).json({ error: "Это время только что заняли. Выберите другое." });
+          return;
+        }
+        assignment = { providerKey: p.providerId, serviceKey: service.id };
+      }
       let member:typeof careFamily.$inferSelect|undefined;
       if(p.familyId){[member]=await d.select().from(careFamily).where(and(eq(careFamily.id,p.familyId),eq(careFamily.userId,res.locals.userId))).limit(1);if(!member){res.status(404).json({error:'Семейный профиль не найден.'});return;}}
       await d.insert(appointmentRequests).values({
@@ -285,6 +349,7 @@ export function registerAppointmentRoutes(app: Express) {
         requestedDate: p.date,
         requestedTime: p.time,
         source: p.source || "site",
+        ...assignment,
         consentAt: new Date(),
       });
       // The booking consent covers service messages about this visit: reminders switch on automatically.
