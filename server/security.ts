@@ -95,7 +95,7 @@ export function securityHeaders(
         "default-src 'self'; script-src 'self'" +
           (downloadable ? " 'unsafe-inline'" : " 'nonce-" + nonce + "'") +
           (telegram ? " https://telegram.org" : "") +
-          " https://maps.qaida.io; style-src 'self' 'unsafe-inline' https://maps.qaida.io; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://maps.qaida.io; frame-src https://www.openstreetmap.org" +
+          " https://*.qaida.io; style-src 'self' 'unsafe-inline' https://*.qaida.io; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.qaida.io; frame-src https://www.openstreetmap.org" +
           (telegram ? " https://oauth.telegram.org" : "") +
           "; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
       );

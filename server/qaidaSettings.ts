@@ -9,7 +9,8 @@ import { decryptSetting, encryptSetting } from "./aiSettings";
  */
 const NAMES = { api: "qaida_api", browser: "qaida_browser" } as const;
 const REFRESH_MS = 60000;
-export const QAIDA_API_KEY_RE = /^[a-f0-9]{48}$/;
+// Qaida checks the key itself below; the format test only catches a cut or padded paste.
+export const QAIDA_API_KEY_RE = /^[A-Za-z0-9_-]{24,128}$/;
 export const QAIDA_BROWSER_KEY_RE = /^[A-Za-z0-9_.:-]{16,200}$/;
 const stored: { api: string | null; browser: string | null } = { api: null, browser: null };
 let loadedAt = 0;
