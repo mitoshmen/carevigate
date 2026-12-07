@@ -193,7 +193,7 @@
     host.innerHTML = '<p role="status">Загружаем ваши записи…</p>';
     try {
       const mode=host.dataset.liveView||'visits';
-      const [{ clinics }, { appointments }] = await Promise.all([
+      const [{ clinics = [] } = {}, { appointments = [] } = {}] = await Promise.all([
         mode==='booking'?api("/api/booking/clinics"):Promise.resolve({clinics:[]}),
         mode==='visits'?api("/api/booking/appointments"):Promise.resolve({appointments:[]}),
       ]);

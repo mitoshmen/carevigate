@@ -30,12 +30,9 @@ const GET_USER_INFO_WITH_JWT_PATH = `/webdev.v1.WebDevAuthPublicService/GetUserI
 
 class OAuthService {
   constructor(private client: ReturnType<typeof axios.create>) {
-    console.log("[OAuth] Initialized with baseURL:", ENV.oAuthServerUrl);
-    if (!ENV.oAuthServerUrl) {
-      console.error(
-        "[OAuth] ERROR: MANUS_OAUTH_API_URL is not configured! Set MANUS_OAUTH_API_URL environment variable."
-      );
-    }
+    // Sign-in on this site goes through Google and Telegram (socialAuth.ts); this older OAuth
+    // client is only used when its server is configured, so an empty URL is not an error.
+    if (ENV.oAuthServerUrl) console.log("[OAuth] Initialized with baseURL:", ENV.oAuthServerUrl);
   }
 
   private decodeState(state: string): string {

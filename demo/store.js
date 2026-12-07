@@ -5,7 +5,7 @@
  let accountScope=null;
  const online=()=>typeof location!=='undefined'&&/^https?:$/.test(location.protocol)&&!window.DENTALX_DEMO_SINGLE_FILE;
  const storageKey=()=>!online()?KEY:KEY+(accountScope?':account:'+accountScope:':guest');
- function scope(id){if(id!==null&&(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id)))throw Error('invalid_account_scope');if(id===accountScope)return false;accountScope=id;mode='persistent';issue=null;return true;}
+ function scope(id){if(typeof id==='number'&&Number.isSafeInteger(id))id=String(id);if(id!==null&&(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id)))throw Error('invalid_account_scope');if(id===accountScope)return false;accountScope=id;mode='persistent';issue=null;return true;}
  const LANGS=['ru','en','kk'],THEMES=['dark','light'],ROUTES=['care','about','hospitals','terms','privacy','copyright','home','services','life','family','cases','plan','help','product','settings','profile','dentists','billing','booking','visits','clinic'];
  const AVATARS=Object.freeze(['blue','mint','violet','amber']);
  const MAX_PHOTO_LENGTH=120000;

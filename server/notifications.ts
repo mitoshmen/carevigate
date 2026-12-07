@@ -1079,6 +1079,7 @@ async function generateEvents(now: number) {
   }
 }
 export function queueNotificationSnapshot(q: Pick<typeof hospitalQueue.$inferSelect,'updatedAt'|'status'|'visitDate'|'visitTime'|'destination'>){return hash(JSON.stringify([q.updatedAt.toISOString(),q.status,q.visitDate,q.visitTime,q.destination]));}
+let lastLinkError = "", lastLinkErrorAt = 0;
 export async function notificationTick(now = Date.now()) {
   if (workerRunning || !process.env.DATABASE_URL) return;
   await refreshTelegramToken(now);
@@ -1090,17 +1091,22 @@ export async function notificationTick(now = Date.now()) {
   try {
     try {
       await readTelegramLinks();
+      lastLinkError = "";
     } catch (e) {
-      console.warn(
-        "[Notifications] telegram_link_check_failed",
+      const detail =
         e instanceof Error
           ? e.message +
-              " " +
-              String((e as any).cause?.code ?? (e as any).cause?.name ?? "") +
-              " " +
-              String((e as any).cause?.message ?? "").slice(0, 120)
-          : "unknown"
-      );
+            " " +
+            String((e as any).cause?.code ?? (e as any).cause?.name ?? "") +
+            " " +
+            String((e as any).cause?.message ?? "").slice(0, 120)
+          : "unknown";
+      // The same failure every 30 s floods the log; repeat it at most every 30 minutes.
+      if (detail !== lastLinkError || now - lastLinkErrorAt > 30 * 60000) {
+        console.warn("[Notifications] telegram_link_check_failed", detail);
+        lastLinkError = detail;
+        lastLinkErrorAt = now;
+      }
     }
     await (await import("./waitlistOffers")).expireAutoOffers(now).catch(() => console.warn("[Waitlist] expire_failed"));
     await generateEvents(now);
