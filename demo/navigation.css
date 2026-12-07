@@ -187,3 +187,16 @@ html[data-theme=light] .mobile-quick-nav{background:#fff}
 #patient-ai-dialog .ai-sos .osm-actions .button{flex:1 1 auto;font-size:12px;min-height:38px}
 :root[data-theme="dark"] #patient-ai-dialog .ai-sos>strong{color:#fca5a5}
 @media(max-width:420px){#patient-ai-dialog .ai-sos-calls{grid-template-columns:1fr}}
+/* AI chat: route and booking next to suggested clinics */
+#patient-ai-dialog .ai-triage-clinics .ai-triage-btns{display:flex;gap:6px;flex:none}
+#patient-ai-dialog .ai-clinics{display:grid;gap:8px}
+#patient-ai-dialog .ai-clinic{display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:var(--card,#eef3fb)}
+:root[data-theme="dark"] #patient-ai-dialog .ai-clinic{background:rgba(255,255,255,.05)}
+#patient-ai-dialog .ai-clinic-text{display:grid;min-width:0}
+#patient-ai-dialog .ai-clinic-text b{overflow-wrap:anywhere}
+#patient-ai-dialog .ai-clinic-text span{opacity:.75;font-size:11.5px;overflow-wrap:anywhere}
+#patient-ai-dialog .ai-clinic-actions{display:flex;gap:6px;flex-wrap:wrap}
+#patient-ai-dialog .ai-clinic-actions .button{min-height:40px;padding:8px 16px}
+#patient-ai-dialog .ai-clinic-more{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+#patient-ai-dialog .ai-clinic-more>*{margin:0;padding:8px 0;font-size:13px;line-height:1.3;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:420px){#patient-ai-dialog .ai-triage-clinics li{flex-wrap:wrap}#patient-ai-dialog .ai-triage-clinics .ai-triage-btns{width:100%}#patient-ai-dialog .ai-triage-clinics .ai-triage-btns .button{flex:1}}

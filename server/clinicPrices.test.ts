@@ -44,7 +44,7 @@ describe("clinic prices", () => {
     expect(scheduleInput.safeParse({ ...config, services: [{ ...old, price: 20000, priceTo: 10000 }] }).success).toBe(false);
     expect(scheduleInput.safeParse({ ...config, services: [{ ...old, price: -1 }] }).success).toBe(false);
   });
-  it("lists only active services and says when a price is not set", () => {
+  it("lists every connected clinic, only active services, and says when a price is not set", () => {
     const text = priceText([
       { name: "Dental Plus", address: "Алматы, Абая 10", configuration: { ...config, services: [...config.services, { id: "44444444-4444-4444-8444-444444444444", name: "Консультация", active: true, durationMinutes: 15, price: null }, { id: "55555555-5555-4555-8555-555555555555", name: "Скрыто", active: false, durationMinutes: 15, price: 1 }] } },
       { name: "Без расписания", address: "—", configuration: undefined },
@@ -53,13 +53,13 @@ describe("clinic prices", () => {
     expect(text).toContain("Лечение кариеса: 15 000–25 000 ₸ (30 мин.)");
     expect(text).toContain("Консультация: цену уточняйте в клинике");
     expect(text).not.toContain("Скрыто");
-    expect(text).not.toContain("Без расписания");
+    expect(text).toContain("Без расписания (—): услуги и цены клиника пока не указала");
   });
   it("gives the assistant the clinics' prices and forbids made-up ones", () => {
     const withPrices = chatPayload({ message: "Сколько стоит лечение кариеса?", ai_consent: true }, "ru", "Dental Plus:\n- Лечение кариеса: 15 000 ₸").system_instruction.parts[0].text;
     expect(withPrices).toContain("Лечение кариеса: 15 000 ₸");
     expect(withPrices).toContain("Не придумывай цены");
     const without = chatPayload({ message: "Сколько стоит?", ai_consent: true }, "ru").system_instruction.parts[0].text;
-    expect(without).toContain("Цены клиники пока не указали");
+    expect(without).toContain("Не придумывай цены, клиники и адреса");
   });
 });
