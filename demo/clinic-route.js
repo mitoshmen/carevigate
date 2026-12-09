@@ -89,9 +89,10 @@
     return t('leaveBy').replace('{t}', time);
   }
   let map = null;
-  async function open({clinicId = '', name = '', address = '', visitAt = ''} = {}) {
+  async function open({clinicId = '', name = '', address = '', visitAt = '', point = null} = {}) {
     const d = shell();
-    let info = {name, address, point: null};
+    // A place without a clinic page (a pharmacy) comes with its own [lon, lat].
+    let info = {name, address, point: Array.isArray(point) && point.length === 2 && point.every(Number.isFinite) ? point : null};
     d.innerHTML = `<div class="cv-route-card" tabindex="-1" autofocus>
       <span class="cv-route-grip" aria-hidden="true"></span>
       <button type="button" class="cv-route-close" data-close aria-label="${esc(t('close'))}">×</button>

@@ -197,6 +197,8 @@ html[data-theme=light] .mobile-quick-nav{background:#fff}
 #patient-ai-dialog .ai-clinic-text span{opacity:.75;font-size:11.5px;overflow-wrap:anywhere}
 #patient-ai-dialog .ai-clinic-actions{display:flex;gap:6px;flex-wrap:wrap}
 #patient-ai-dialog .ai-clinic-actions .button{min-height:40px;padding:8px 16px}
+#patient-ai-dialog .ai-badge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-style:normal;font-size:11px;font-weight:600;background:rgba(22,163,74,.14);color:#15803d;vertical-align:1px}
+:root[data-theme="dark"] #patient-ai-dialog .ai-badge{color:#4ade80}
 #patient-ai-dialog .ai-clinic-more{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 #patient-ai-dialog .ai-clinic-more>*{margin:0;padding:8px 0;font-size:13px;line-height:1.3;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:420px){#patient-ai-dialog .ai-triage-clinics li{flex-wrap:wrap}#patient-ai-dialog .ai-triage-clinics .ai-triage-btns{width:100%}#patient-ai-dialog .ai-triage-clinics .ai-triage-btns .button{flex:1}}

@@ -22,6 +22,7 @@ import {registerSmileRoutes} from '../smile';
 import {registerClinicalRoutes} from '../clinicalWorkflow';
 import {registerNotificationRoutes,startNotificationWorker} from '../notifications';
 import {registerClinicRouteRoutes} from '../clinicRoute';
+import {registerPharmacyRoutes} from '../pharmacies';
 import {imageReview,researchXrayEnabled,imageAdmission,toothMaskEnabled} from '../imageReview';
 import {registerCareRoutes} from '../patientCare';
 import {registerAppointmentRoutes} from '../appointments';
@@ -82,6 +83,7 @@ async function startServer() {
   });
   registerPublicRoutes(app);
   registerClinicRouteRoutes(app);
+  registerPharmacyRoutes(app);
   registerAppointmentRoutes(app);
   registerClinicDesk(app);
   registerReviewRoutes(app);
