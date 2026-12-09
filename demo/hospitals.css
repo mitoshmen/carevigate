@@ -843,7 +843,8 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 .cv-route-seg button[aria-checked=true]{color:#fff}
 .cv-route-map-wrap{position:relative;height:0;border-radius:20px;overflow:hidden;background:var(--card);transition:height .45s cubic-bezier(.2,.8,.2,1)}
 .cv-route-map-wrap.is-open{height:min(46vh,360px);border:1px solid var(--line)}
-.cv-route-map{position:absolute;inset:0}
+/* MapLibre's own stylesheet loads later and sets .maplibregl-map{position:relative}, which left the map 0px tall. */
+.cv-route-map-wrap>.cv-route-map{position:absolute;inset:0;width:100%;height:100%}
 .cv-route-skeleton{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:linear-gradient(100deg,transparent 30%,#ffffff14 50%,transparent 70%) 0 0/250% 100%,var(--card)}
 .cv-route-map-wrap.is-loading .cv-route-skeleton{opacity:1;animation:cvShimmer 1.3s linear infinite}
 .cv-route-result[hidden]{display:none}

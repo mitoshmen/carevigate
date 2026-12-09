@@ -170,6 +170,10 @@
             map.on('error', e => { mapError = e?.code || 'error'; clearTimeout(timer); done(); });
           });
           if (mapError && ['denied', 'serverKey', 'badKey', 'key', 'origin'].includes(mapError)) throw Object.assign(Error('map'), {code: mapError});
+          // The panel is still sliding open when the map starts: follow its size so the canvas fills it.
+          const fit = () => { try { map?.maplibre?.resize(); } catch {} };
+          if (window.ResizeObserver) new ResizeObserver(fit).observe(wrap);
+          fit();
         }
         // Qaida refuses coordinates with more than 6 decimals ("points"); phone GPS and geocoders give 14.
         const six = p => Array.isArray(p) ? p.map(n => Math.round(n * 1e6) / 1e6) : p;
