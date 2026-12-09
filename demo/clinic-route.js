@@ -173,7 +173,14 @@
         }
         // Qaida refuses coordinates with more than 6 decimals ("points"); phone GPS and geocoders give 14.
         const six = p => Array.isArray(p) ? p.map(n => Math.round(n * 1e6) / 1e6) : p;
-        const route = await map.route(six(from), six(info.point) || [info.name, info.address].filter(Boolean).join(', '), {mode});
+        // No point from our server: look the address up ourselves. The clinic's name confuses
+        // Qaida's geocoder, and a looked-up point must be shortened too before routing.
+        if (!Array.isArray(info.point)) {
+          const found = await map.geocode(info.address || info.name);
+          if (!Array.isArray(found?.point)) throw Object.assign(Error('notFound'), {code: 'notFound'});
+          info.point = six(found.point);
+        }
+        const route = await map.route(six(from), six(info.point), {mode});
         wrap.classList.remove('is-loading');
         const delay = Math.round((route.delay || 0) / 60), advice = leaveAdvice(visitAt, route.duration);
         const res = $('[data-result]');

@@ -150,7 +150,10 @@ export async function geocodeAddress(address: string, now = Date.now()) {
   if (!address.trim()) return null;
   const hit = cache.get(address);
   if (hit && now - hit.at < CACHE_MS) return hit.point;
-  const point = (await qaidaGeocode(address, now)) ?? (await osmGeocode(address));
+  const fromQaida = await qaidaGeocode(address, now);
+  const point = fromQaida ?? (await osmGeocode(address));
+  // Which geocoder found the clinic, so a Qaida key or coverage problem shows in the log.
+  console.info("[Route] geocoded", fromQaida ? "qaida" : point ? "osm" : "none");
   // Remember misses for an hour only, so a fixed address or a new key is picked up soon.
   cache.set(address, { point, at: point ? now : now - CACHE_MS + 3600000 });
   if (cache.size > 500) cache.delete(cache.keys().next().value!);
