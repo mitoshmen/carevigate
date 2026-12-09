@@ -20,6 +20,7 @@ const SUBJECT: Record<string, Record<Lang, string>> = {
   document: { ru: "Скоро плановая прививка", kk: "Жоспарлы екпе жақын", en: "A vaccination is coming up" },
   review: { ru: "Как прошёл визит?", kk: "Қабылдау қалай өтті?", en: "How was your visit?" },
   waitlist: { ru: "Освободилось время для записи", kk: "Жазылуға уақыт босады", en: "A time opened up for you" },
+  reschedule: { ru: "Клиника не смогла перенести запись", kk: "Клиника жазылуды ауыстыра алмады", en: "The clinic could not move your visit" },
   test: { ru: "Проверка уведомлений", kk: "Хабарландыру тексерісі", en: "Notification test" },
 };
 const COPY: Record<Lang, { open: string; scan: string; manage: string; footer: string }> = {

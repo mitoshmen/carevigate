@@ -233,6 +233,18 @@ export async function decideReschedule(
   });
   // The old time of a moved visit is free for the waiting list.
   if (freed) (await import("./waitlistOffers")).slotFreed(freed);
+  // A refusal reaches the patient too, so they do not wait for an answer that already came.
+  if (decision === "declined") {
+    const [r] = await d
+      .select({ userId: appointmentReschedules.userId })
+      .from(appointmentReschedules)
+      .where(eq(appointmentReschedules.id, id))
+      .limit(1);
+    if (r)
+      await (await import("./notifications"))
+        .notifyRescheduleDeclined(r.userId, id)
+        .catch(e => console.error("[reschedule:notify]", e instanceof Error ? e.message : e));
+  }
   return done;
 }
 export function registerClinicalRoutes(app: Express) {

@@ -27,6 +27,7 @@ import {
   validEmail,
   emailCodeHash,
   waitlistOfferText,
+  rescheduleDeclinedText,
 } from "./notifications";
 let server: Server, origin: string, queue: any[][], writes: any[];
 function database() {
@@ -524,5 +525,18 @@ describe("Waiting list offer", () => {
     const until = new Date(Date.parse("2026-12-10T11:00:00+05:00"));
     expect(waitlistOfferText("Dr. Smile", "2026-12-11", "10:00", until)).toBe("В «Dr. Smile» освободилось время: 11.12.2026 в 10:00. Вы первый в листе ожидания. Примите предложение до 11:00 — потом оно перейдёт следующему.");
     expect(waitlistOfferText("Dr. Smile", "2026-12-11", "10:00", until, "kk")).toContain("11.12.2026, 10:00");
+  });
+});
+
+describe("Declined reschedule notice", () => {
+  it("names the asked time and the kept time in each language", () => {
+    const asked = { date: "2026-12-20", time: "15:30" };
+    const kept = { date: "2026-12-18", time: "10:00" };
+    const ru = rescheduleDeclinedText("Дент", asked, kept);
+    expect(ru).toContain("не смогла перенести");
+    expect(ru).toContain("20.12.2026 в 15:30");
+    expect(ru).toContain("18.12.2026 в 10:00");
+    expect(rescheduleDeclinedText("Дент", asked, kept, "kk")).toContain("18.12.2026, сағат 10:00");
+    expect(rescheduleDeclinedText("Dent", asked, kept, "en")).toContain("stays at the original time: 18.12.2026 at 10:00");
   });
 });

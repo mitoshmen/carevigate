@@ -24,6 +24,7 @@ import {
   medicationDoses,
   careFamily,
   familyDocuments,
+  appointmentReschedules,
 } from "../drizzle/schema";
 import { nextDoseSoon, documentReminderText } from "./familyDocuments";
 import { dueDoses, onDay, timesOf, slotAt, medicationText } from "./medications";
@@ -99,6 +100,7 @@ const message = (kind: string) =>
     medication: "Пора принять лекарство по вашему расписанию.",
     document: "Скоро плановая прививка. Откройте документы семьи в Carevigate.",
     waitlist: "Освободилось время из вашего листа ожидания. Откройте Carevigate, чтобы принять предложение.",
+    reschedule: "Клиника не смогла перенести вашу запись. Прежнее время остаётся в силе.",
   })[kind] || "В аккаунте есть обновления.";
 export function appointmentSnapshot(a: {
   updatedAt: Date;
@@ -242,6 +244,23 @@ export function reviewRequestText(clinic: string, language: NoticeLanguage = "ru
   if (language === "kk") return `«${clinic}» клиникасындағы қабылдау қалай өтті? 1-ден 5-ке дейін бағалаңыз — 10 секунд қана, ал клиникаға жақсаруға көмектеседі.`;
   if (language === "en") return `How was your visit to «${clinic}»? Rate it from 1 to 5 — it takes ten seconds and helps the clinic improve.`;
   return `Как прошёл визит в «${clinic}»? Оцените от 1 до 5 — это займёт 10 секунд и поможет клинике стать лучше.`;
+}
+/** The clinic said no to a move: the visit stays at the time it had, and the patient may ask for another one. */
+export function rescheduleDeclinedText(
+  clinic: string,
+  asked: { date: string; time: string },
+  kept: { date: string; time: string },
+  language: NoticeLanguage = "ru"
+) {
+  const day = (x: string) => x.split("-").reverse().join(".");
+  if (language === "kk")
+    return `«${clinic}» клиникасы жазылуды ${day(asked.date)}, ${asked.time} уақытына ауыстыра алмады. Қабылдау бұрынғы уақытта қалады: ${day(kept.date)}, сағат ${kept.time} (Алматы, UTC+5). Басқа уақыт керек болса, Carevigate-те жаңа сұрау жіберіңіз.`;
+  if (language === "en")
+    return `«${clinic}» could not move your visit to ${day(asked.date)} at ${asked.time}. Your visit stays at the original time: ${day(kept.date)} at ${kept.time} (Almaty, UTC+5). If you need another time, send a new request in Carevigate.`;
+  return `Клиника «${clinic}» не смогла перенести запись на ${day(asked.date)} в ${asked.time}. Приём остаётся в прежнее время: ${day(kept.date)} в ${kept.time} (Алматы, UTC+5). Если нужно другое время, отправьте новый запрос в Carevigate.`;
+}
+export async function notifyRescheduleDeclined(userId: string, rescheduleId: string) {
+  await enqueue(userId, "reschedule", rescheduleId, null, "reschedule:" + rescheduleId);
 }
 export async function notifyWaitlistOffer(userId: string, entryId: string, stamp: string) {
   await enqueue(userId, "waitlist", entryId, stamp, "waitlist:" + entryId + ":" + stamp);
@@ -391,6 +410,22 @@ export async function notificationEventValid(
       .where(and(eq(familyDocuments.id, event.referenceId!), eq(familyDocuments.userId, event.userId)))
       .limit(1);
     return !!doc && doc.nextDate === event.snapshot && nextDoseSoon(doc.nextDate, now);
+  }
+  if (event.kind === "reschedule") {
+    const [row] = await d
+      .select({ r: appointmentReschedules, a: appointmentRequests })
+      .from(appointmentReschedules)
+      .innerJoin(appointmentRequests, eq(appointmentReschedules.appointmentId, appointmentRequests.id))
+      .where(and(eq(appointmentReschedules.id, event.referenceId!), eq(appointmentReschedules.userId, event.userId)))
+      .limit(1);
+    // Only while the answer still holds: declined, and the visit is still booked at its old time.
+    return (
+      !!row &&
+      row.r.status === "declined" &&
+      row.a.status === "confirmed" &&
+      row.a.confirmedDate === row.r.previousDate &&
+      row.a.confirmedTime === row.r.previousTime
+    );
   }
   if (event.kind === "medication") {
     const [m] = await d
@@ -586,6 +621,10 @@ export async function dispatchNotification(
       url.hash = "";
       if (event.referenceId) url.searchParams.set("review", event.referenceId);
     }
+    if (event.kind === "reschedule") {
+      url.pathname = "/visits";
+      url.hash = "";
+    }
     if (event.kind === "waitlist") {
       url.pathname = "/visits";
       url.hash = "";
@@ -657,6 +696,24 @@ export async function dispatchNotification(
         return;
       }
       notice = waitlistOfferText(w.clinic, w.w.offerDate!, w.w.offerTime!, w.w.expiresAt!, language);
+    }
+    if (event.kind === "reschedule") {
+      const [row] = await d
+        .select({ r: appointmentReschedules, clinic: appointmentRequests.clinicName })
+        .from(appointmentReschedules)
+        .innerJoin(appointmentRequests, eq(appointmentReschedules.appointmentId, appointmentRequests.id))
+        .where(eq(appointmentReschedules.id, event.referenceId!))
+        .limit(1);
+      if (!row || !(await notificationEventValid(event, now))) {
+        await d.update(events).set({ state: "skipped" }).where(eq(events.id, event.id));
+        return;
+      }
+      notice = rescheduleDeclinedText(
+        row.clinic,
+        { date: row.r.date, time: row.r.time },
+        { date: row.r.previousDate, time: row.r.previousTime },
+        language
+      );
     }
     if (event.kind === "recall") {
       const a = await latestCompletedVisit(d, event.userId);
