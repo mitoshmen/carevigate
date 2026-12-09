@@ -21,6 +21,9 @@ export const routeConfig = () => ({
   geocoder: Boolean(qaidaApiKey()),
 });
 
+/** About 10 cm: Qaida's route API refuses points with more decimals. */
+const six = (n: number) => Math.round(n * 1e6) / 1e6;
+
 /** Reads the best candidate's [lon, lat] from a Qaida /parse answer, only inside Kazakhstan. */
 export function qaidaPoint(data: unknown): [number, number] | null {
   const results = (data as { results?: unknown })?.results;
@@ -44,7 +47,7 @@ export function qaidaPoint(data: unknown): [number, number] | null {
     lat > 56
   )
     return null;
-  return [lon, lat];
+  return [six(lon), six(lat)];
 }
 
 /**
@@ -61,7 +64,7 @@ export function osmPoint(data: unknown): [number, number] | null {
   if (["city", "town", "state", "country", "county", "region", "municipality"].includes(String(first.addresstype))) return null;
   const lat = Number(first.lat), lon = Number(first.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || lon < 46 || lon > 88 || lat < 40 || lat > 56) return null;
-  return [lon, lat];
+  return [six(lon), six(lat)];
 }
 async function osmGeocode(address: string): Promise<[number, number] | null> {
   const run = osmChain.then(async () => {
@@ -88,7 +91,7 @@ export function osmSettlement(data: unknown): [number, number] | null {
   if (!first || !["city", "town", "village", "hamlet", "suburb", "municipality", "county"].includes(String(first.addresstype))) return null;
   const lat = Number(first.lat), lon = Number(first.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || lon < 46 || lon > 88 || lat < 40 || lat > 56) return null;
-  return [lon, lat];
+  return [six(lon), six(lat)];
 }
 export const validCityName = (q: string) => /^[\p{L}][\p{L} .'-]{1,59}$/u.test(q);
 const cities = new Map<string, { point: [number, number] | null; at: number }>();

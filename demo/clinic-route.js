@@ -171,7 +171,9 @@
           });
           if (mapError && ['denied', 'serverKey', 'badKey', 'key', 'origin'].includes(mapError)) throw Object.assign(Error('map'), {code: mapError});
         }
-        const route = await map.route(from, info.point || [info.name, info.address].filter(Boolean).join(', '), {mode});
+        // Qaida refuses coordinates with more than 6 decimals ("points"); phone GPS and geocoders give 14.
+        const six = p => Array.isArray(p) ? p.map(n => Math.round(n * 1e6) / 1e6) : p;
+        const route = await map.route(six(from), six(info.point) || [info.name, info.address].filter(Boolean).join(', '), {mode});
         wrap.classList.remove('is-loading');
         const delay = Math.round((route.delay || 0) / 60), advice = leaveAdvice(visitAt, route.duration);
         const res = $('[data-result]');

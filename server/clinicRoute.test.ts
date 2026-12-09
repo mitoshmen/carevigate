@@ -8,6 +8,8 @@ describe("Directions to a clinic", () => {
   it("takes the building point from a Qaida answer", () => {
     expect(qaidaPoint(answer("house", [76.9466, 43.2421]))).toEqual([76.9466, 43.2421]);
     expect(qaidaPoint(answer("street", [71.41, 51.14]))).toEqual([71.41, 51.14]);
+    // Qaida's route API answers "points" to coordinates with more than 6 decimals.
+    expect(qaidaPoint(answer("house", [76.94656372070312, 43.242069244384766]))).toEqual([76.946564, 43.242069]);
   });
   it("refuses a city-level point, a missing point or one outside Kazakhstan", () => {
     expect(qaidaPoint(answer("city", [76.9, 43.2]))).toBeNull();
