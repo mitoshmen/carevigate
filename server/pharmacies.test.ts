@@ -29,6 +29,13 @@ describe("Pharmacies near the patient", () => {
     expect(list[2].address).toBe("Абая, 10");
     expect(list[0].km).toBeLessThan(list[1].km);
   });
+  it("puts a named pharmacy with an address ahead of a nameless one just as close", () => {
+    const list = nearestPharmacies({ elements: [
+      { lat: 43.2381, lon: 76.9451, tags: { amenity: "pharmacy" } },
+      { lat: 43.2395, lon: 76.9455, tags: { amenity: "pharmacy", name: "Аптека «Здоровье»", "addr:street": "Абая", "addr:housenumber": "12" } },
+    ] }, from);
+    expect(list.map(p => p.name)).toEqual(["Аптека «Здоровье»", "Аптека"]);
+  });
   it("returns nothing for a broken answer", () => {
     expect(nearestPharmacies({}, from)).toEqual([]);
     expect(nearestPharmacies(null, from)).toEqual([]);

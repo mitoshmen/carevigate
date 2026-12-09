@@ -78,7 +78,10 @@ export function nearestPharmacies(data: unknown, from: [number, number], limit =
       phone: clean(t.phone || t["contact:phone"], 40),
     });
   }
-  return out.sort((a, b) => a.km - b.km).slice(0, limit);
+  // OSM often has a pharmacy without a name or address; one a few hundred metres further that
+  // people can actually find on the street is more useful, so it is ranked a little higher.
+  const rank = (p: Pharmacy) => p.km + (p.name === "Аптека" ? 0.4 : 0) + (p.address ? 0 : 0.25);
+  return out.sort((a, b) => rank(a) - rank(b)).slice(0, limit);
 }
 
 export async function findPharmacies(from: [number, number], now = Date.now()) {
