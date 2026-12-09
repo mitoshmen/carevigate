@@ -62,11 +62,24 @@ describe("GET /api/places/pharmacies", () => {
     const sent = String((upstream.mock.calls[0] as unknown as [string, RequestInit])[1].body);
     expect(sent).toContain("around%3A5000%2C43.238%2C76.945");
   });
+  it("tries the next Overpass server when one refuses", async () => {
+    const upstream = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(overpass), { status: 200 }));
+    vi.stubGlobal("fetch", upstream);
+    const r = await call("?lat=43.25&lon=76.92");
+    expect(r.status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(2);
+    expect(String(upstream.mock.calls[1][0])).toContain("maps.mail.ru");
+  });
   it("rejects a missing place and reports an upstream failure without details", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("busy", { status: 429 })));
+    const upstream = vi.fn(async () => new Response("busy", { status: 429 }));
+    vi.stubGlobal("fetch", upstream);
     expect((await call("?lat=&lon=")).status).toBe(400);
     const r = await call("?lat=51.128&lon=71.43");
     expect(r.status).toBe(502);
     expect(r.body.error).toMatch(/аптеки/);
+    expect(upstream).toHaveBeenCalledTimes(3);
   });
 });

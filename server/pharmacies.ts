@@ -7,7 +7,12 @@ import { createApiLimiter } from "./security";
  * Overpass, and answers are cached so one district does not ask twice.
  * Nothing about the patient is stored or logged.
  */
-const OVERPASS = "https://overpass-api.de/api/interpreter";
+// Public Overpass servers; the next one is tried when one refuses or is overloaded.
+const OVERPASS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
 const RADIUS_M = 5000;
 const CACHE_MS = 30 * 60000;
 const cache = new Map<string, { list: Pharmacy[]; at: number }>();
@@ -84,26 +89,39 @@ export async function findPharmacies(from: [number, number], now = Date.now()) {
   active++;
   try {
     const query = `[out:json][timeout:10];nwr["amenity"="pharmacy"](around:${RADIUS_M},${from[0]},${from[1]});out center tags 60;`;
-    const r = await fetch(OVERPASS, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "Carevigate/1.0 (+https://carevigate.com)",
-      },
-      body: new URLSearchParams({ data: query }),
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!r.ok) {
-      console.warn("[Pharmacies] overpass_failed", r.status);
-      throw Object.assign(Error("upstream"), { status: 502 });
+    const deadline = Date.now() + 20000;
+    for (const server of OVERPASS) {
+      const left = deadline - Date.now();
+      if (left < 2000) break;
+      try {
+        const r = await fetch(server, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            Accept: "application/json",
+            "User-Agent": "Carevigate/1.0 (+https://carevigate.com)",
+          },
+          body: new URLSearchParams({ data: query }),
+          signal: AbortSignal.timeout(Math.min(12000, left)),
+        });
+        if (!r.ok) {
+          console.warn("[Pharmacies] overpass_failed", new URL(server).host, r.status);
+          continue;
+        }
+        const data = await r.json();
+        if (!Array.isArray(data?.elements)) {
+          console.warn("[Pharmacies] overpass_failed", new URL(server).host, "bad_answer");
+          continue;
+        }
+        const list = nearestPharmacies(data, from);
+        cache.set(key, { list, at: now });
+        if (cache.size > 500) cache.delete(cache.keys().next().value!);
+        return list;
+      } catch (e) {
+        const cause = (e as { cause?: { code?: string } })?.cause?.code || (e as Error)?.name || "error";
+        console.warn("[Pharmacies] overpass_failed", new URL(server).host, cause);
+      }
     }
-    const list = nearestPharmacies(await r.json(), from);
-    cache.set(key, { list, at: now });
-    if (cache.size > 500) cache.delete(cache.keys().next().value!);
-    return list;
-  } catch (e) {
-    if ((e as { status?: number }).status) throw e;
-    console.warn("[Pharmacies] overpass_failed network");
     throw Object.assign(Error("upstream"), { status: 502 });
   } finally {
     active--;
