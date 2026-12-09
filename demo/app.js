@@ -186,6 +186,7 @@ window.addEventListener('storage',event=>{if(event.key===(S.storageKey?.()||S.KE
 window.addEventListener('beforeunload',()=>{window.DentalDemoBilling?.reset();if(S.status().mode!=='corrupt')flushNotes();clearImages();});
 window.addEventListener('popstate',()=>{window.EmQadam?.applyLocation();const page=window.CarevigatePages.read();if(page.tab)window.EmQadam?.setTab(page.tab);navigate(page.route,{history:false});});
 window.addEventListener('hashchange',()=>{window.EmQadam?.applyLocation();const page=window.CarevigatePages.read();if(page.tab)window.EmQadam?.setTab(page.tab);if(state.route!==page.route)navigate(page.route,{history:false});});
-render();
+// Modules read the language through DentalDemo, so it must exist before the first screen is drawn.
 window.DentalDemo=Object.freeze({previewRole:async role=>{if(!['patient','doctor'].includes(role))throw Error('role');const r=await fetch('/api/owner/session',{cache:'no-store'}),data=await r.json();if(!r.ok||!data.authenticated)throw Error('Откройте панель владельца.');ownerRolePreview=role;enter(role);navigate('services');},getState:()=>JSON.parse(JSON.stringify(state)),getText:t,navigate:(route,options)=>{if(!state.profile&&!['home','dentists','hospitals','care','product','help'].includes(route))enter('patient');navigate(route,options);},isNative:native,getCurrentImageFile:()=>uploads.get(currentCase()?.id)?.file});
+render();
 })();

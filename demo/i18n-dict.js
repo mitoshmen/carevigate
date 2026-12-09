@@ -277,6 +277,7 @@ window.CarevigateDict = [
 // Queue / tickets
 ["Мой электронный талон","Менің электрондық талоным","My e-ticket"],
 ["Ваши талоны","Сіздің талондарыңыз","Your tickets"],
+["Войдите через Google или Telegram.","Google немесе Telegram арқылы кіріңіз.","Sign in with Google or Telegram."],
 ["Загружаем ваши талоны…","Талондарыңызды жүктеп жатырмыз…","Loading your tickets…"],
 ["Ожидайте приглашения","Шақыруды күтіңіз","Wait to be called"],
 ["Вас пригласили","Сізді шақырды","You are being called"],
