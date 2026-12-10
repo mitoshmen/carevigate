@@ -21,4 +21,9 @@
   });
   navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).then(registration=>{registration.update();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')registration.update().catch(()=>{});});}).catch(() => {});
  }
+ // Old phones on weak networks: say plainly when the connection drops, so a button that
+ // "does nothing" is not mistaken for a broken site.
+ const offlineWords={ru:'Нет интернета — данные обновятся, когда связь вернётся',kk:'Интернет жоқ — байланыс қалпына келгенде деректер жаңарады',en:'No internet — data will refresh when the connection is back'};
+ const offlineBar=()=>{let bar=document.querySelector('.cv-offline');if(navigator.onLine){bar?.remove();return;}if(!bar){bar=document.createElement('div');bar.className='cv-offline';bar.setAttribute('role','status');document.body.append(bar);}const l=document.documentElement.lang;bar.textContent=offlineWords[l]||offlineWords.ru;};
+ addEventListener('offline',offlineBar);addEventListener('online',offlineBar);offlineBar();
 })();

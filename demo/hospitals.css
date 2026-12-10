@@ -647,6 +647,8 @@ html[data-eq-motion="reduced"] *::after {
 .cv-current { fill:#3cddba; stroke:var(--panel,#152131); stroke-width:3; }
 .cv-hit { fill:transparent; pointer-events:all; }
 .cv-scene g[role="button"] { cursor:pointer; }
+/* People tap the room name, not the dot: let the name select the room too. */
+.cv-scene g[role="button"] text { pointer-events:auto; }
 .cv-scene g:focus-visible .cv-hit { stroke:#409bff; stroke-width:2; }
 .cv-step-card { padding:20px; background:var(--soft); border:1px solid var(--line); border-radius:18px; margin-top:12px; }
 .cv-step-card h3 { margin:12px 0; font-size:1.5rem; }
@@ -677,6 +679,20 @@ html[data-theme="light"] .cv-scene text { fill:#182a42; stroke:#f0f5fc; }
 /* Keep the first screen focused on useful actions, without a separate logo tile. */
 .legacy-onboarding-copy { background:transparent!important; border:0!important; box-shadow:none!important; backdrop-filter:none!important; -webkit-backdrop-filter:none!important; }
 .brand .brand-mark { background:transparent!important; border:0!important; box-shadow:none!important; }
+/* Next visit card on the home page */
+.cv-next-visit { margin:24px 0 0; padding:18px; border-radius:22px; border:1px solid var(--line); background:var(--card); box-shadow:0 10px 30px rgba(0,0,0,.12); }
+.cv-next-visit.is-today { border-color:#409bff; box-shadow:0 0 0 1px #409bff inset, 0 10px 30px rgba(64,155,255,.18); }
+.cv-next-visit-head { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.cv-next-visit-wait { font-size:12px; padding:3px 10px; border-radius:999px; background:rgba(255,184,77,.16); color:#ffb84d; }
+.cv-next-visit-when { display:block; margin-top:8px; font-size:24px; line-height:1.25; }
+.cv-next-visit-where { margin:6px 0 0; line-height:1.5; }
+.cv-next-visit-where span { opacity:.75; font-size:14px; }
+.cv-next-visit-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px; }
+.cv-next-visit-actions .button { min-height:44px; }
+html[data-theme="light"] .cv-next-visit-wait { color:#9a5a00; background:#fff1d9; }
+@media(max-width:680px) { .cv-next-visit-actions .button { flex:1 1 140px; } .cv-next-visit-when { font-size:22px; } }
+/* Shown while the phone has no connection */
+.cv-offline { position:fixed; left:50%; bottom:calc(12px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:60; max-width:calc(100vw - 24px); padding:10px 16px; border-radius:999px; background:#1f2b3d; color:#fff; font-size:14px; box-shadow:0 8px 24px rgba(0,0,0,.3); }
 .cv-home-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:24px 0; }
 .cv-home-actions .cv-home-action { display:flex; gap:14px; align-items:center; justify-content:flex-start; min-height:106px; padding:18px; text-align:left; white-space:normal; text-decoration:none; }
 .cv-home-action > .icon { width:23px; height:23px; flex:none; }

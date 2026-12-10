@@ -27,15 +27,17 @@
     cancelled: "Отменено",
     completed: "Завершено",
   };
+  // Dates follow the page language (Kazakh by default), not always Russian.
+  const locale = () => ({ kk: "kk-KZ", en: "en-GB" })[document.documentElement.lang] || "ru-RU";
   const longDate = date =>
-    new Intl.DateTimeFormat("ru-RU", {
+    new Intl.DateTimeFormat(locale(), {
       timeZone: "UTC",
       day: "numeric",
       month: "long",
       year: "numeric",
     }).format(new Date(date + "T00:00:00Z"));
   const monthTitle = () =>
-    new Intl.DateTimeFormat("ru-RU", {
+    new Intl.DateTimeFormat(locale(), {
       timeZone: "UTC",
       month: "long",
       year: "numeric",
