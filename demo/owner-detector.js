@@ -7,7 +7,7 @@
   const user=options.audience==='user',endpoint=user?'/api/dental/detector':'/api/owner/detector';
   if(host.querySelector('[data-owner-detector]'))return;
   const section=el('details',undefined,'owner-detector');section.dataset.ownerDetector='';
-  section.dataset.detectorAudience=user?'user':'owner';section.append(el('summary',user?'Рамки на панорамном снимке · экспериментально':'Детектор · исследовательский просмотр'));
+  section.dataset.detectorAudience=user?'user':'owner';section.append(el('summary',user?'Рамки на панорамном снимке · экспериментально':'Рентген · ИИ-разметка · только владелец, ждём разрешения НЦЭЛС'));
   const content=el('div');section.append(content);host.append(section);let loaded=false,epoch=0,controller,release=()=>{};
   section.addEventListener('toggle',async()=>{
    if(!section.open){release();return;}if(loaded)return;loaded=true;content.replaceChildren(el('p','Проверяем модель…'));

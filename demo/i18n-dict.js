@@ -371,6 +371,8 @@ window.CarevigateDict = [
 ["Не удалось проверить уведомления. Запись остаётся доступной.","Хабарландыруларды тексеру мүмкін болмады. Жазылу қолжетімді болып қалады.","Could not check notifications. Booking still works."],
 // Services, smile, diary, images
 ["Фото и рентген · ИИ-наблюдения","Фото және рентген · ЖИ бақылаулары","Photos and X-rays · AI observations"],
+["Фото зубов · ИИ-наблюдения","Тіс суреті · ЖИ бақылаулары","Tooth photos · AI observations"],
+["Разбор рентгена временно отключён: ждём разрешения НЦЭЛС.","Рентгенді талдау уақытша өшірілген: НЦЭЛС рұқсатын күтіп отырмыз.","X-ray review is paused while we await approval from the national medicines regulator (NCELS)."],
 ["Моя улыбка · План и уход","Менің күлкім · Жоспар және күтім","My smile · Plan and care"],
 ["Моя улыбка","Менің күлкім","My smile"],
 ["Запланировано","Жоспарланған","Planned"],
