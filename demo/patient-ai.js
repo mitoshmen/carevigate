@@ -70,7 +70,9 @@
   kk:{title:'Жаныңыздағы дәріханалар',loading:'Жақын дәріханаларды іздеп жатырмыз…',route:'Бағыт',call:'Қоңырау',allDay:'Тәулік бойы',hours:'Жұмыс уақыты',none:'5 км ішінде картада дәріхана табылмады.',noGeo:'Жақын дәріханаларды табу үшін орныңызға рұқсат беріңіз. Әзірге картаны ашуға болады.',map:'Картадағы дәріханалар',err:'Дәріханаларды табу мүмкін болмады. Картаны ашыңыз.',km:'км',m:'м',src:'OpenStreetMap деректері. Жұмыс уақытын телефон арқылы нақтылаңыз.'}};
  async function pharmacyCard(log){const s=pharmText[L()]||pharmText.ru,card=document.createElement('div');card.className='chat-message model ai-clinics ai-pharmacies';card.innerHTML=`<strong>${s.title}</strong><p class="small">${s.loading}</p>`;log.append(card);log.scrollTop=log.scrollHeight;
   const word=L()==='en'?'pharmacy':L()==='kk'?'дәріхана':'аптека',mapLink=me=>me?`https://www.openstreetmap.org/search?query=${encodeURIComponent(word)}#map=15/${me[0].toFixed(4)}/${me[1].toFixed(4)}`:(window.CarevigateMap?.search(word)||'https://www.openstreetmap.org/search?query='+encodeURIComponent(word));
-  const more=me=>`<div class="ai-clinic-more"><a class="text-button" href="${escT(mapLink(me))}" target="_blank" rel="noopener">${s.map}</a></div>`;
+  const gis=me=>'https://2gis.kz/search/'+encodeURIComponent(L()==='en'?'pharmacy':'аптека')+(me?`?m=${me[1].toFixed(4)}%2C${me[0].toFixed(4)}%2F15`:'');
+  // 2GIS is what most people here use; OpenStreetMap stays as a second choice.
+  const more=me=>`<div class="ai-clinic-more"><a class="text-button" href="${escT(gis(me))}" target="_blank" rel="noopener">2GIS</a><a class="text-button" href="${escT(mapLink(me))}" target="_blank" rel="noopener">${s.map}</a></div>`;
   const me=await here();
   if(!me){card.innerHTML=`<strong>${s.title}</strong><p class="small">${s.noGeo}</p>${more(null)}`;log.scrollTop=log.scrollHeight;return;}
   try{const r=await fetch(`/api/places/pharmacies?lat=${me[0].toFixed(3)}&lon=${me[1].toFixed(3)}`,{credentials:'same-origin',cache:'no-store'});const data=await r.json().catch(()=>({}));if(!r.ok||!Array.isArray(data.pharmacies))throw Error('pharmacies');

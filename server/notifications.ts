@@ -337,6 +337,26 @@ let botName = "",
   telegramOffset = 0,
   tokenVersion = -1,
   workerRunning = false;
+/**
+ * The link from the server to Telegram drops now and then (ECONNRESET, timeouts). One drop
+ * used to mark a reminder as failed for good, so a patient missed it. Retry a dropped
+ * connection twice; an answer from Telegram itself (even an error) is not retried.
+ */
+export async function telegramFetch(url: string, body: string, waits = [1500, 4000], send: typeof fetch = fetch) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await send(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch (e) {
+      if (attempt >= waits.length) throw e;
+      await new Promise(done => setTimeout(done, waits[attempt]));
+    }
+  }
+}
 async function telegram(method: string, data: Record<string, unknown>) {
   const token = currentTelegramToken();
   if (!notificationConfigured().telegram) throw Error("not_configured");
@@ -345,12 +365,7 @@ async function telegram(method: string, data: Record<string, unknown>) {
     botUntil = 0;
     telegramOffset = 0;
   }
-  const r = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-    signal: AbortSignal.timeout(10000),
-  });
+  const r = await telegramFetch("https://api.telegram.org/bot" + token + "/" + method, JSON.stringify(data));
   const value = await r.json();
   if (!r.ok || !value.ok)
     throw Error(

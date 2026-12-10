@@ -87,6 +87,6 @@ describe("GET /api/places/pharmacies", () => {
     const r = await call("?lat=51.128&lon=71.43");
     expect(r.status).toBe(502);
     expect(r.body.error).toMatch(/аптеки/);
-    expect(upstream).toHaveBeenCalledTimes(3);
+    expect(upstream).toHaveBeenCalledTimes(4);
   });
 });
