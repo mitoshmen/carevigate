@@ -18,6 +18,8 @@ const RADIUS_M = 5000;
 const CACHE_MS = 30 * 60000;
 const cache = new Map<string, { list: Pharmacy[]; at: number }>();
 let active = 0;
+// The mirror that answered last is asked first: a dead first server cost every search seconds.
+let lastGood = "";
 
 export type Pharmacy = {
   name: string;
@@ -94,7 +96,8 @@ export async function findPharmacies(from: [number, number], now = Date.now()) {
   try {
     const query = `[out:json][timeout:10];nwr["amenity"="pharmacy"](around:${RADIUS_M},${from[0]},${from[1]});out center tags 60;`;
     const deadline = Date.now() + 20000;
-    for (const server of OVERPASS) {
+    const order = lastGood ? [lastGood, ...OVERPASS.filter(s => s !== lastGood)] : OVERPASS;
+    for (const server of order) {
       const left = deadline - Date.now();
       if (left < 2000) break;
       try {
@@ -117,6 +120,7 @@ export async function findPharmacies(from: [number, number], now = Date.now()) {
           console.warn("[Pharmacies] overpass_failed", new URL(server).host, "bad_answer");
           continue;
         }
+        lastGood = server;
         const list = nearestPharmacies(data, from);
         cache.set(key, { list, at: now });
         if (cache.size > 500) cache.delete(cache.keys().next().value!);
