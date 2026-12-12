@@ -61,7 +61,7 @@ async function startServer() {
   registerQrRoutes(app);
   app.post("/api/dental/triage", requireSameOrigin, requirePatientAI, express.json({limit:"16kb"}), careTriage);
   app.post("/api/dental/transcribe", requireSameOrigin, requirePatientAI, express.json({limit:"2mb"}), patientTranscribe);
-  // X-ray review waits for NCELS approval: patients get photo review only; the owner panel keeps the research detector.
+  // X-ray review waits for the Ministry of Health reply: patients get photo review only; the owner panel keeps the research detector.
   app.get("/api/dental/image-review/config", (_req,res)=>res.set("Cache-Control","no-store").json({xrayPaused:true,yoloResearchEnabled:false,experimentalDetectorEnabled:false,defaultEngine:"visual",toothMaskEnabled:false,panoramicDefaultEngine:"visual"}));
   app.post("/api/dental/image-review", requireSameOrigin, requirePatientAI, imageAdmission, express.json({limit:"5mb"}), blockPanoramic, imageReview);
   app.get('/api/dental/detector',xrayPausedResponse);

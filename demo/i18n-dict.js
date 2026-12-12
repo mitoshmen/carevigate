@@ -372,7 +372,7 @@ window.CarevigateDict = [
 // Services, smile, diary, images
 ["Фото и рентген · ИИ-наблюдения","Фото және рентген · ЖИ бақылаулары","Photos and X-rays · AI observations"],
 ["Фото зубов · ИИ-наблюдения","Тіс суреті · ЖИ бақылаулары","Tooth photos · AI observations"],
-["Разбор рентгена временно отключён: ждём разрешения НЦЭЛС.","Рентгенді талдау уақытша өшірілген: НЦЭЛС рұқсатын күтіп отырмыз.","X-ray review is paused while we await approval from the national medicines regulator (NCELS)."],
+["Разбор рентгена временно отключён: ждём ответа Минздрава РК.","Рентгенді талдау уақытша өшірілген: ҚР Денсаулық сақтау министрлігінің жауабын күтіп отырмыз.","X-ray review is paused while we await a reply from the Ministry of Health of Kazakhstan."],
 ["Моя улыбка · План и уход","Менің күлкім · Жоспар және күтім","My smile · Plan and care"],
 ["Моя улыбка","Менің күлкім","My smile"],
 ["Запланировано","Жоспарланған","Planned"],

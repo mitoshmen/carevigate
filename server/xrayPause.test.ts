@@ -2,7 +2,7 @@ import {describe,it,expect,vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {blockPanoramic,xrayPausedResponse,XRAY_PAUSED_MESSAGE} from './xrayPause';
 function fakeRes(){const res:any={statusCode:200,body:undefined,headers:{}};res.set=(k:string,v:string)=>{res.headers[k]=v;return res;};res.status=(c:number)=>{res.statusCode=c;return res;};res.json=(b:unknown)=>{res.body=b;return res;};return res;}
-describe('patient X-ray pause until NCELS approval',()=>{
+describe('patient X-ray pause until the Ministry of Health replies',()=>{
  it('refuses panoramic images and lets tooth photos through',()=>{
   const res=fakeRes(),next=vi.fn();
   blockPanoramic({body:{kind:'panoramic'}} as any,res,next);
@@ -19,6 +19,6 @@ describe('patient X-ray pause until NCELS approval',()=>{
   expect(src).toMatch(/blockPanoramic, imageReview\)/);
   expect(src).toContain('xrayPaused:true');
   expect(readFileSync('server/ownerAuth.ts','utf8')).toContain('registerOwnerDetector(app,authorized,sameOrigin)');
-  const ui=readFileSync('demo/image-review.js','utf8');expect(ui).not.toContain('value="panoramic"');expect(ui).toContain('ждём разрешения НЦЭЛС');
+  const ui=readFileSync('demo/image-review.js','utf8');expect(ui).not.toContain('value="panoramic"');expect(ui).toContain('ждём ответа Минздрава РК');
  });
 });
