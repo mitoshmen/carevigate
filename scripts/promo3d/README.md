@@ -6,4 +6,4 @@ encoded by `assemble.sh`.
 
 Needs `npm i three`, Playwright, ffmpeg, `piper-tts`, and the app screenshots in `shots/<lang>/{home,ai,clinics,route}.png`
 (captured with `shots5.cjs` against `scripts/serve-demo.mjs`). Voices: Russian and English Qwen3-TTS 1.7B CustomVoice (Apache-2.0, `voice6.py`), 
-Kazakh ISSAI KazakhTTS via Piper (CC BY 4.0, `voice5.py kk`). `kk_tts_experimental.py` is a Kokoro Kazakh voice (Apache-2.0) that was tested and not used: ASR intelligibility was lower.
+Kazakh k5 Kazakh VoxCPM2 (Apache-2.0, fine-tuned on ISSAI KazakhTTS2, CC BY 4.0; `voice7_kk.py`). The Kazakh Kokoro and Piper voices were tested and rejected: lower ASR accuracy.
