@@ -5,5 +5,5 @@ voice from Piper TTS (`voice5.py`, texts in `script5.py`), music and effects gen
 encoded by `assemble.sh`.
 
 Needs `npm i three`, Playwright, ffmpeg, `piper-tts`, and the app screenshots in `shots/<lang>/{home,ai,clinics,route}.png`
-(captured with `shots5.cjs` against `scripts/serve-demo.mjs`). Voices: Russian Dmitri (CC0), English LJSpeech (public domain),
-Kazakh ISSAI KazakhTTS (CC BY 4.0).
+(captured with `shots5.cjs` against `scripts/serve-demo.mjs`). Voices: Russian and English Qwen3-TTS 1.7B CustomVoice (Apache-2.0, `voice6.py`), 
+Kazakh ISSAI KazakhTTS via Piper (CC BY 4.0, `voice5.py kk`). `kk_tts_experimental.py` is a Kokoro Kazakh voice (Apache-2.0) that was tested and not used: ASR intelligibility was lower.
