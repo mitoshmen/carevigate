@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Carevigate 3D</title>
+<style>
+@font-face{font-family:'Unbounded';font-weight:600;src:url(fonts/unbounded-cyrillic-600-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:'Unbounded';font-weight:600;src:url(fonts/unbounded-latin-600-normal.woff2)}
+@font-face{font-family:'Unbounded';font-weight:700;src:url(fonts/unbounded-cyrillic-700-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:'Unbounded';font-weight:700;src:url(fonts/unbounded-latin-700-normal.woff2)}
+html,body{margin:0;background:#07142e;overflow:hidden}
+#stage{position:relative;width:720px;height:1280px;overflow:hidden;font-family:Inter,'Noto Sans',sans-serif}
+canvas{position:absolute;inset:0;width:720px;height:1280px;display:block}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(2,8,28,.55) 100%)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#head{position:absolute;left:36px;right:36px;top:64px;font:700 40px/1.12 Unbounded,Inter,sans-serif;color:#fff;letter-spacing:-.5px;text-shadow:0 2px 24px rgba(0,0,0,.25)}
+#head small{display:block;font:600 15px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#7dbbff;margin-bottom:12px}
+#cap{position:absolute;left:34px;right:34px;bottom:70px;padding:16px 22px;border-radius:22px;background:rgba(10,24,56,.62);backdrop-filter:blur(6px);color:#fff;font:600 23px/1.32 Inter,sans-serif;text-align:center;opacity:0}
+#brand{position:absolute;left:36px;bottom:26px;font:600 15px Inter;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+#cta{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;color:#fff}
+#cta img.logo{width:200px;height:auto;filter:drop-shadow(0 12px 40px rgba(80,140,255,.55))}
+#cta h1{font:700 62px/1 Unbounded,Inter;margin:18px 0 10px;letter-spacing:-1px}
+#cta p{font:600 25px/1.35 Inter;margin:6px 40px;color:#cfe0ff}
+#cta .qr{margin-top:34px;display:flex;gap:30px;align-items:center}
+#cta .qr div{background:#fff;border-radius:22px;padding:16px}
+#cta .qr img{width:190px;height:190px;display:block}
+#cta .qr span{display:block;margin-top:10px;font:700 17px Inter;color:#12306d;letter-spacing:.04em;text-align:center}
+#cta .url{font:700 34px Unbounded,Inter;margin-top:30px}
+#demo{position:absolute;right:30px;top:30px;font:600 13px Inter;color:rgba(255,255,255,.55);letter-spacing:.12em;text-transform:uppercase}
+</style></head><body>
+<div id="stage"><canvas id="c" width="720" height="1280"></canvas><div id="vig"></div>
+<div id="head"></div><div id="cap"></div><div id="brand">Carevigate</div>
+<div id="cta"><img class="logo" src="assets/logo.png"><h1>Carevigate</h1><p id="ctaA"></p><p id="ctaB"></p>
+<div class="qr"><div><img src="assets/qr_web.svg"><span>carevigate.com</span></div><div><img src="assets/qr_ig.svg"><span>@carevigate</span></div></div><div class="url">carevigate.com</div></div>
+<div id="flash"></div></div>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module" src="main.js"></script></body></html>
