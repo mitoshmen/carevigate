@@ -1,0 +1,125 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Carevigate New Year</title>
+<style>
+@font-face{font-family:'Unbounded';font-weight:600;src:url(fonts/unbounded-cyrillic-600-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:'Unbounded';font-weight:600;src:url(fonts/unbounded-latin-600-normal.woff2)}
+@font-face{font-family:'Unbounded';font-weight:700;src:url(fonts/unbounded-cyrillic-700-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:'Unbounded';font-weight:700;src:url(fonts/unbounded-latin-700-normal.woff2)}
+html,body{margin:0;background:#07142e;overflow:hidden}
+#stage{position:relative;width:720px;height:1280px;overflow:hidden;font-family:Inter,'Noto Sans',sans-serif;background:linear-gradient(180deg,#06112b 0%,#0d2557 55%,#1b3f86 100%)}
+#aur{position:absolute;inset:0}
+canvas{position:absolute;inset:0;width:720px;height:1280px;display:block}
+.layer{position:absolute;inset:0;opacity:0}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(2,8,28,.5) 100%)}
+.kick{font:600 16px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#9cc8ff}
+.big{font:700 54px/1.1 Unbounded,Inter,sans-serif;color:#fff;letter-spacing:-.5px;text-shadow:0 4px 30px rgba(120,170,255,.35)}
+#year{position:absolute;left:0;right:0;top:330px;text-align:center;font:700 190px/1 Unbounded,Inter;letter-spacing:-4px;background:linear-gradient(180deg,#fff 20%,#ffd98a 60%,#ff9d5c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 40px rgba(255,190,110,.45))}
+#hT{position:absolute;left:44px;right:44px;top:610px;text-align:center}
+#hT .big{font-size:46px}
+.phone{position:absolute;left:162px;top:170px;width:396px;height:858px;border-radius:46px;background:#0b1226;padding:10px;box-sizing:border-box;box-shadow:0 40px 90px rgba(0,0,0,.5),0 0 0 2px rgba(255,255,255,.08) inset}
+.phone .scr{position:relative;width:376px;height:838px;border-radius:36px;overflow:hidden;background:#fff}
+.phone .scr img{position:absolute;left:0;top:0;width:376px;height:auto;display:block;will-change:transform}
+.chip{position:absolute;padding:12px 20px;border-radius:999px;background:rgba(255,255,255,.95);color:#12306d;font:700 21px Inter,sans-serif;box-shadow:0 14px 40px rgba(0,0,0,.35);white-space:nowrap}
+.head{position:absolute;left:40px;right:40px;top:92px}
+.head .big{font-size:40px;margin-top:12px}
+#cap{position:absolute;left:34px;right:34px;bottom:64px;padding:16px 22px;border-radius:22px;background:rgba(8,20,50,.66);color:#fff;font:600 23px/1.32 Inter,'Noto Sans',sans-serif;text-align:center;opacity:0}
+#brand{position:absolute;left:36px;bottom:22px;font:600 15px Inter;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.65)}
+#oT{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff}
+#oT img.logo{width:150px;height:auto;filter:drop-shadow(0 12px 40px rgba(80,140,255,.55))}
+#oT h1{font:700 52px/1.08 Unbounded,Inter;margin:20px 30px 10px;letter-spacing:-1px}
+#oT p{font:600 25px/1.35 Inter;margin:4px 40px;color:#cfe0ff}
+#oT .qr{margin-top:28px;display:flex;gap:28px;align-items:center}
+#oT .qr div{background:#fff;border-radius:22px;padding:14px}
+#oT .qr img{width:170px;height:170px;display:block}
+#oT .qr span{display:block;margin-top:8px;font:700 16px Inter;color:#12306d;text-align:center}
+#oT .url{font:700 32px Unbounded,Inter;margin-top:26px}
+#demo{position:absolute;left:0;right:0;text-align:center;top:196px;font:600 12px Inter;color:rgba(255,255,255,.6);letter-spacing:.12em;text-transform:uppercase;opacity:0}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+</style></head><body>
+<div id="stage">
+<canvas id="bg" width="720" height="1280"></canvas>
+<div id="L_h" class="layer"><div id="year">2027</div><div id="hT"><div class="kick" id="hK"></div><div class="big" id="hB"></div></div></div>
+<div id="L_f" class="layer"><div class="head"><div class="kick" id="fK"></div><div class="big" id="fB"></div></div>
+ <div class="phone" id="phF" style="top:225px"><div class="scr"><img id="fImg1"><img id="fImg2" style="opacity:0"></div></div>
+ <div class="chip" id="fC1" style="left:24px;top:470px;opacity:0"></div><div class="chip" id="fC2" style="right:20px;top:800px;opacity:0"></div></div>
+<div id="L_r" class="layer"><div class="head"><div class="kick" id="rK"></div><div class="big" id="rB"></div></div>
+ <div class="phone" id="phR" style="top:225px"><div class="scr"><img id="rImg"></div></div>
+ <div class="chip" id="rC1" style="left:24px;top:520px;opacity:0"></div><div class="chip" id="rC2" style="right:20px;top:930px;opacity:0"></div></div>
+<div id="L_o" class="layer"><canvas id="fw" width="720" height="1280"></canvas><div id="oT"><img class="logo" src="assets/logo.png"><h1 id="oH"></h1><p id="oP"></p>
+ <div class="qr"><div><img src="assets/qr_web.svg"><span>carevigate.com</span></div><div><img src="assets/qr_ig.svg"><span>@carevigate</span></div></div><div class="url">carevigate.com</div></div></div>
+<div id="vig"></div><div id="cap"></div><div id="brand">Carevigate</div><div id="demo"></div><div id="flash"></div>
+</div>
+<script>
+const LANG=new URLSearchParams(location.search).get('lang')||'ru';
+const UI={
+ ru:{hK:'Скоро праздник',hB:'А здоровье не ждёт',fK:'Запись к врачу',fB:'Запишитесь заранее',fC1:'ИИ-помощник',fC2:'Клиника рядом',rK:'Внутри клиники',rB:'Прямо к двери кабинета',rC1:'3D-маршрут',rC2:'Без блужданий',demo:'Демо-данные',oH:'С Новым годом!',oP:'Здоровья вам и вашим близким'},
+ kk:{hK:'Мереке таяп қалды',hB:'Ал денсаулық күтпейді',fK:'Дәрігерге жазылу',fB:'Алдын ала жазылыңыз',fC1:'ЖИ-көмекші',fC2:'Жақын клиника',rK:'Клиника ішінде',rB:'Кабинет есігіне дейін',rC1:'3D-бағыт',rC2:'Адаспай',demo:'Демо-деректер',oH:'Жаңа жылыңызбен!',oP:'Денсаулық тілейміз'},
+ en:{hK:'The holidays are near',hB:'Health does not wait',fK:'Book a doctor',fB:'Book ahead of time',fC1:'AI assistant',fC2:'Clinics nearby',rK:'Inside the clinic',rB:'Right to the door',rC1:'3D route',rC2:'No wandering',demo:'Demo data',oH:'Happy New Year!',oP:'Health to you and your loved ones'}
+}[LANG];
+const $=id=>document.getElementById(id);
+$('demo').textContent=UI.demo;
+for(const k of ['hK','hB','fK','fB','fC1','fC2','rK','rB','rC1','rC2','oH','oP'])$(k).textContent=UI[k];
+const MIN={h:4.4,f:6.4,r:7.0,o:6.4},ORDER=['h','f','r','o'];
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>1-Math.pow(1-clamp(x),3),eio=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+let B={},TOTAL=0,TEXT={};
+window.READY=false;
+(async()=>{
+ const V=await (await fetch(`ny/voice-${LANG}.json`)).json();TEXT=await (await fetch(`ny/text-${LANG}.json`)).json();
+ let acc=0;for(const b of ORDER){const d=Math.max(V[b]+.9,MIN[b]);B[b]={s:acc,d};acc+=d}TOTAL=acc+.4;window.TOTAL=TOTAL;window.BEATS=B;
+ const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s});
+ for(const [id,n] of [['fImg1','ai'],['fImg2','clinics'],['rImg','route']]){$(id).src=`shots/${LANG}/${n}.png`}
+ await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));await document.fonts.ready;window.READY=true})();
+// ---------- snow, garland, trees
+const bg=$('bg').getContext('2d'),fw=$('fw').getContext('2d');
+let sd=12345;const rnd=()=>(sd=(sd*1664525+1013904223)>>>0)/4294967296;
+const FL=[...Array(170)].map(()=>({x:rnd()*760-20,y:rnd()*1280,v:28+rnd()*70,r:1+rnd()*3.6,ph:rnd()*6.28,a:.35+rnd()*.6}));
+const LIGHTS=['#ff5c5c','#ffd24a','#5cff9a','#5cc8ff','#ff8ae6'];
+function garland(t){bg.lineWidth=3;bg.strokeStyle='rgba(20,40,30,.9)';
+ const pts=[[-10,24],[180,70],[360,28],[540,72],[730,26]];
+ for(let i=0;i<4;i++){const [x0,y0]=pts[i],[x1,y1]=pts[i+1];bg.beginPath();bg.moveTo(x0,y0);bg.quadraticCurveTo((x0+x1)/2,Math.max(y0,y1)+44,x1,y1);bg.stroke();
+  for(let k=1;k<7;k++){const u=k/7,x=(1-u)*(1-u)*x0+2*(1-u)*u*((x0+x1)/2)+u*u*x1,y=(1-u)*(1-u)*y0+2*(1-u)*u*(Math.max(y0,y1)+44)+u*u*y1;
+   const c=LIGHTS[(i*7+k)%5],br=.55+.45*Math.sin(t*3.2+i*2+k*1.3);const g=bg.createRadialGradient(x,y+8,0,x,y+8,22);g.addColorStop(0,c);g.addColorStop(.25,c);g.addColorStop(1,'rgba(0,0,0,0)');
+   bg.globalAlpha=br*.8;bg.fillStyle=g;bg.beginPath();bg.arc(x,y+8,22,0,6.3);bg.fill();bg.globalAlpha=1;bg.fillStyle=c;bg.beginPath();bg.ellipse(x,y+8,4.5,7,0,0,6.3);bg.fill()}}}
+function tree(x,y,s,sh){bg.fillStyle=sh;for(let k=0;k<4;k++){const w=(120-k*22)*s,h=70*s,yy=y-k*52*s;bg.beginPath();bg.moveTo(x,yy-h);bg.lineTo(x-w/2,yy);bg.lineTo(x+w/2,yy);bg.fill()}bg.fillRect(x-8*s,y,16*s,26*s)}
+function drawBg(t){bg.clearRect(0,0,720,1280);
+ // soft aurora
+ for(const [cx,cy,r,c,f] of [[140,260,420,'80,140,255',.5],[600,700,480,'120,90,255',.37],[360,1100,520,'60,190,255',.29]]){const g=bg.createRadialGradient(cx+Math.sin(t*f)*40,cy+Math.cos(t*f*1.3)*40,0,cx,cy,r);g.addColorStop(0,`rgba(${c},.28)`);g.addColorStop(1,`rgba(${c},0)`);bg.fillStyle=g;bg.fillRect(0,0,720,1280)}
+ // stars
+ sd=777;for(let i=0;i<60;i++){const x=rnd()*720,y=rnd()*700,tw=.4+.6*Math.abs(Math.sin(t*1.5+i));bg.fillStyle=`rgba(255,255,255,${.15+.5*tw*rnd()})`;bg.fillRect(x,y,1.6,1.6)}
+ // far trees + ground
+ tree(90,1230,.9,'rgba(8,30,60,.85)');tree(640,1240,1.1,'rgba(8,30,60,.85)');tree(360,1250,.7,'rgba(10,38,76,.7)');
+ const gg=bg.createLinearGradient(0,1190,0,1280);gg.addColorStop(0,'rgba(210,228,255,.0)');gg.addColorStop(.25,'rgba(215,232,255,.55)');gg.addColorStop(1,'rgba(245,250,255,.95)');bg.fillStyle=gg;bg.beginPath();bg.moveTo(0,1230);bg.quadraticCurveTo(180,1180,360,1226);bg.quadraticCurveTo(540,1270,720,1208);bg.lineTo(720,1280);bg.lineTo(0,1280);bg.fill();
+ garland(t);
+ // snow
+ for(const f of FL){const y=((f.y+t*f.v)%1320)-20,x=f.x+Math.sin(t*.7+f.ph)*22*(f.r/3);bg.globalAlpha=f.a;bg.fillStyle='#fff';bg.beginPath();bg.arc(x,y,f.r,0,6.3);bg.fill()}bg.globalAlpha=1}
+// ---------- fireworks (final beat)
+const SPARK=[...Array(3)].map((_,k)=>({x:[170,560,360][k],y:[330,260,200][k],t0:[.5,1.4,2.3][k],c:[[255,216,120],[120,200,255],[255,140,200]][k]}));
+function drawFw(lt){fw.clearRect(0,0,720,1280);for(const s of SPARK){const tau=lt-s.t0;if(tau<0||tau>2.2)continue;for(let i=0;i<46;i++){const a=i/46*6.283+(i%3)*.1,v=150+(i%5)*40,x=s.x+Math.cos(a)*v*tau*.9,y=s.y+Math.sin(a)*v*tau*.9+90*tau*tau;const al=clamp(1-tau/2.2);fw.fillStyle=`rgba(${s.c},${al})`;fw.beginPath();fw.arc(x,y,2.6*al+.6,0,6.3);fw.fill()}}}
+// ---------- timeline
+const win=(t,s,d,fi=.5,fo=.5)=>clamp((t-s)/fi)*clamp((s+d-t)/fo);
+window.renderAt=function(t){
+ drawBg(t);
+ const h=B.h,f=B.f,r=B.r,o=B.o;
+ // hook
+ {const lt=t-h.s;$('L_h').style.opacity=win(t,h.s,h.d+.0,.01,.5);
+  $('year').style.transform=`translateY(${(1-ease(lt/1.1))*60}px) scale(${.85+.15*ease(lt/1.1)})`;$('year').style.opacity=ease(lt/.9);
+  $('hT').style.opacity=ease((lt-.9)/.7);$('hT').style.transform=`translateY(${(1-ease((lt-.9)/.7))*26}px)`}
+ // features: phone slide, screenshot swap
+ {const lt=t-f.s,k=ease(lt/.8);$('L_f').style.opacity=win(t,f.s,f.d,.4,.5);
+  $('phF').style.transform=`translateY(${(1-k)*140}px) scale(${.96+.04*k})`;
+  const sw=eio((lt-f.d*.48)/.6);$('fImg2').style.opacity=sw;$('fImg1').style.transform=`translateY(${-Math.min(lt,f.d)*6}px)`;$('fImg2').style.transform=`translateY(${-Math.max(0,lt-f.d*.48)*5}px)`;
+  const c1=ease((lt-.9)/.5),c2=ease((lt-f.d*.52)/.5);$('fC1').style.opacity=c1;$('fC1').style.transform=`translateY(${(1-c1)*20}px)`;$('fC2').style.opacity=c2*clamp((f.s+f.d-t)/.5);$('fC2').style.transform=`translateY(${(1-c2)*20}px)`;
+  $('fC1').style.opacity=c1*(1-sw)}
+ // route: slow zoom to the 3D plan
+ {const lt=t-r.s,k=ease(lt/.8);$('L_r').style.opacity=win(t,r.s,r.d,.4,.5);
+  $('phR').style.transform=`translateY(${(1-k)*140}px) scale(${.96+.04*k})`;
+  const z=1+.32*eio((lt-.8)/(r.d-1.6));$('rImg').style.transformOrigin='50% 46%';$('rImg').style.transform=`translateY(${-170*eio((lt-.6)/(r.d-1.4))}px) scale(${z})`;
+  const c1=ease((lt-1.0)/.5),c2=ease((lt-r.d*.55)/.5);$('rC1').style.opacity=c1;$('rC1').style.transform=`translateY(${(1-c1)*20}px)`;$('rC2').style.opacity=c2;$('rC2').style.transform=`translateY(${(1-c2)*20}px)`}
+ // outro
+ {const lt=t-o.s;$('L_o').style.opacity=win(t,o.s,o.d+1,.5,.3);$('oT').style.transform=`scale(${.94+.06*ease(lt/.9)})`;drawFw(lt)}
+ $('demo').style.opacity=Math.max(parseFloat($('L_f').style.opacity||0),parseFloat($('L_r').style.opacity||0))*.9;
+ // captions follow the voice beats
+ let cap='',ca=0;for(const b of ORDER){const B_=B[b];if(t>=B_.s+.3&&t<B_.s+B_.d-.2){cap=TEXT[b];ca=clamp((t-B_.s-.3)/.3)*clamp((B_.s+B_.d-.2-t)/.3)}}
+ const c=$('cap');c.textContent=cap;c.style.opacity=ca;
+ $('flash').style.opacity=Math.max(0,.18*(1-clamp((t-o.s)/.35)))*(t>=o.s?1:0);
+};
+</script></body></html>

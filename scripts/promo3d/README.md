@@ -7,3 +7,7 @@ encoded by `assemble.sh`.
 Needs `npm i three`, Playwright, ffmpeg, `piper-tts`, and the app screenshots in `shots/<lang>/{home,ai,clinics,route}.png`
 (captured with `shots5.cjs` against `scripts/serve-demo.mjs`). Voices: Russian and English Qwen3-TTS 1.7B CustomVoice (Apache-2.0, `voice6.py`), 
 Kazakh k5 Kazakh VoxCPM2 (Apache-2.0, fine-tuned on ISSAI KazakhTTS2, CC BY 4.0; `voice7_kk.py`). The Kazakh Kokoro and Piper voices were tested and rejected: lower ASR accuracy.
+
+## New Year ad (RU / KK)
+See `scripts/promo-ny/`: a 2D HTML scene (`scene_ny.html`, snow, garland, phone mock-up with app screenshots) rendered by `render_ny.cjs`,
+texts in `script_ny.py`, voices from `voice_ny.py` (same Qwen3-TTS RU/EN and k5 Kazakh VoxCPM2 voices as the 3D video), music and effects generated in `audio_ny.py`, encoded by `assemble_ny.sh`.
