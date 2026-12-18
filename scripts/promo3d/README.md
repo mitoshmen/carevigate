@@ -11,3 +11,6 @@ Kazakh k5 Kazakh VoxCPM2 (Apache-2.0, fine-tuned on ISSAI KazakhTTS2, CC BY 4.0;
 ## New Year ad (RU / KK)
 See `scripts/promo-ny/`: a 2D HTML scene (`scene_ny.html`, snow, garland, phone mock-up with app screenshots) rendered by `render_ny.cjs`,
 texts in `script_ny.py`, voices: RU and KK from `voice_ny_piper.py` (the same Piper Dmitri CC0 / ISSAI CC BY 4.0 voices as the posted 24-second ad), EN from `voice_ny.py en` (Qwen3-TTS), music and effects generated in `audio_ny.py`, encoded by `assemble_ny.sh`.
+
+## Explainer ad (RU / KK / EN, ~50-60 s)
+`scripts/promo-explainer/`: light-theme 2D HTML scene (`scene_ex.html`), texts in `script_ex.py`, voices from `voice_ex.py` (Piper for RU and KK, Qwen3-TTS for EN), `audio_ex.py` (music and effects), `assemble_ex.sh`. Render with `render5.cjs`-style script pointing at `ex.html`.
