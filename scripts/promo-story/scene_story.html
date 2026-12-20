@@ -1,0 +1,155 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Carevigate story ad</title>
+<style>
+@font-face{font-family:'Unbounded';font-weight:700;src:url(fonts/unbounded-cyrillic-700-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:'Unbounded';font-weight:700;src:url(fonts/unbounded-latin-700-normal.woff2)}
+html,body{margin:0;background:#0a1230;overflow:hidden}
+#stage{position:relative;width:720px;height:1280px;overflow:hidden;font-family:Inter,'Noto Sans',sans-serif;background:#0a1230;color:#fff}
+#bg{position:absolute;inset:0;width:720px;height:1280px}
+.layer{position:absolute;inset:0;opacity:0}
+/* HUD */
+#hud{position:absolute;left:44px;right:44px;top:64px;opacity:0}
+#clk{display:flex;align-items:center;justify-content:space-between;padding:20px 28px;border-radius:28px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.16)}
+#clk .l{font:700 17px Inter;letter-spacing:.14em;text-transform:uppercase;color:#9fb4e6}
+#clk .t{font:700 70px/1 Unbounded,Inter;letter-spacing:-1px;color:#ff5b5b}
+#flr{margin-top:14px;display:inline-block;padding:9px 20px;border-radius:99px;background:rgba(59,130,246,.22);color:#bcd2ff;font:700 19px Inter}
+.sign{position:absolute;padding:13px 22px;border-radius:14px;background:#f5c518;color:#1a1a1a;font:800 24px Inter;box-shadow:0 14px 30px rgba(0,0,0,.4);white-space:nowrap;opacity:0}
+/* title of step */
+.head{position:absolute;left:44px;right:44px;top:70px;opacity:0}
+.kick{font:700 16px Inter;letter-spacing:.16em;text-transform:uppercase;color:#6ea8ff}
+.title{font:700 42px/1.1 Unbounded,Inter;letter-spacing:-.5px;color:#fff;margin-top:12px}
+/* phone */
+#ph{position:absolute;left:177px;top:236px;width:366px;height:792px;border-radius:50px;background:#05091f;padding:10px;box-sizing:border-box;box-shadow:0 50px 100px rgba(0,0,0,.6),0 0 0 3px rgba(110,168,255,.55);opacity:0}
+#ph .scr{position:relative;width:346px;height:772px;border-radius:40px;overflow:hidden;background:#fff}
+#ph .scr img{position:absolute;left:0;top:0;width:346px;height:auto;display:block;opacity:0}
+#notif{position:absolute;inset:0;background:linear-gradient(180deg,#f3f7ff,#fff);padding:46px 22px;opacity:0;color:#0b2a5b}
+.nc{background:#fff;border-radius:22px;padding:18px 20px;margin-bottom:18px;box-shadow:0 10px 30px rgba(37,99,235,.14);opacity:0}
+.nc .t{font:700 20px Inter;color:#0b2a5b}.nc .s{font:600 16px Inter;color:#5b6f94;margin-top:6px}
+.nc .ok{display:inline-block;padding:4px 12px;border-radius:99px;background:#dff7e8;color:#14803c;font:700 14px Inter;margin-bottom:10px}
+.nc .bt{margin-top:14px;display:inline-block;padding:12px 22px;border-radius:14px;background:#2563eb;color:#fff;font:700 17px Inter}
+.chip{position:absolute;padding:13px 22px;border-radius:999px;background:#fff;color:#0b2a5b;font:700 22px Inter;box-shadow:0 16px 40px rgba(0,0,0,.4);white-space:nowrap;opacity:0}
+#demo{position:absolute;left:0;right:0;top:204px;text-align:center;font:700 12px Inter;color:#7d93c9;letter-spacing:.14em;text-transform:uppercase;opacity:0}
+/* outro */
+#ol{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#ol img.logo{width:150px;height:auto;filter:drop-shadow(0 14px 30px rgba(59,130,246,.6))}
+#ol h1{font:700 48px/1.1 Unbounded,Inter;margin:22px 40px 10px;letter-spacing:-1px;color:#fff}
+#ol p{font:600 26px/1.35 Inter;margin:4px 50px;color:#b9c9f0}
+#ol .qr{margin-top:28px;display:flex;gap:28px}
+#ol .qr div{background:#fff;border-radius:24px;padding:14px;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+#ol .qr img{width:170px;height:170px;display:block}
+#ol .qr span{display:block;margin-top:8px;font:700 16px Inter;color:#0b2a5b;text-align:center}
+#ol .url{font:700 32px Unbounded,Inter;margin-top:26px;color:#6ea8ff}
+#cap{position:absolute;left:34px;right:34px;bottom:70px;padding:18px 24px;border-radius:24px;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.4);color:#0b2a5b;font:600 23px/1.32 Inter,'Noto Sans',sans-serif;text-align:center;opacity:0}
+#prog{position:absolute;left:44px;right:44px;bottom:34px;height:8px;display:flex;gap:8px}
+#prog i{flex:1;border-radius:6px;background:rgba(255,255,255,.18);position:relative;overflow:hidden}#prog i b{position:absolute;inset:0;background:#6ea8ff;transform-origin:0 50%;transform:scaleX(0)}
+body.kk .title,body.kk #ol h1,body.kk #ol .url{font-family:Inter,'Noto Sans',sans-serif;font-weight:800}
+
+.hk{position:absolute;left:0;right:0;text-align:center;opacity:0}
+#hkS{top:230px;font:800 190px/1 Inter,'Noto Sans',sans-serif;color:#ff4d4d;letter-spacing:-6px;text-transform:uppercase;text-shadow:0 0 60px rgba(255,60,60,.7)}
+#hkT{top:470px;padding:0 34px;font:800 62px/1.08 Inter,'Noto Sans',sans-serif;color:#fff;letter-spacing:-1.5px}
+#hkI{top:760px}
+#tm{position:absolute;left:0;right:0;top:360px;text-align:center;opacity:0;transform-origin:50% 0}
+#tm .l{font:700 22px Inter;letter-spacing:.2em;text-transform:uppercase;color:#9fb4e6}
+#tm .v{font:700 104px/1.05 Unbounded,Inter;letter-spacing:-3px;color:#ff5b5b}
+#kt{position:absolute;left:90px;right:90px;top:640px;opacity:0}
+#kt .l{font:700 26px Inter;color:#bcd2ff;text-align:center;margin-bottom:16px}
+#kt .bar{height:26px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}#kt .bar b{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#f5c518,#ff6a3d)}
+.step{position:static;padding:10px 16px;border-radius:99px;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.2);font:700 18px Inter;color:#cfe0ff;white-space:nowrap;opacity:0}
+#steps{position:absolute;left:0;right:0;top:158px;display:flex;justify-content:center;gap:8px}
+.step.on{background:#16a34a;border-color:#4ade80;color:#fff}
+#done{position:absolute;left:0;right:0;top:128px;text-align:center;font:800 76px Inter,'Noto Sans',sans-serif;color:#4ade80;opacity:0;letter-spacing:-2px;text-shadow:0 0 40px rgba(74,222,128,.5);text-transform:uppercase}
+#tap{position:absolute;width:70px;height:70px;border-radius:50%;border:5px solid #fff;opacity:0;pointer-events:none}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+
+.card{position:absolute;left:0;right:0;top:250px;text-align:center;opacity:0}
+.card .num{font:800 300px/1 Inter,'Noto Sans',sans-serif;color:#ff4d4d;letter-spacing:-10px;text-shadow:0 0 70px rgba(255,60,60,.55)}
+.card .tt{font:800 64px/1.08 Inter,'Noto Sans',sans-serif;color:#fff;padding:0 40px;letter-spacing:-1.5px;margin-top:6px}
+.card .ic{margin-top:40px}
+#stamp{position:absolute;left:0;right:0;top:760px;text-align:center;font:800 150px/1 Inter;color:#ff4d4d;opacity:0}
+#list{position:absolute;left:44px;right:44px;top:100px;opacity:0}
+.li{display:flex;align-items:center;gap:18px;padding:18px 24px;margin-bottom:14px;border-radius:22px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.16);font:800 34px Inter,'Noto Sans',sans-serif;color:#fff}
+.li i{font-style:normal;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;background:#ff4d4d}
+.li.ok{background:rgba(22,163,74,.22);border-color:#4ade80}.li.ok i{background:#16a34a}
+.li s{color:#ff9a9a;text-decoration-thickness:4px;font-weight:800}
+.li .fx{color:#4ade80}
+body.kk .card .num,body.kk .card .tt,body.kk .li,body.kk #stamp,body.kk #hkT,body.kk #hkS,body.kk #done,body.kk .title,body.kk #ol h1,body.kk #ol .url,body.kk #tm .v{font-family:Inter,'Noto Sans',sans-serif;font-weight:800}
+
+#hkS{white-space:nowrap}
+.sl{position:absolute;left:44px;right:44px;top:92px;opacity:0}
+.sl .kick{font:700 18px Inter;letter-spacing:.16em;text-transform:uppercase;color:#6ea8ff}
+.sl .big{font:800 54px/1.08 Inter,'Noto Sans',sans-serif;color:#fff;letter-spacing:-1.2px;margin-top:10px}
+.sl .big em{font-style:normal;color:#4ade80}
+#ph .scr img{width:346px}
+.badge{position:absolute;left:50%;padding:16px 28px;border-radius:99px;font:800 28px Inter,'Noto Sans',sans-serif;white-space:nowrap;box-shadow:0 18px 40px rgba(0,0,0,.45);opacity:0}
+body.kk .sl .big,body.kk .badge{font-family:Inter,'Noto Sans',sans-serif}
+</style></head><body>
+<div id="stage"><canvas id="bg" width="720" height="1280"></canvas>
+<div class="hk" id="hkS"></div><div class="hk" id="hkT"></div>
+<div class="sl" id="sA"><div class="kick"></div><div class="big"></div></div>
+<div class="sl" id="sB"><div class="kick"></div><div class="big"></div></div>
+<div class="sl" id="sC"><div class="kick"></div><div class="big"></div></div>
+<div id="ph"><div class="scr"><img id="iA"><img id="iB"><img id="iC"></div></div>
+<div class="badge" id="bd"></div><div id="demo"></div>
+<div class="layer" id="L_o"><div id="ol"><img class="logo" src="assets/logo.png"><h1 id="oH"></h1><p id="oP"></p>
+ <div class="qr"><div><img src="assets/qr_web.svg"><span>carevigate.com</span></div><div><img src="assets/qr_ig.svg"><span>@carevigate</span></div></div><div class="url">carevigate.com</div></div></div>
+<div id="flash"></div><div id="cap"></div><div id="prog"></div></div>
+<script>
+const LANG=new URLSearchParams(location.search).get('lang')||'ru';
+// one different concept per language
+const CFG={
+ ru:{hkS:'НЕ ГУГЛИ!',hkT:'свои симптомы',red:'#ff4d4d',
+  slides:[['ИИ-помощник','Спроси ИИ: к какому <em>врачу</em> идти?','ai'],['Рядом','Клиники, <em>открытые</em> прямо сейчас','clinics'],['Запись','Запись <em>за минуту</em>','booking']],
+  badge:{t:'Тяжело дышать → 103',c:'#ff4d4d',col:'#fff',at:'c'},note:'ИИ не ставит диагноз',oH:'Бесплатный пилот для клиник',oP:'Открывается в браузере · RU · KK · EN',demo:'Демо-данные'},
+ kk:{hkS:'АНАҢ?',hkT:'дәрігерге соңғы рет қашан апардың?',red:'#ff6b8a',
+  slides:[['Жақындарың','Жақындарыңды да <em>жазасың</em>','booking'],['Еске салу','Қабылдау туралы <em>еске салу</em>','visit'],['Қоңыраусыз','Клиника мен уақытты <em>таңдайсың</em>','clinics']],
+  badge:null,note:'',oH:'Клиникаларға — тегін пилот',oP:'Браузерде ашылады · RU · KK · EN',demo:'Демо-деректер'},
+ en:{hkS:'NEW HERE?',hkT:'Need a doctor in Kazakhstan? Don\'t panic!',red:'#facc15',
+  slides:[['English','The app <em>speaks English</em>','home'],['Nearby','Clinics <em>open now</em>, nearest first','clinics'],['Booking','Book in a <em>minute</em>, then follow the 3D route','route']],
+  badge:null,note:'',oH:'Free pilot for clinics',oP:'Opens in your browser · RU · KK · EN',demo:'Demo data'}
+}[LANG];
+const $=id=>document.getElementById(id);if(LANG==='kk')document.body.classList.add('kk');
+$('hkS').textContent=CFG.hkS;$('hkT').textContent=CFG.hkT;$('demo').textContent=CFG.demo;$('oH').textContent=CFG.oH;$('oP').textContent=CFG.oP;$('hkS').style.color=CFG.red;
+// fit the hook word into the screen width
+{const e=$('hkS');e.innerHTML='<span style="display:inline-block">'+CFG.hkS+'</span>';const sp=e.firstChild;let fs=200;e.style.fontSize=fs+'px';while(sp.offsetWidth>650&&fs>60){fs-=6;e.style.fontSize=fs+'px'}}
+['A','B','C'].forEach((k,i)=>{const s=CFG.slides[i];const e=$('s'+k);e.querySelector('.kick').textContent=s[0];e.querySelector('.big').innerHTML=s[1]});
+const ORDER=['k','a','b','c','o'],MIN={k:2.8,a:4.0,b:3.4,c:4.0,o:6.4};
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>1-Math.pow(1-clamp(x),3),eio=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+let B={},TOTAL=0,TEXT={};window.READY=false;
+(async()=>{
+ const V=await (await fetch(`story/voice-${LANG}.json`)).json();TEXT=await (await fetch(`story/text-${LANG}.json`)).json();
+ let acc=0;for(const b of ORDER){const d=Math.max(V[b]+.3,MIN[b]);B[b]={s:acc,d};acc+=d}TOTAL=acc+.3;window.TOTAL=TOTAL;window.BEATS=B;
+ ['A','B','C'].forEach((k,i)=>$('i'+k).src=`shots2/${LANG}/${CFG.slides[i][2]}.png`);
+ const pr=$('prog');for(const b of ORDER){pr.insertAdjacentHTML('beforeend','<i><b></b></i>')}
+ await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));await document.fonts.ready;window.READY=true})();
+const bg=$('bg').getContext('2d');
+let sd=777;const rnd=()=>(sd=(sd*1664525+1013904223)>>>0)/4294967296;
+const DOTS=[...Array(30)].map(()=>({x:rnd()*720,y:rnd()*1280,r:1.5+rnd()*4,v:6+rnd()*14,ph:rnd()*6.28}));
+function hex(c,a){const n=parseInt(c.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
+function drawBg(t){bg.clearRect(0,0,720,1280);
+ const g=bg.createLinearGradient(0,0,0,1280);g.addColorStop(0,'#0c1745');g.addColorStop(1,'#070d26');bg.fillStyle=g;bg.fillRect(0,0,720,1280);
+ for(const [cx,cy,r,a,f] of [[140,260,400,.30,.5],[620,700,420,.22,.37],[300,1120,460,.2,.29]]){const q=bg.createRadialGradient(cx+Math.sin(t*f)*50,cy+Math.cos(t*f*1.2)*40,0,cx,cy,r);q.addColorStop(0,`rgba(59,130,246,${a})`);q.addColorStop(1,'rgba(59,130,246,0)');bg.fillStyle=q;bg.fillRect(0,0,720,1280)}
+ bg.strokeStyle='rgba(120,160,255,.06)';bg.lineWidth=1;for(let x=0;x<720;x+=48){bg.beginPath();bg.moveTo(x,0);bg.lineTo(x,1280);bg.stroke()}for(let y=0;y<1280;y+=48){bg.beginPath();bg.moveTo(0,y);bg.lineTo(720,y);bg.stroke()}
+ if(B.k&&t<B.a.s){const a=.36*(.5+.5*Math.sin(t*11))*clamp((B.a.s-t)/.3);const q=bg.createRadialGradient(360,640,100,360,640,820);q.addColorStop(0,hex(CFG.red,0));q.addColorStop(1,hex(CFG.red,a));bg.fillStyle=q;bg.fillRect(0,0,720,1280)}
+ for(const d of DOTS){bg.fillStyle=`rgba(140,180,255,${.14+.12*Math.sin(t+d.ph)})`;bg.beginPath();bg.arc(d.x+Math.sin(t*.4+d.ph)*14,((d.y-t*d.v)%1300+1300)%1300,d.r,0,6.3);bg.fill()}
+}
+const win=(t,s,d,fi=.45,fo=.45)=>clamp((t-s)/fi)*clamp((s+d-t)/fo);
+window.renderAt=function(t){
+ drawBg(t);const K=B.k,A=B.a,Bb=B.b,C=B.c,O=B.o;
+ {const kt=t-K.s,ka=clamp((K.s+K.d-t)/.2);const sl=ease(kt/.14);const sh=kt<.5?Math.sin(kt*80)*8*(1-kt/.5):0;
+  $('hkS').style.opacity=sl*ka;$('hkS').style.top='330px';$('hkS').style.transform=`translate(${sh}px,${sh*.6}px) scale(${2.2-1.2*sl})`;
+  const a2=ease((kt-.5)/.2);$('hkT').style.opacity=a2*ka;$('hkT').style.top='600px';$('hkT').style.transform=`scale(${.9+.1*a2})`;
+  $('flash').style.opacity=Math.max(.85*clamp(1-kt/.1),.7*clamp(1-(t-A.s)/.1)*(t>=A.s?1:0))}
+ // slides: headline on top, phone with its own screenshot, slow zoom
+ const sl=[[A,'A'],[Bb,'B'],[C,'C']];let pa=0;
+ sl.forEach(([b,k])=>{const a=win(t,b.s,b.d,.35,.3);pa=Math.max(pa,a);const e=$('s'+k);e.style.opacity=a;e.style.transform=`translateY(${(1-ease((t-b.s)/.35))*-24}px)`;
+  const im=$('i'+k);const lt=t-b.s;im.style.opacity=a>0?clamp(a*2):0;const z=eio(lt/b.d);im.style.transformOrigin='50% 30%';im.style.transform=`scale(${1+.1*z}) translateY(${-(k==='A'?0:0)-z*14}px)`});
+ {const ph=$('ph');const pin=ease((t-A.s)/.6);ph.style.opacity=pa>0?1:0;ph.style.top='310px';ph.style.height='740px';ph.style.transformOrigin='50% 0';ph.style.transform=`translateY(${(1-pin)*120}px) scale(.9)`;
+  const dm=$('demo');dm.style.top='1040px';dm.style.opacity=pa*.9;
+  // optional badge (RU: emergency note) + note
+  const bd=$('bd');if(CFG.badge){bd.textContent=CFG.badge.t;bd.style.background=CFG.badge.c;bd.style.color=CFG.badge.col;const x=ease((t-C.s-1.3)/.3)*clamp((C.s+C.d-t)/.3);bd.style.opacity=x;bd.style.top='1000px';bd.style.transform=`translateX(-50%) scale(${.85+.15*x})`}else bd.style.opacity=0;
+  if(CFG.note){const x=ease((t-A.s-.6)/.3)*clamp((A.s+A.d-t)/.3);dm.textContent=CFG.note;dm.style.opacity=x*.95}else dm.textContent=CFG.demo}
+ {const lt=t-O.s;$('L_o').style.opacity=win(t,O.s,O.d+1,.5,.3);$('ol').style.transform=`scale(${.95+.05*ease(lt/.8)})`}
+ let cap='',ca=0;for(const b of ORDER){const e=B[b];if(t>=e.s+.1&&t<e.s+e.d-.1){cap=TEXT[b];ca=clamp((t-e.s-.1)/.25)*clamp((e.s+e.d-.1-t)/.25)}}
+ const c=$('cap');c.textContent=cap;c.style.opacity=ca;
+ const bars=document.querySelectorAll('#prog i b');ORDER.forEach((b,i)=>{if(bars[i])bars[i].style.transform=`scaleX(${clamp((t-B[b].s)/B[b].d)})`});
+};
+</script></body></html>
