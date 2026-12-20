@@ -42,8 +42,14 @@ html,body{margin:0;background:#0a1230;overflow:hidden}
 #prog{position:absolute;left:44px;right:44px;bottom:34px;height:8px;display:flex;gap:8px}
 #prog i{flex:1;border-radius:6px;background:rgba(255,255,255,.18);position:relative;overflow:hidden}#prog i b{position:absolute;inset:0;background:#6ea8ff;transform-origin:0 50%;transform:scaleX(0)}
 body.kk .title,body.kk #ol h1,body.kk #ol .url{font-family:Inter,'Noto Sans',sans-serif;font-weight:800}
+.hk{position:absolute;left:0;right:0;text-align:center;opacity:0}
+#hk1{top:340px;padding:0 24px;font:800 70px/1.05 Inter,'Noto Sans',sans-serif;color:#fff;letter-spacing:-2px;text-transform:uppercase}
+#hk2{top:520px;padding:0 24px;font:800 76px/1.06 Inter,'Noto Sans',sans-serif;color:#ff5b5b;letter-spacing:-2px;text-transform:uppercase}
+#hk3{top:860px}#hk3 span{display:inline-block;padding:18px 34px;border-radius:99px;background:#f5c518;color:#1a1a1a;font:800 36px Inter,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+#hkc{top:120px;font:700 150px/1 Unbounded,Inter;color:#ff5b5b;letter-spacing:-4px;text-shadow:0 0 50px rgba(255,91,91,.6)}
 </style></head><body>
 <div id="stage"><canvas id="bg" width="720" height="1280"></canvas>
+<div class="hk" id="hkc">10:29</div><div class="hk" id="hk1"></div><div class="hk" id="hk2"></div><div class="hk" id="hk3"><span id="hk3s"></span></div>
 <div id="hud"><div id="clk"><div class="l" id="clL"></div><div class="t" id="clT">10:23</div></div><div id="flr"></div></div>
 <div class="sign" id="sg1"></div><div class="sign" id="sg2"></div><div class="sign" id="sg3"></div>
 <div class="head" id="hd"><div class="kick" id="hdK"></div><div class="title" id="hdT"></div></div>
@@ -59,31 +65,32 @@ body.kk .title,body.kk #ol h1,body.kk #ol .url{font-family:Inter,'Noto Sans',san
 <script>
 const LANG=new URLSearchParams(location.search).get('lang')||'ru';
 const UI={
- ru:{clL:'Приём в 10:30',flr:'2 этаж · клиника',sg:['→ 203–215','← Регистратура','↑ 3 этаж'],ent:'Вход',lift:'Лифт',q:['?','201?','??','?!'],
+ ru:{hk1:'Опаздываете?',hk2:'Кабинет не найти?',hk3:'Смотрите до конца ↓',clL:'Приём в 10:30',flr:'2 этаж · клиника',sg:['→ 203–215','← Регистратура','↑ 3 этаж'],ent:'Вход',lift:'Лифт',q:['?','201?','??','?!'],
   sK:'Решение',sT:'3D-маршрут до двери',c11:'Вход → кабинет 201',c12:'Лифт, без лестниц',c13:'3D · 2D',
   fK:'Запись',fT:'За минуту, без звонков',c21:'Запись за минуту',c22:'Напоминание',c23:'Без звонков',
   n1ok:'Подтверждено',n1t:'Demo Dental · 10:30',n1s:'Клиника подтвердила запись',n2t:'Напоминание',n2s:'Приём завтра в 10:30',n3t:'Опаздываете?',n3s:'Дайте знать клинике',n3b:'Я опаздываю',
   oH:'Бесплатный пилот для клиник',oP:'Открывается в браузере · RU · KK · EN',demo:'Демо-данные'},
- kk:{clL:'Қабылдау 10:30-да',flr:'2-қабат · клиника',sg:['→ 203–215','← Тіркеу','↑ 3-қабат'],ent:'Кіреберіс',lift:'Лифт',q:['?','201?','??','?!'],
+ kk:{hk1:'Кешігесіз бе?',hk2:'Кабинет табылмай ма?',hk3:'Соңына дейін қараңыз ↓',clL:'Қабылдау 10:30-да',flr:'2-қабат · клиника',sg:['→ 203–215','← Тіркеу','↑ 3-қабат'],ent:'Кіреберіс',lift:'Лифт',q:['?','201?','??','?!'],
   sK:'Шешім',sT:'Есікке дейін 3D-бағыт',c11:'Кіреберіс → 201-кабинет',c12:'Лифт, баспалдақсыз',c13:'3D · 2D',
   fK:'Жазылу',fT:'Бір минутта, қоңыраусыз',c21:'Бір минутта жазылу',c22:'Ескертпе',c23:'Қоңыраусыз',
   n1ok:'Расталды',n1t:'Demo Dental · 10:30',n1s:'Клиника жазылуды растады',n2t:'Ескертпе',n2s:'Қабылдау ертең 10:30-да',n3t:'Кешігіп барасыз ба?',n3s:'Клиникаға хабарлаңыз',n3b:'Кешігемін',
   oH:'Клиникаларға — тегін пилот',oP:'Браузерде ашылады · RU · KK · EN',demo:'Демо-деректер'},
- en:{clL:'Appointment 10:30',flr:'Floor 2 · clinic',sg:['→ 203–215','← Front desk','↑ Floor 3'],ent:'Entrance',lift:'Lift',q:['?','201?','??','?!'],
+ en:{hk1:'Running late?',hk2:'Can not find the room?',hk3:'Watch till the end ↓',clL:'Appointment 10:30',flr:'Floor 2 · clinic',sg:['→ 203–215','← Front desk','↑ Floor 3'],ent:'Entrance',lift:'Lift',q:['?','201?','??','?!'],
   sK:'The fix',sT:'3D route to the door',c11:'Entrance → room 201',c12:'By lift, no stairs',c13:'3D · 2D',
   fK:'Booking',fT:'A minute, no calls',c21:'Book in a minute',c22:'Reminder',c23:'No phone calls',
   n1ok:'Confirmed',n1t:'Demo Dental · 10:30',n1s:'The clinic confirmed your visit',n2t:'Reminder',n2s:'Visit tomorrow at 10:30',n3t:'Running late?',n3s:'Let the clinic know',n3b:"I'm running late",
   oH:'Free pilot for clinics',oP:'Opens in your browser · RU · KK · EN',demo:'Demo data'}
 }[LANG];
 const $=id=>document.getElementById(id);if(LANG==='kk')document.body.classList.add('kk');
+$('hk1').textContent=UI.hk1;$('hk2').textContent=UI.hk2;$('hk3s').textContent=UI.hk3;
 for(const k of ['clL','n1ok','n1t','n1s','n2t','n2s','n3t','n3s','n3b','oH','oP','demo'])$(k).textContent=UI[k];$('flr').textContent=UI.flr;
 UI.sg.forEach((s,i)=>$('sg'+(i+1)).textContent=s);
-const ORDER=['h','p','s','f','o'],MIN={h:7.4,p:4.4,s:6.0,f:5.0,o:7.0};
+const ORDER=['k','h','p','s','f','o'],MIN={k:3.2,h:5.6,p:3.2,s:5.2,f:4.4,o:6.6};
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>1-Math.pow(1-clamp(x),3),eio=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
 let B={},TOTAL=0,TEXT={};window.READY=false;
 (async()=>{
  const V=await (await fetch(`lost/voice-${LANG}.json`)).json();TEXT=await (await fetch(`lost/text-${LANG}.json`)).json();
- let acc=0;for(const b of ORDER){const d=Math.max(V[b]+.9,MIN[b]);B[b]={s:acc,d};acc+=d}TOTAL=acc+.3;window.TOTAL=TOTAL;window.BEATS=B;
+ let acc=0;for(const b of ORDER){const d=Math.max(V[b]+.3,MIN[b]);B[b]={s:acc,d};acc+=d}TOTAL=acc+.3;window.TOTAL=TOTAL;window.BEATS=B;
  $('iBook').src=`shots/${LANG}/lbook.png`;$('iRoute').src=`shots/${LANG}/lroute.png`;
  const pr=$('prog');for(const b of ORDER){pr.insertAdjacentHTML('beforeend','<i><b></b></i>')}
  await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));await document.fonts.ready;window.READY=true})();
@@ -97,10 +104,11 @@ const PATH=[[300,525],[300,447],[185,447],[185,330],[185,190],[95,190],[95,158],
 const SEG=[];let PL=0;for(let i=1;i<PATH.length;i++){const l=Math.hypot(PATH[i][0]-PATH[i-1][0],PATH[i][1]-PATH[i-1][1]);SEG.push(l);PL+=l}
 function at(f){let d=clamp(f)*PL,i=0;while(i<SEG.length-1&&d>SEG[i]){d-=SEG[i];i++}const a=PATH[i],b=PATH[i+1],k=SEG[i]?d/SEG[i]:0;return{x:a[0]+(b[0]-a[0])*k,y:a[1]+(b[1]-a[1])*k,dx:b[0]-a[0],dy:b[1]-a[1],i}}
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
-function drawBg(t){bg.clearRect(0,0,720,1280);
+function drawBg(t){bg.clearRect(0,0,720,1280);window.__hk=B.k&&t<B.k.d;
  const g=bg.createLinearGradient(0,0,0,1280);g.addColorStop(0,'#0c1745');g.addColorStop(1,'#070d26');bg.fillStyle=g;bg.fillRect(0,0,720,1280);
  for(const [cx,cy,r,a,f] of [[140,260,400,.30,.5],[620,700,420,.22,.37],[300,1120,460,.2,.29]]){const q=bg.createRadialGradient(cx+Math.sin(t*f)*50,cy+Math.cos(t*f*1.2)*40,0,cx,cy,r);q.addColorStop(0,`rgba(59,130,246,${a})`);q.addColorStop(1,'rgba(59,130,246,0)');bg.fillStyle=q;bg.fillRect(0,0,720,1280)}
  bg.strokeStyle='rgba(120,160,255,.06)';bg.lineWidth=1;for(let x=0;x<720;x+=48){bg.beginPath();bg.moveTo(x,0);bg.lineTo(x,1280);bg.stroke()}for(let y=0;y<1280;y+=48){bg.beginPath();bg.moveTo(0,y);bg.lineTo(720,y);bg.stroke()}
+ if(B.k&&t<B.h.s){const a=.30*(.5+.5*Math.sin(t*9))*clamp((B.h.s-t)/.4);const q=bg.createRadialGradient(360,640,120,360,640,820);q.addColorStop(0,'rgba(255,60,60,0)');q.addColorStop(1,`rgba(255,60,60,${a})`);bg.fillStyle=q;bg.fillRect(0,0,720,1280)}
  for(const d of DOTS){bg.fillStyle=`rgba(140,180,255,${.14+.12*Math.sin(t+d.ph)})`;bg.beginPath();bg.arc(d.x+Math.sin(t*.4+d.ph)*14,((d.y-t*d.v)%1300+1300)%1300,d.r,0,6.3);bg.fill()}}
 function drawMap(t,alpha,walk,showBub){
  if(alpha<=0)return;bg.save();bg.globalAlpha=alpha;bg.translate(MX,MY);
@@ -122,13 +130,17 @@ function drawMap(t,alpha,walk,showBub){
  bg.restore()}
 const win=(t,s,d,fi=.45,fo=.45)=>clamp((t-s)/fi)*clamp((s+d-t)/fo);
 window.renderAt=function(t){
- drawBg(t);const h=B.h,p=B.p,s=B.s,f=B.f,o=B.o;
+ drawBg(t);const k0=B.k,h=B.h,p=B.p,s=B.s,f=B.f,o=B.o;
  // lost walk across h+p
- const w0=h.s+.7,w1=p.s+p.d-.3,prog=clamp((t-w0)/(w1-w0));
- const mapA=t<s.s?clamp((t-h.s)/.5):clamp(1-(t-s.s)/.6)*.0;
- drawMap(t,mapA*(t<s.s-.0?1:0),t<s.s?prog:null,true);
+ const w0=h.s+.4,w1=p.s+p.d-.3,prog=clamp((t-w0)/(w1-w0));
+ const mapA=(t>=h.s-.05&&t<s.s)?clamp((t-h.s)/.5):0;
+ drawMap(t,mapA,t<s.s?prog:null,true);
+ // hook (first seconds): punchy text, big clock, red pulse
+ {const kt=t-k0.s,ka=clamp((k0.s+k0.d-t)/.35);const pop=(id,d)=>{const e=$(id),x=ease((kt-d)/.28);const o=x*ka;e.style.opacity=o;e.style.transform=`scale(${.7+.3*x+(kt>d&&kt<d+.35?.06*Math.sin((kt-d)*30):0)})`};
+  pop('hkc',.0);pop('hk1',.15);pop('hk2',Math.min(1.5,k0.d*.42));pop('hk3',Math.min(2.7,k0.d*.75));
+  $('hkc').style.transform+=` translateX(${Math.sin(t*38)*3}px)`}
  // HUD (clock)
- const hudA=win(t,h.s,p.s+p.d-h.s,.4,.35);$('hud').style.opacity=hudA;$('hud').style.transform=`translateY(${(1-hudA)*-16}px)`;
+ const hudA=win(t,h.s,p.s+p.d-h.s,.35,.35);$('hud').style.opacity=hudA;$('hud').style.transform=`translateY(${(1-hudA)*-16}px)`;
  {const mins=23+6.8*prog;const mm=Math.floor(mins);$('clT').textContent='10:'+String(mm).padStart(2,'0');$('clT').style.transform=`scale(${1+.04*Math.sin(t*6)*prog})`}
  // signs in p
  [['sg1',.2,60,262],['sg2',1.2,380,270],['sg3',2.2,190,996]].forEach(([id,d,x,y],i)=>{const e=$(id);const k=ease((t-p.s-d)/.35)*clamp((p.s+p.d-.1-t)/.3);e.style.opacity=k*(t<s.s?1:0);e.style.left=x+'px';e.style.top=y+'px';e.style.transform=`translateY(${(1-k)*26}px) rotate(${(i-1)*3}deg) scale(${.9+.1*k})`});
@@ -150,7 +162,7 @@ window.renderAt=function(t){
  // outro
  {const lt=t-o.s;$('L_o').style.opacity=win(t,o.s,o.d+1,.5,.3);$('ol').style.transform=`scale(${.95+.05*ease(lt/.8)})`}
  // caption + progress
- let cap='',ca=0;for(const b of ORDER){const e=B[b];if(t>=e.s+.3&&t<e.s+e.d-.2){cap=TEXT[b];ca=clamp((t-e.s-.3)/.3)*clamp((e.s+e.d-.2-t)/.3)}}
+ let cap='',ca=0;for(const b of ORDER){const e=B[b];if(t>=e.s+.1&&t<e.s+e.d-.1){cap=TEXT[b];ca=clamp((t-e.s-.1)/.25)*clamp((e.s+e.d-.1-t)/.25)}}
  const c=$('cap');c.textContent=cap;c.style.opacity=ca;
  const bars=document.querySelectorAll('#prog i b');ORDER.forEach((b,i)=>{if(bars[i])bars[i].style.transform=`scaleX(${clamp((t-B[b].s)/B[b].d)})`});
 };

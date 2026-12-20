@@ -22,7 +22,7 @@ else:
     torch.set_num_threads(4)
     from qwen_tts import Qwen3TTSModel
     m=Qwen3TTSModel.from_pretrained("qwen17",device_map="cpu",dtype=torch.float32)
-    ins="Lively, friendly, slightly playful voice of a short social-media ad. Natural pace, a light smile."
+    ins="Energetic, confident, upbeat voice of a punchy social-media ad. Fast natural pace, no long pauses, clear and friendly."
     for k in BEATS:
         t0=time.time();w,sr=m.generate_custom_voice(text=spoken(TEXT[lang][k]),language="English",speaker="Ryan",instruct=ins);x=np.asarray(w[0],dtype="float32")
         idx=np.where(np.abs(x)>0.012)[0]

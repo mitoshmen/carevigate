@@ -1,10 +1,10 @@
 # usage: python audio_lost.py lang   (run in the folder with vo-<lang>/ and voice-<lang>.json) -> mix-lost-<lang>.wav
 import sys,json,wave,numpy as np
 lang=sys.argv[1];SR=44100
-V=json.load(open(f'voice-{lang}.json'));ORDER=['h','p','s','f','o'];MIN={'h':7.4,'p':4.4,'s':6.0,'f':5.0,'o':7.0}
+V=json.load(open(f'voice-{lang}.json'));ORDER=['k','h','p','s','f','o'];MIN={'k':3.2,'h':5.6,'p':3.2,'s':5.2,'f':4.4,'o':6.6}
 B={};acc=0
 for b in ORDER:
-    d=max(V[b]+.9,MIN[b]);B[b]=(acc,d);acc+=d
+    d=max(V[b]+.3,MIN[b]);B[b]=(acc,d);acc+=d
 T=acc+.3;n=int(SR*(T+.2));rng=np.random.default_rng(5);t=np.arange(n)/SR
 def rd(p):
     with wave.open(p) as w:
@@ -12,7 +12,7 @@ def rd(p):
     return x if sr==SR else np.interp(np.arange(int(len(x)*SR/sr))*sr/SR,np.arange(len(x)),x)
 vo=np.zeros(n)
 for b in ORDER:
-    x=rd(f'vo-{lang}/{b}.wav');s=int((B[b][0]+.4)*SR);fade=int(.02*SR);x[:fade]*=np.linspace(0,1,fade);x[-fade:]*=np.linspace(1,0,fade);vo[s:s+len(x)]+=x[:n-s]
+    x=rd(f'vo-{lang}/{b}.wav');s=int((B[b][0]+.1)*SR);fade=int(.02*SR);x[:fade]*=np.linspace(0,1,fade);x[-fade:]*=np.linspace(1,0,fade);vo[s:s+len(x)]+=x[:n-s]
 mu=np.zeros(n)
 def note(m):return 440*2**((m-69)/12)
 def add(s,x):
@@ -48,7 +48,7 @@ for k in range(int(T/beat)):
     tm=k*beat
     if tm>=sol:kick(tm,.14 if k%2==0 else .08)
 # clock tick-tock during h and p
-end_lost=B['p'][0]+B['p'][1]-.3;k=0;tm=B['h'][0]+.7
+end_lost=B['p'][0]+B['p'][1]-.3;k=0;tm=B['h'][0]+.4
 while tm<end_lost:
     s=int(tm*SR);L=int(.035*SR);x=np.diff(rng.standard_normal(L),prepend=0)*np.exp(-np.arange(L)/SR*160)
     pr=(tm-B['h'][0])/(end_lost-B['h'][0]);g=.11+.18*pr
@@ -59,7 +59,13 @@ def ding(tm,f=1568,g=.12):
     s=int(tm*SR);L=int(1.4*SR);tt=np.arange(L)/SR;add(s,(np.sin(2*np.pi*f*tt)+.4*np.sin(2*np.pi*f*2.0*tt))*np.exp(-tt*3.5)*g)
 def pop(tm,f=1318,g=.10):
     s=int(tm*SR);L=int(.45*SR);tt=np.arange(L)/SR;add(s,(np.sin(2*np.pi*f*tt)+.3*np.sin(2*np.pi*f*3*tt))*np.exp(-tt*9)*g)
-whoosh(.05,1.0,.12)
+def beep(tm,f=1046,g=.13,L0=.11):
+    s=int(tm*SR);L=int(L0*SR);tt=np.arange(L)/SR;e=np.minimum(1,tt*400)*np.minimum(1,(L0-tt)*400);add(s,np.sign(np.sin(2*np.pi*f*tt))*e*g*.5)
+def riser(tm,dur,g=.10):
+    s=int(tm*SR);L=int(dur*SR);tt=np.arange(L)/SR;f=300+1600*(tt/dur)**2;add(s,np.sin(2*np.pi*np.cumsum(f)/SR)*(tt/dur)*g)
+beep(.02);beep(.2);beep(.38,1318);riser(.5,B['k'][1]-.5)   # alarm + riser: stops the scroll
+kick(B['h'][0]-.02,.22);whoosh(B['h'][0]-.1,.5,.22)
+whoosh(.05,.6,.10)
 for k in ['p','s','f','o']:whoosh(B[k][0]+.05,.6,.2)
 ding(B['s'][0]+.15,1568,.14);ding(B['s'][0]+.55,2093,.10)   # elevator ding: the fix
 f0=B['f'][0]+B['f'][1]*.42
