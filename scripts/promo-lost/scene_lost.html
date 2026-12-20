@@ -1,0 +1,157 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Carevigate: lost in the clinic</title>
+<style>
+@font-face{font-family:'Unbounded';font-weight:700;src:url(fonts/unbounded-cyrillic-700-normal.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:'Unbounded';font-weight:700;src:url(fonts/unbounded-latin-700-normal.woff2)}
+html,body{margin:0;background:#0a1230;overflow:hidden}
+#stage{position:relative;width:720px;height:1280px;overflow:hidden;font-family:Inter,'Noto Sans',sans-serif;background:#0a1230;color:#fff}
+#bg{position:absolute;inset:0;width:720px;height:1280px}
+.layer{position:absolute;inset:0;opacity:0}
+/* HUD */
+#hud{position:absolute;left:44px;right:44px;top:64px;opacity:0}
+#clk{display:flex;align-items:center;justify-content:space-between;padding:20px 28px;border-radius:28px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.16)}
+#clk .l{font:700 17px Inter;letter-spacing:.14em;text-transform:uppercase;color:#9fb4e6}
+#clk .t{font:700 70px/1 Unbounded,Inter;letter-spacing:-1px;color:#ff5b5b}
+#flr{margin-top:14px;display:inline-block;padding:9px 20px;border-radius:99px;background:rgba(59,130,246,.22);color:#bcd2ff;font:700 19px Inter}
+.sign{position:absolute;padding:13px 22px;border-radius:14px;background:#f5c518;color:#1a1a1a;font:800 24px Inter;box-shadow:0 14px 30px rgba(0,0,0,.4);white-space:nowrap;opacity:0}
+/* title of step */
+.head{position:absolute;left:44px;right:44px;top:70px;opacity:0}
+.kick{font:700 16px Inter;letter-spacing:.16em;text-transform:uppercase;color:#6ea8ff}
+.title{font:700 42px/1.1 Unbounded,Inter;letter-spacing:-.5px;color:#fff;margin-top:12px}
+/* phone */
+#ph{position:absolute;left:177px;top:236px;width:366px;height:792px;border-radius:50px;background:#05091f;padding:10px;box-sizing:border-box;box-shadow:0 50px 100px rgba(0,0,0,.6),0 0 0 3px rgba(110,168,255,.55);opacity:0}
+#ph .scr{position:relative;width:346px;height:772px;border-radius:40px;overflow:hidden;background:#fff}
+#ph .scr img{position:absolute;left:0;top:0;width:346px;height:auto;display:block;opacity:0}
+#notif{position:absolute;inset:0;background:linear-gradient(180deg,#f3f7ff,#fff);padding:46px 22px;opacity:0;color:#0b2a5b}
+.nc{background:#fff;border-radius:22px;padding:18px 20px;margin-bottom:18px;box-shadow:0 10px 30px rgba(37,99,235,.14);opacity:0}
+.nc .t{font:700 20px Inter;color:#0b2a5b}.nc .s{font:600 16px Inter;color:#5b6f94;margin-top:6px}
+.nc .ok{display:inline-block;padding:4px 12px;border-radius:99px;background:#dff7e8;color:#14803c;font:700 14px Inter;margin-bottom:10px}
+.nc .bt{margin-top:14px;display:inline-block;padding:12px 22px;border-radius:14px;background:#2563eb;color:#fff;font:700 17px Inter}
+.chip{position:absolute;padding:13px 22px;border-radius:999px;background:#fff;color:#0b2a5b;font:700 22px Inter;box-shadow:0 16px 40px rgba(0,0,0,.4);white-space:nowrap;opacity:0}
+#demo{position:absolute;left:0;right:0;top:204px;text-align:center;font:700 12px Inter;color:#7d93c9;letter-spacing:.14em;text-transform:uppercase;opacity:0}
+/* outro */
+#ol{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#ol img.logo{width:150px;height:auto;filter:drop-shadow(0 14px 30px rgba(59,130,246,.6))}
+#ol h1{font:700 48px/1.1 Unbounded,Inter;margin:22px 40px 10px;letter-spacing:-1px;color:#fff}
+#ol p{font:600 26px/1.35 Inter;margin:4px 50px;color:#b9c9f0}
+#ol .qr{margin-top:28px;display:flex;gap:28px}
+#ol .qr div{background:#fff;border-radius:24px;padding:14px;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+#ol .qr img{width:170px;height:170px;display:block}
+#ol .qr span{display:block;margin-top:8px;font:700 16px Inter;color:#0b2a5b;text-align:center}
+#ol .url{font:700 32px Unbounded,Inter;margin-top:26px;color:#6ea8ff}
+#cap{position:absolute;left:34px;right:34px;bottom:70px;padding:18px 24px;border-radius:24px;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.4);color:#0b2a5b;font:600 23px/1.32 Inter,'Noto Sans',sans-serif;text-align:center;opacity:0}
+#prog{position:absolute;left:44px;right:44px;bottom:34px;height:8px;display:flex;gap:8px}
+#prog i{flex:1;border-radius:6px;background:rgba(255,255,255,.18);position:relative;overflow:hidden}#prog i b{position:absolute;inset:0;background:#6ea8ff;transform-origin:0 50%;transform:scaleX(0)}
+body.kk .title,body.kk #ol h1,body.kk #ol .url{font-family:Inter,'Noto Sans',sans-serif;font-weight:800}
+</style></head><body>
+<div id="stage"><canvas id="bg" width="720" height="1280"></canvas>
+<div id="hud"><div id="clk"><div class="l" id="clL"></div><div class="t" id="clT">10:23</div></div><div id="flr"></div></div>
+<div class="sign" id="sg1"></div><div class="sign" id="sg2"></div><div class="sign" id="sg3"></div>
+<div class="head" id="hd"><div class="kick" id="hdK"></div><div class="title" id="hdT"></div></div>
+<div id="ph"><div class="scr"><img id="iBook"><img id="iRoute">
+ <div id="notif"><div class="nc" id="n1"><span class="ok" id="n1ok"></span><div class="t" id="n1t"></div><div class="s" id="n1s"></div></div>
+ <div class="nc" id="n2"><div class="t" id="n2t"></div><div class="s" id="n2s"></div></div>
+ <div class="nc" id="n3"><div class="t" id="n3t"></div><div class="s" id="n3s"></div><span class="bt" id="n3b"></span></div></div></div></div>
+<div class="chip" id="c1" style="left:20px;top:520px"></div><div class="chip" id="c2" style="right:18px;top:760px"></div><div class="chip" id="c3" style="left:34px;top:900px"></div>
+<div id="demo"></div>
+<div class="layer" id="L_o"><div id="ol"><img class="logo" src="assets/logo.png"><h1 id="oH"></h1><p id="oP"></p>
+ <div class="qr"><div><img src="assets/qr_web.svg"><span>carevigate.com</span></div><div><img src="assets/qr_ig.svg"><span>@carevigate</span></div></div><div class="url">carevigate.com</div></div></div>
+<div id="cap"></div><div id="prog"></div></div>
+<script>
+const LANG=new URLSearchParams(location.search).get('lang')||'ru';
+const UI={
+ ru:{clL:'Приём в 10:30',flr:'2 этаж · клиника',sg:['→ 203–215','← Регистратура','↑ 3 этаж'],ent:'Вход',lift:'Лифт',q:['?','201?','??','?!'],
+  sK:'Решение',sT:'3D-маршрут до двери',c11:'Вход → кабинет 201',c12:'Лифт, без лестниц',c13:'3D · 2D',
+  fK:'Запись',fT:'За минуту, без звонков',c21:'Запись за минуту',c22:'Напоминание',c23:'Без звонков',
+  n1ok:'Подтверждено',n1t:'Demo Dental · 10:30',n1s:'Клиника подтвердила запись',n2t:'Напоминание',n2s:'Приём завтра в 10:30',n3t:'Опаздываете?',n3s:'Дайте знать клинике',n3b:'Я опаздываю',
+  oH:'Бесплатный пилот для клиник',oP:'Открывается в браузере · RU · KK · EN',demo:'Демо-данные'},
+ kk:{clL:'Қабылдау 10:30-да',flr:'2-қабат · клиника',sg:['→ 203–215','← Тіркеу','↑ 3-қабат'],ent:'Кіреберіс',lift:'Лифт',q:['?','201?','??','?!'],
+  sK:'Шешім',sT:'Есікке дейін 3D-бағыт',c11:'Кіреберіс → 201-кабинет',c12:'Лифт, баспалдақсыз',c13:'3D · 2D',
+  fK:'Жазылу',fT:'Бір минутта, қоңыраусыз',c21:'Бір минутта жазылу',c22:'Ескертпе',c23:'Қоңыраусыз',
+  n1ok:'Расталды',n1t:'Demo Dental · 10:30',n1s:'Клиника жазылуды растады',n2t:'Ескертпе',n2s:'Қабылдау ертең 10:30-да',n3t:'Кешігіп барасыз ба?',n3s:'Клиникаға хабарлаңыз',n3b:'Кешігемін',
+  oH:'Клиникаларға — тегін пилот',oP:'Браузерде ашылады · RU · KK · EN',demo:'Демо-деректер'},
+ en:{clL:'Appointment 10:30',flr:'Floor 2 · clinic',sg:['→ 203–215','← Front desk','↑ Floor 3'],ent:'Entrance',lift:'Lift',q:['?','201?','??','?!'],
+  sK:'The fix',sT:'3D route to the door',c11:'Entrance → room 201',c12:'By lift, no stairs',c13:'3D · 2D',
+  fK:'Booking',fT:'A minute, no calls',c21:'Book in a minute',c22:'Reminder',c23:'No phone calls',
+  n1ok:'Confirmed',n1t:'Demo Dental · 10:30',n1s:'The clinic confirmed your visit',n2t:'Reminder',n2s:'Visit tomorrow at 10:30',n3t:'Running late?',n3s:'Let the clinic know',n3b:"I'm running late",
+  oH:'Free pilot for clinics',oP:'Opens in your browser · RU · KK · EN',demo:'Demo data'}
+}[LANG];
+const $=id=>document.getElementById(id);if(LANG==='kk')document.body.classList.add('kk');
+for(const k of ['clL','n1ok','n1t','n1s','n2t','n2s','n3t','n3s','n3b','oH','oP','demo'])$(k).textContent=UI[k];$('flr').textContent=UI.flr;
+UI.sg.forEach((s,i)=>$('sg'+(i+1)).textContent=s);
+const ORDER=['h','p','s','f','o'],MIN={h:7.4,p:4.4,s:6.0,f:5.0,o:7.0};
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>1-Math.pow(1-clamp(x),3),eio=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+let B={},TOTAL=0,TEXT={};window.READY=false;
+(async()=>{
+ const V=await (await fetch(`lost/voice-${LANG}.json`)).json();TEXT=await (await fetch(`lost/text-${LANG}.json`)).json();
+ let acc=0;for(const b of ORDER){const d=Math.max(V[b]+.9,MIN[b]);B[b]={s:acc,d};acc+=d}TOTAL=acc+.3;window.TOTAL=TOTAL;window.BEATS=B;
+ $('iBook').src=`shots/${LANG}/lbook.png`;$('iRoute').src=`shots/${LANG}/lroute.png`;
+ const pr=$('prog');for(const b of ORDER){pr.insertAdjacentHTML('beforeend','<i><b></b></i>')}
+ await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));await document.fonts.ready;window.READY=true})();
+const bg=$('bg').getContext('2d');
+let sd=777;const rnd=()=>(sd=(sd*1664525+1013904223)>>>0)/4294967296;
+const DOTS=[...Array(30)].map(()=>({x:rnd()*720,y:rnd()*1280,r:1.5+rnd()*4,v:6+rnd()*14,ph:rnd()*6.28}));
+// floor plan (map coords 600x640, drawn at MX,MY)
+const MX=60,MY=330;
+const ROOMS=[[0,0,190,150,'203'],[205,0,190,150,'202'],[410,0,190,150,'201'],[0,235,140,170,'204'],[460,235,140,170,'205'],[230,235,140,170,'LIFT'],[0,490,190,150,'208'],[205,490,190,150,'ENT'],[410,490,190,150,'206']];
+const PATH=[[300,525],[300,447],[185,447],[185,330],[185,190],[95,190],[95,158],[95,190],[185,190],[300,190],[300,158],[300,190],[185,190],[185,447],[95,447],[95,492],[95,447],[185,447],[300,447]];
+const SEG=[];let PL=0;for(let i=1;i<PATH.length;i++){const l=Math.hypot(PATH[i][0]-PATH[i-1][0],PATH[i][1]-PATH[i-1][1]);SEG.push(l);PL+=l}
+function at(f){let d=clamp(f)*PL,i=0;while(i<SEG.length-1&&d>SEG[i]){d-=SEG[i];i++}const a=PATH[i],b=PATH[i+1],k=SEG[i]?d/SEG[i]:0;return{x:a[0]+(b[0]-a[0])*k,y:a[1]+(b[1]-a[1])*k,dx:b[0]-a[0],dy:b[1]-a[1],i}}
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function drawBg(t){bg.clearRect(0,0,720,1280);
+ const g=bg.createLinearGradient(0,0,0,1280);g.addColorStop(0,'#0c1745');g.addColorStop(1,'#070d26');bg.fillStyle=g;bg.fillRect(0,0,720,1280);
+ for(const [cx,cy,r,a,f] of [[140,260,400,.30,.5],[620,700,420,.22,.37],[300,1120,460,.2,.29]]){const q=bg.createRadialGradient(cx+Math.sin(t*f)*50,cy+Math.cos(t*f*1.2)*40,0,cx,cy,r);q.addColorStop(0,`rgba(59,130,246,${a})`);q.addColorStop(1,'rgba(59,130,246,0)');bg.fillStyle=q;bg.fillRect(0,0,720,1280)}
+ bg.strokeStyle='rgba(120,160,255,.06)';bg.lineWidth=1;for(let x=0;x<720;x+=48){bg.beginPath();bg.moveTo(x,0);bg.lineTo(x,1280);bg.stroke()}for(let y=0;y<1280;y+=48){bg.beginPath();bg.moveTo(0,y);bg.lineTo(720,y);bg.stroke()}
+ for(const d of DOTS){bg.fillStyle=`rgba(140,180,255,${.14+.12*Math.sin(t+d.ph)})`;bg.beginPath();bg.arc(d.x+Math.sin(t*.4+d.ph)*14,((d.y-t*d.v)%1300+1300)%1300,d.r,0,6.3);bg.fill()}}
+function drawMap(t,alpha,walk,showBub){
+ if(alpha<=0)return;bg.save();bg.globalAlpha=alpha;bg.translate(MX,MY);
+ // corridors glow base
+ bg.fillStyle='rgba(255,255,255,.035)';rr(bg,-14,-14,628,668,26);bg.fill();
+ for(const [x,y,w,h,l] of ROOMS){const hot=l==='201';bg.fillStyle=l==='ENT'?'rgba(59,130,246,.30)':l==='LIFT'?'rgba(110,168,255,.16)':'rgba(255,255,255,.07)';rr(bg,x,y,w,h,16);bg.fill();bg.lineWidth=2;bg.strokeStyle=l==='ENT'?'rgba(110,168,255,.9)':'rgba(140,175,255,.45)';bg.stroke();
+  bg.fillStyle='#b9c9f0';bg.textAlign='center';bg.textBaseline='middle';bg.font='700 30px Inter,sans-serif';
+  const lab=l==='ENT'?UI.ent:l==='LIFT'?UI.lift:l;bg.font=(l==='ENT'||l==='LIFT')?'700 24px Inter,sans-serif':'700 34px Unbounded,Inter,sans-serif';bg.fillText(lab,x+w/2,y+h/2)}
+ if(walk!==null){
+  // trail
+  const p=at(walk);bg.strokeStyle='#ff8a3d';bg.lineWidth=6;bg.lineCap='round';bg.setLineDash([2,13]);bg.beginPath();bg.moveTo(PATH[0][0],PATH[0][1]);for(let i=1;i<=p.i;i++)bg.lineTo(PATH[i][0],PATH[i][1]);bg.lineTo(p.x,p.y);bg.stroke();bg.setLineDash([]);
+  // character
+  const pulse=(t*1.6)%1;bg.strokeStyle=`rgba(255,91,91,${.55*(1-pulse)})`;bg.lineWidth=4;bg.beginPath();bg.arc(p.x,p.y,16+pulse*30,0,6.3);bg.stroke();
+  bg.fillStyle='#3b82f6';bg.beginPath();bg.arc(p.x,p.y,17,0,6.3);bg.fill();bg.strokeStyle='#fff';bg.lineWidth=3;bg.stroke();
+  const L=Math.hypot(p.dx,p.dy)||1,ex=p.dx/L*3,ey=p.dy/L*3;for(const s of [-6,6]){bg.fillStyle='#fff';bg.beginPath();bg.arc(p.x+s,p.y-3,5,0,6.3);bg.fill();bg.fillStyle='#0b2a5b';bg.beginPath();bg.arc(p.x+s+ex,p.y-3+ey,2.4,0,6.3);bg.fill()}
+  // bubbles
+  if(showBub){const f=walk;const T=[.18,.42,.66,.88];T.forEach((tt,i)=>{const k=(f-tt)/.07;if(k>0&&k<1.6){const a=clamp(k/.25)*clamp((1.6-k)/.4);const sc=.6+.4*ease(k/.3);const lab=UI.q[i];bg.save();bg.globalAlpha=alpha*a;bg.translate(p.x,p.y-48);bg.scale(sc,sc);bg.fillStyle='#fff';const w=Math.max(54,lab.length*26+30);rr(bg,-w/2,-26,w,50,18);bg.fill();bg.beginPath();bg.moveTo(-8,23);bg.lineTo(0,36);bg.lineTo(8,23);bg.fill();bg.fillStyle='#0b2a5b';bg.font='800 30px Inter,sans-serif';bg.textAlign='center';bg.textBaseline='middle';bg.fillText(lab,0,0);bg.restore()}})}
+ }
+ bg.restore()}
+const win=(t,s,d,fi=.45,fo=.45)=>clamp((t-s)/fi)*clamp((s+d-t)/fo);
+window.renderAt=function(t){
+ drawBg(t);const h=B.h,p=B.p,s=B.s,f=B.f,o=B.o;
+ // lost walk across h+p
+ const w0=h.s+.7,w1=p.s+p.d-.3,prog=clamp((t-w0)/(w1-w0));
+ const mapA=t<s.s?clamp((t-h.s)/.5):clamp(1-(t-s.s)/.6)*.0;
+ drawMap(t,mapA*(t<s.s-.0?1:0),t<s.s?prog:null,true);
+ // HUD (clock)
+ const hudA=win(t,h.s,p.s+p.d-h.s,.4,.35);$('hud').style.opacity=hudA;$('hud').style.transform=`translateY(${(1-hudA)*-16}px)`;
+ {const mins=23+6.8*prog;const mm=Math.floor(mins);$('clT').textContent='10:'+String(mm).padStart(2,'0');$('clT').style.transform=`scale(${1+.04*Math.sin(t*6)*prog})`}
+ // signs in p
+ [['sg1',.2,60,262],['sg2',1.2,380,270],['sg3',2.2,190,996]].forEach(([id,d,x,y],i)=>{const e=$(id);const k=ease((t-p.s-d)/.35)*clamp((p.s+p.d-.1-t)/.3);e.style.opacity=k*(t<s.s?1:0);e.style.left=x+'px';e.style.top=y+'px';e.style.transform=`translateY(${(1-k)*26}px) rotate(${(i-1)*3}deg) scale(${.9+.1*k})`});
+ // step header (s,f)
+ let hk='',ht='',ha=0;const hs=[[s,'sK','sT'],[f,'fK','fT']];for(const [b,K,T] of hs){const a=win(t,b.s,b.d,.45,.4);if(a>ha){ha=a;hk=UI[K];ht=UI[T]}}
+ $('hd').style.opacity=ha;$('hdK').textContent=hk;$('hdT').textContent=ht;$('hd').style.transform=`translateY(${(1-ha)*-14}px)`;
+ // phone visible s..f
+ const pa=win(t,s.s,f.s+f.d-s.s,.55,.5);$('ph').style.opacity=pa;$('ph').style.transform=`translateY(${(1-ease((t-s.s)/.8))*120}px)`;$('demo').style.opacity=pa*.9;
+ {const lt3=t-s.s;const rin=ease(lt3/.5)*(t<f.s?1:0);$('iRoute').style.opacity=rin;const z=eio((lt3-.5)/(s.d-1.2));$('iRoute').style.transformOrigin='50% 46%';$('iRoute').style.transform=`translateY(${-150*z}px) scale(${1+.3*z})`;
+  const lt=t-f.s;const bin=ease(lt/.4)*(1-clamp((lt-f.d*.42)/.4));$('iBook').style.opacity=bin;$('iBook').style.transform=`translateY(${-Math.max(0,lt)*14}px)`;
+  const nIn=ease((lt-f.d*.42+.15)/.4)*(t<o.s-.1?1:0);$('notif').style.opacity=nIn;
+  [['n1',f.d*.42+.1],['n2',f.d*.42+1.2],['n3',f.d*.42+2.2]].forEach(([id,d])=>{const k=ease((lt-d)/.45);$(id).style.opacity=k;$(id).style.transform=`translateY(${(1-k)*26}px)`})}
+ // chips
+ const chip=(id,txt,t0,t1)=>{const e=$(id);if(!txt){e.style.opacity=0;return}e.textContent=txt;const k=ease((t-t0)/.45)*clamp((t1-t)/.4);e.style.opacity=k;e.style.transform=`translateY(${(1-k)*22}px)`};
+ {let c=['','','',0,0,0],end=0;
+  if(t>=s.s&&t<f.s){c=[UI.c11,UI.c12,UI.c13,s.s+1.0,s.s+1.9,s.s+2.8];end=f.s-.1}
+  else if(t>=f.s&&t<o.s){c=[UI.c21,UI.c22,UI.c23,f.s+.8,f.s+f.d*.42+1.0,f.s+f.d*.42+2.0];end=o.s-.1}
+  chip('c1',c[0],c[3],end);chip('c2',c[1],c[4],end);chip('c3',c[2],c[5],end)}
+ // outro
+ {const lt=t-o.s;$('L_o').style.opacity=win(t,o.s,o.d+1,.5,.3);$('ol').style.transform=`scale(${.95+.05*ease(lt/.8)})`}
+ // caption + progress
+ let cap='',ca=0;for(const b of ORDER){const e=B[b];if(t>=e.s+.3&&t<e.s+e.d-.2){cap=TEXT[b];ca=clamp((t-e.s-.3)/.3)*clamp((e.s+e.d-.2-t)/.3)}}
+ const c=$('cap');c.textContent=cap;c.style.opacity=ca;
+ const bars=document.querySelectorAll('#prog i b');ORDER.forEach((b,i)=>{if(bars[i])bars[i].style.transform=`scaleX(${clamp((t-B[b].s)/B[b].d)})`});
+};
+</script></body></html>

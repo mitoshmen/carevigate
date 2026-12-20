@@ -14,3 +14,6 @@ texts in `script_ny.py`, voices: RU and KK from `voice_ny_piper.py` (the same Pi
 
 ## Explainer ad (RU / KK / EN, ~50-60 s)
 `scripts/promo-explainer/`: light-theme 2D HTML scene (`scene_ex.html`), texts in `script_ex.py`, voices from `voice_ex.py` (Piper for RU and KK, Qwen3-TTS for EN), `audio_ex.py` (music and effects), `assemble_ex.sh`. Render with `render5.cjs`-style script pointing at `ex.html`.
+
+## «Lost in the clinic» ad (scripts/promo-lost)
+Dark 2D scene (canvas floor plan with a wandering dot, a ticking clock, then phone screens with the 3D route and booking). Same frame-by-frame pipeline: `script_lost.py` (texts), `voice_lost.py` (Piper for ru/kk, Qwen3-TTS for en), `audio_lost.py` (generated music, clock ticks, dings), `scene_lost.html` + `render_lost.cjs` (Playwright, `window.renderAt(t)`), `assemble_lost.sh` (loudnorm, x264). Phone screens come from `scripts/promo3d/shots5.cjs`-style captures of the local demo build with mocked API data (labelled "demo data").
