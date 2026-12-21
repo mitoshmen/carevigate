@@ -202,3 +202,5 @@ html[data-theme=light] .mobile-quick-nav{background:#fff}
 #patient-ai-dialog .ai-clinic-more{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 #patient-ai-dialog .ai-clinic-more>*{margin:0;padding:8px 0;font-size:13px;line-height:1.3;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:420px){#patient-ai-dialog .ai-triage-clinics li{flex-wrap:wrap}#patient-ai-dialog .ai-triage-clinics .ai-triage-btns{width:100%}#patient-ai-dialog .ai-triage-clinics .ai-triage-btns .button{flex:1}}
+
+#patient-ai-dialog .ai-sos-btn{margin-left:auto;flex:none;min-height:34px;padding:6px 10px;border-radius:999px;border:1.5px solid #ef4444;background:rgba(239,68,68,.1);color:#dc2626;font:700 13px/1 inherit;cursor:pointer;white-space:nowrap}#patient-ai-dialog .ai-sos-btn:hover{background:#ef4444;color:#fff}#patient-ai-dialog .ai-widget-title{min-width:0}
