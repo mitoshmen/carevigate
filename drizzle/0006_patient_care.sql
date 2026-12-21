@@ -3,7 +3,9 @@ CREATE TABLE `care_family` (
  INDEX `care_family_user_idx` (`userId`), FOREIGN KEY (`userId`) REFERENCES `social_users` (`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
-ALTER TABLE `appointment_requests` ADD COLUMN `familyId` varchar(36) NULL, ADD CONSTRAINT `appointment_family_fk` FOREIGN KEY (`familyId`) REFERENCES `care_family` (`id`) ON DELETE SET NULL;
+ALTER TABLE `appointment_requests` ADD COLUMN `familyId` varchar(36) NULL;
+--> statement-breakpoint
+ALTER TABLE `appointment_requests` ADD CONSTRAINT `appointment_family_fk` FOREIGN KEY (`familyId`) REFERENCES `care_family` (`id`) ON DELETE SET NULL;
 --> statement-breakpoint
 CREATE TABLE `care_clinics` (
  `clinicId` varchar(36) NOT NULL PRIMARY KEY, `details` json NOT NULL, `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
