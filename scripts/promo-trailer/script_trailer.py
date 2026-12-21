@@ -12,3 +12,17 @@ BEATS = [
  ("i", "lift", "Больше пятидесяти функций. Три языка. Без установки — прямо в браузере."),
  ("j", "lift", "Кэрвигейт. Клиникам — бесплатный пилот. Кэрвигейт точка ком."),
 ]
+
+# English version (Qwen3-TTS speaker Ryan). "Care-vigate" is written with a hyphen so it is read naturally.
+BEATS_EN = [
+ ("a", "dark", "You feel unwell. And you don't know which doctor to see."),
+ ("b", "dark", "Phone calls. Queues. Unfamiliar corridors."),
+ ("c", "dark", "What if it all lived in one place?"),
+ ("d", "lift", "Care-vigate. Book a doctor, and find your way around the clinic."),
+ ("e", "lift", "Tell it what's bothering you, and the AI assistant suggests which doctor to see. No diagnoses. And if you need urgent help, it shows you who to call, right away."),
+ ("f", "lift", "Pick a clinic and a time. The clinic confirms your visit, and reminds you before you go."),
+ ("g", "lift", "And inside the clinic, the route is right on your phone. From the entrance. By lift. To the door of the right room."),
+ ("h", "lift", "The clinic sees requests, schedules and analytics, all in one workspace."),
+ ("i", "lift", "More than fifty features. Three languages. Nothing to install, right in your browser."),
+ ("j", "lift", "Care-vigate. A free pilot for clinics. Care-vigate dot com."),
+]

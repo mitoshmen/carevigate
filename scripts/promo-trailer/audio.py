@@ -1,7 +1,7 @@
-# usage: python3 audio.py <workdir>   (workdir holds voice-trailer.json and vo/*.wav; writes mix.wav)
+# usage: python3 audio.py <workdir> [ru|en]   (workdir holds voice-trailer.json and vo/*.wav; writes mix.wav)
 import sys,json,wave,os,numpy as np
-W=sys.argv[1];HERE=os.path.dirname(os.path.abspath(__file__));SR=44100
-TL=json.load(open(HERE+'/timeline.json'));V=json.load(open(W+'/voice-trailer.json'))
+W=sys.argv[1];LANG=sys.argv[2] if len(sys.argv)>2 else 'ru';SUF='' if LANG=='ru' else '-'+LANG;HERE=os.path.dirname(os.path.abspath(__file__));SR=44100
+TL=json.load(open(HERE+'/timeline.json'));V=json.load(open(W+'/voice-trailer'+SUF+'.json'))
 B={};acc=0
 for b in TL['order']:
     d=max(V.get(b,0)+TL['pad'],TL['min'][b]);B[b]=(acc,d);acc+=d
@@ -15,7 +15,7 @@ def fftconv(x,h):
     m=len(x)+len(h)-1;N=1<<(m-1).bit_length();return np.fft.irfft(np.fft.rfft(x,N)*np.fft.rfft(h,N),N)[:m]
 vo=np.zeros(n)
 for b in TL['order']:
-    p=f'{W}/vo/{b}.wav'
+    p=f'{W}/vo{SUF}/{b}.wav'
     if not os.path.exists(p):continue
     x=rd(p);s=int((B[b][0]+OFF[b])*SR);f=int(.02*SR);x[:f]*=np.linspace(0,1,f);x[-f:]*=np.linspace(1,0,f);vo[s:s+len(x)]+=x[:n-s]
 # short cinematic reverb on the voice
@@ -124,5 +124,5 @@ fadeL=int(1.8*SR);mu[-fadeL:]*=np.linspace(1,0,fadeL)
 mix=np.tanh(mu*duck*1.25+vo*1.0)
 mix[:int(.03*SR)]*=np.linspace(0,1,int(.03*SR))
 st=(np.stack([mix,mix],1)*.9*32767).astype(np.int16)
-with wave.open(W+'/mix.wav','wb') as w:w.setnchannels(2);w.setsampwidth(2);w.setframerate(SR);w.writeframes(st.tobytes())
+with wave.open(W+'/mix'+SUF+'.wav','wb') as w:w.setnchannels(2);w.setsampwidth(2);w.setframerate(SR);w.writeframes(st.tobytes())
 print('total',round(T,2),'s');print({k:(round(v[0],1),round(v[1],1)) for k,v in B.items()})

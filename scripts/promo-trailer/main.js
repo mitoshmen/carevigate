@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 // Carevigate cinematic trailer (RU, 1920x1080). Built on the promo3d scene (phone, clinic building, route).
-const LANG='ru';
+const LANG=new URLSearchParams(location.search).get('lang')||'ru';
 const W=1920,H=1080;
 const $=id=>document.getElementById(id);
 const LAB={
@@ -9,9 +9,24 @@ const LAB={
   ask:'Где ближайший стоматолог?',reply:'Рядом 2 клиники · 350 м',clinic:'Demo Dental',notifT:'Запись подтверждена',notifS:'Demo Dental · завтра, 10:30',remT:'Напоминание',remS:'Через час приём. Выходите в 09:20',
   slotT:'Свободное время',reqT:'Заявки',reqB:'Подтвердить',okT:'Подтверждено',okS:'Пациенту ушло уведомление',schT:'Расписание врачей',route:['Вход','Ресепшн','Лифт','Кабинет 201'],demo:'демо-данные',names:['Айгерим С.','Нурлан К.','Мария П.'],
   cta:['Открывается в браузере, без установки','Клиникам — бесплатный пилот']},
-}.ru;
+
+ en:{head:{},ask:'Where is the nearest dentist?',reply:'2 clinics nearby · 350 m',clinic:'Demo Dental',notifT:'Appointment confirmed',notifS:'Demo Dental · tomorrow, 10:30',remT:'Reminder',remS:'Your visit is in an hour. Leave at 09:20',
+  slotT:'Free times',reqT:'Requests',reqB:'Confirm',okT:'Confirmed',okS:'The patient was notified',schT:'Doctors’ schedule',route:['Entrance','Reception','Lift','Room 201'],demo:'demo data',names:['Aigerim S.','Nurlan K.','Maria P.'],
+  cta:['Opens in the browser, nothing to install','A free pilot for clinics']},
+}[LANG];
+const I18={
+ ru:{q:'К какому врачу идти?',sosT:'Если вам очень плохо',sos:['Скорая','Полиция','Единый'],
+  chaos:['К какому врачу идти?','Занято…','Перезвоните позже','Очередь: 14 человек','Где кабинет 201?','Не берут трубку','Когда приём?','Какой этаж?','Записи нет','Ждите…','Это вам не сюда','???','Нужно направление','Где регистратура?','Какая клиника?','Подождите в коридоре','Приём окончен','Сколько стоит?','Нет мест','Вам в другой корпус','Заполните анкету','Позвоните завтра','Где парковка?','Вас не записали'],
+  titles:{d:['Запись к врачу · навигация по клинике','Carevigate'],e:['ИИ-помощник','Подскажет, к какому\nврачу идти'],f:['Запись','Клиника подтвердит.\nВы — не забудете'],g:['Навигация по клинике','Маршрут\nдо двери кабинета'],h:['Для клиники','Заявки, расписание,\nаналитика']},
+  kin:['50+ функций','3 языка · RU · KK · EN','Без установки']},
+ en:{q:'Which doctor do I need?',sosT:'If you feel very unwell',sos:['Ambulance','Police','Emergency'],
+  chaos:['Which doctor do I need?','Line busy…','Call back later','Queue: 14 people','Where is room 201?','No one picks up','When is my slot?','Which floor?','No booking found','Please wait…','Not this way','???','Referral needed','Where is reception?','Which clinic?','Wait in the hallway','Visit is over','How much is it?','No free slots','Wrong building','Fill in the form','Call tomorrow','Where to park?','You are not booked'],
+  titles:{d:['Book a doctor · navigate the clinic','Carevigate'],e:['AI assistant','Suggests which\ndoctor to see'],f:['Booking','The clinic confirms.\nYou won’t forget'],g:['Clinic navigation','A route to the\ndoor of your room'],h:['For clinics','Requests, schedule,\nanalytics']},
+  kin:['50+ features','3 languages · RU · KK · EN','Nothing to install']},
+}[LANG];
+const PCDIR=LANG==='ru'?'pc':'pc-'+LANG;
 const TL=await (await fetch('timeline.json')).json();
-const VOICE=await (await fetch('voice-trailer.json')).json();
+const VOICE=await (await fetch(LANG==='ru'?'voice-trailer.json':`voice-trailer-${LANG}.json`)).json();
 
 /* ---------- timeline (shared with audio.py via timeline.json) ---------- */
 const ORDER=TL.order;const MIN=TL.min;
@@ -47,9 +62,9 @@ function mkCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.heig
 function tex(c){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
 const loader=new THREE.TextureLoader();
 const loadTex=u=>new Promise(r=>loader.load(u,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;r(t);}));
-const SHOT={};for(const n of ['home','ai','clinics','route','booking'])SHOT[n]=await loadTex(`shots/ru/${n}.png`);
-const HOME={ru:SHOT.home,kk:await loadTex('shots/kk/home.png'),en:await loadTex('shots/en/home.png')};
-const PCS={};for(const n of ['c09_45','c11_15','c12_45'])PCS[n]=await loadTex(`pc/${n}.jpg`);
+const SHOT={};for(const n of ['home','ai','clinics','route','booking'])SHOT[n]=await loadTex(`shots/${LANG}/${n}.png`);
+const HOME={ru:LANG==='ru'?SHOT.home:await loadTex('shots/ru/home.png'),kk:await loadTex('shots/kk/home.png'),en:await loadTex('shots/en/home.png')};
+const PCS={};for(const n of ['c09_45','c11_15','c12_45'])PCS[n]=await loadTex(`${PCDIR}/${n}.jpg`);
 const LOGO=await loadTex('assets/logo.png');
 await document.fonts.load('700 30px Unbounded');await document.fonts.load('600 30px Inter');await document.fonts.load('700 30px Inter');
 
@@ -130,13 +145,13 @@ function dcard(text,accent){const k=200,w=Math.max(3.2,text.length*.27+1.2),h=1.
  x.lineWidth=.035;x.strokeStyle=accent?'rgba(255,170,70,.85)':'rgba(120,160,255,.45)';x.stroke();
  x.fillStyle=accent?'#ffb45a':'#b9c8ee';x.font=`700 .3px ${F}`;x.textAlign='center';x.fillText(text,w/2,h/2+.08);
  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex(c),transparent:true,toneMapped:false,opacity:0,depthWrite:false,fog:false}));m.renderOrder=5;m.userData={w,h};return m;}
-cards.sos=card(4.6,2.5,(x,w,h)=>{panel(x,w,h);x.fillStyle='#b4232a';x.font=`700 .24px ${F}`;x.fillText('Если вам очень плохо',.55,.74);
- [['103','Скорая'],['102','Полиция'],['112','Единый']].forEach(([n,t],i)=>{const px=.55+i*1.26;rr(x,px,1.0,1.12,.95,.2);x.fillStyle=i==0?'#c62828':'#fde8e8';x.fill();x.fillStyle=i==0?'#fff':'#8a1c1c';x.textAlign='center';x.font=`700 .36px ${F}`;x.fillText(n,px+.56,1.5);x.font=`600 .18px ${F}`;x.fillText(t,px+.56,1.78);x.textAlign='left';});});
+cards.sos=card(4.6,2.5,(x,w,h)=>{panel(x,w,h);x.fillStyle='#b4232a';x.font=`700 .24px ${F}`;x.fillText(I18.sosT,.55,.74);
+ [['103',I18.sos[0]],['102',I18.sos[1]],['112',I18.sos[2]]].forEach(([n,t],i)=>{const px=.55+i*1.26;rr(x,px,1.0,1.12,.95,.2);x.fillStyle=i==0?'#c62828':'#fde8e8';x.fill();x.fillStyle=i==0?'#fff':'#8a1c1c';x.textAlign='center';x.font=`700 .36px ${F}`;x.fillText(n,px+.56,1.5);x.font=`600 .18px ${F}`;x.fillText(t,px+.56,1.78);x.textAlign='left';});});
 scene.add(cards.sos);
-const CHAOS_TXT=['К какому врачу идти?','Занято…','Перезвоните позже','Очередь: 14 человек','Где кабинет 201?','Не берут трубку','Когда приём?','Какой этаж?','Записи нет','Ждите…','Это вам не сюда','???','Нужно направление','Где регистратура?','Какая клиника?','Подождите в коридоре','Приём окончен','Сколько стоит?','Нет мест','Вам в другой корпус','Заполните анкету','Позвоните завтра','Где парковка?','Вас не записали'];
+const CHAOS_TXT=I18.chaos;
 const CHAOS=CHAOS_TXT.map((t,i)=>{const m=dcard(t,i%3===0);scene.add(m);const r=(a)=>{const x=Math.sin(i*12.9898+a*78.233)*43758.5453;return x-Math.floor(x);};
  m.userData.p={x:(r(1)-.5)*30,y:(r(2)-.5)*14,z0:-70+r(3)*60,sp:16+r(4)*14,rot:(r(5)-.5)*.5,ph:r(6)*6.28};return m;});
-const QMAIN=dcard('К какому врачу идти?',true);QMAIN.scale.setScalar(1.7);scene.add(QMAIN);
+const QMAIN=dcard(I18.q,true);QMAIN.scale.setScalar(1.7);scene.add(QMAIN);
 /* ---- laptop ---- */
 const laptop=new THREE.Group();laptop.visible=false;scene.add(laptop);
 {const alu=new THREE.MeshStandardMaterial({color:0xaeb8cf,metalness:.95,roughness:.32});
@@ -265,14 +280,8 @@ const DEMO=$('demo');DEMO.textContent=LAB.demo;
 $('ctaA').textContent=LAB.cta[0];$('ctaB').textContent=LAB.cta[1];
 const gImg=gx2.createImageData(grainC.width,grainC.height);
 function grain(T){let s=(Math.floor(T*30)*2654435761)>>>0;const d=gImg.data;for(let i=0;i<d.length;i+=4){s=(s*1664525+1013904223)>>>0;const v=(s>>>24);d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}gx2.putImageData(gImg,0,0);}
-const TITLES={
- d:['Запись к врачу · навигация по клинике','Carevigate'],
- e:['ИИ-помощник','Подскажет, к какому\nврачу идти'],
- f:['Запись','Клиника подтвердит.\nВы — не забудете'],
- g:['Навигация по клинике','Маршрут\nдо двери кабинета'],
- h:['Для клиники','Заявки, расписание,\nаналитика'],
-};
-const KIN=[[.3,2.0,'50+ функций'],[2.0,3.2,'3 языка · RU · KK · EN'],[3.2,99,'Без установки']];
+const TITLES=I18.titles;
+const KIN=[[.3,2.0,I18.kin[0]],[2.0,3.2,I18.kin[1]],[3.2,99,I18.kin[2]]];
 
 /* ---------- main timeline ---------- */
 const place=(m,x,y,z,ry=0,s=1,op=1)=>{m.position.set(x,y,z);m.rotation.set(0,ry,0);m.scale.setScalar(s);m.material.opacity=op;m.visible=op>.002;};
