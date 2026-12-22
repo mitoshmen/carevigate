@@ -8,7 +8,7 @@
     ru: {
       title: "Дневник показателей", lead: "Записывайте, как вы себя чувствуете, и покажите врачу на приёме. Дневник только хранит цифры и не ставит диагноз. Если стало плохо, звоните 103.",
       person: "Чей дневник", me: "Мой", child: "ребёнок", relative: "близкий", addPerson: "Добавить ребёнка или близкого",
-      kinds: { therapy: "Терапевт, сердце", oncology: "Онколог", pediatrics: "Педиатр" },
+      kinds: { therapy: "Терапевт", oncology: "Онколог", pediatrics: "Педиатр" },
       date: "Дата", note: "Заметка", noteHint: "Что беспокоило, что изменилось", optional: "можно не всё", save: "Записать", saved: "Записано.",
       need: "Впишите хотя бы одно число или заметку.", bad: "Проверьте число:", badDate: "Дата не может быть в будущем.", charts: "Как менялось", history: "Записи", empty: "Записей пока нет. Заполните поля выше и нажмите «Записать».",
       remove: "Удалить", removeAsk: "Удалить эту запись?", share: "Показать врачу", shareLead: "Включите для визита, и подтверждённый врач этой клиники увидит дневник выбранного человека целиком. Выключить можно в любой момент.",
@@ -21,7 +21,7 @@
     kk: {
       title: "Көрсеткіштер күнделігі", lead: "Өзіңізді қалай сезінетініңізді жазып, қабылдауда дәрігерге көрсетіңіз. Күнделік тек сандарды сақтайды, диагноз қоймайды. Жағдайыңыз нашарласа, 103-ке қоңырау шалыңыз.",
       person: "Кімнің күнделігі", me: "Менікі", child: "бала", relative: "жақын адам", addPerson: "Бала немесе жақын адам қосу",
-      kinds: { therapy: "Терапевт, жүрек", oncology: "Онколог", pediatrics: "Педиатр" },
+      kinds: { therapy: "Терапевт", oncology: "Онколог", pediatrics: "Педиатр" },
       date: "Күні", note: "Жазба", noteHint: "Не мазалады, не өзгерді", optional: "бәрін толтыру міндетті емес", save: "Жазу", saved: "Жазылды.",
       need: "Кемінде бір сан немесе жазба енгізіңіз.", bad: "Санды тексеріңіз:", badDate: "Күні болашақта болмауы керек.", charts: "Қалай өзгерді", history: "Жазбалар", empty: "Әзірге жазба жоқ. Жоғарыдағы өрістерді толтырып, «Жазу» түймесін басыңыз.",
       remove: "Жою", removeAsk: "Бұл жазбаны жою керек пе?", share: "Дәрігерге көрсету", shareLead: "Визит үшін қоссаңыз, осы клиниканың расталған дәрігері таңдалған адамның күнделігін толық көреді. Кез келген уақытта өшіруге болады.",
@@ -34,7 +34,7 @@
     en: {
       title: "Health readings diary", lead: "Write down how you feel and show your doctor at the visit. The diary only keeps numbers and does not diagnose. If you feel unwell, call 103.",
       person: "Whose diary", me: "Mine", child: "child", relative: "relative", addPerson: "Add a child or relative",
-      kinds: { therapy: "GP and heart", oncology: "Oncology", pediatrics: "Children" },
+      kinds: { therapy: "GP", oncology: "Oncology", pediatrics: "Children" },
       date: "Date", note: "Note", noteHint: "What bothered you, what changed", optional: "fill in what you have", save: "Save entry", saved: "Saved.",
       need: "Enter at least one number or a note.", bad: "Check this number:", badDate: "The date cannot be in the future.", charts: "How it changed", history: "Entries", empty: "No entries yet. Fill in the fields above and press “Save entry”.",
       remove: "Delete", removeAsk: "Delete this entry?", share: "Show to a doctor", shareLead: "Switch a visit on and a verified doctor of that clinic sees this person's whole diary. You can switch it off at any time.",
@@ -110,8 +110,8 @@
         <p class="diary-msg" data-diary-msg role="status"></p>
       </form>
       ${drawn ? `<h3>${c.charts}</h3>${drawn}` : ""}
-      <h3>${c.history}</h3>${mine.length ? `<ul class="diary-list">${rows(mine, true)}</ul>` : `<p class="diary-lead">${c.empty}</p>`}
-      <h3>${c.share}</h3><p class="diary-lead">${c.shareLead}</p>
+      <h3>${c.history}</h3><p class="diary-msg" data-diary-list-msg role="status"></p>${mine.length ? `<ul class="diary-list">${rows(mine, true)}</ul>` : `<p class="diary-lead">${c.empty}</p>`}
+      <h3>${c.share}</h3><p class="diary-lead">${c.shareLead}</p><p class="diary-msg" data-diary-share-msg role="status"></p>
       ${visits.length ? visits.map(v => `<label class="diary-share"><input type="checkbox" data-diary-share="${esc(v.id)}" ${v.shared ? "checked" : ""}><span><strong>${esc(v.clinicName)}</strong><small>${esc(v.name)} · ${day(v.date)}</small></span></label>`).join("") : `<p class="diary-lead">${c.noVisits}</p>`}`;
   }
 
@@ -127,9 +127,10 @@
   }
 
   const body = () => dialog.querySelector("[data-diary-body]");
-  const message = text => { const el = dialog?.querySelector("[data-diary-msg]"); if (el) el.textContent = text; };
+  // Each part of the page has its own status line, so the answer shows where the person tapped.
+  const message = (text, at = "form") => { const el = dialog?.querySelector(at === "form" ? "[data-diary-msg]" : `[data-diary-${at}-msg]`); if (el) el.textContent = text; };
 
-  async function load(note = "") {
+  async function load(note = "", at = "form") {
     if (!dialog?.open) return;
     const n = ++epoch;
     if (!data) body().innerHTML = `<p role="status">${t().loading}</p>`;
@@ -138,7 +139,7 @@
       if (n !== epoch || !dialog.open) return;
       data = next;
       if (mode === "patient" && person && !data.members.some(m => m.id === person)) person = "";
-      paint(note);
+      paint(note, at);
     } catch (e) {
       if (n !== epoch || !dialog.open) return;
       data = null;
@@ -147,11 +148,11 @@
         : `<p role="alert">${esc(e.message)}</p>${patient ? `<button type="button" class="text-button" data-diary-back>${t().back}</button>` : ""}`;
     }
   }
-  function paint(note = "") {
+  function paint(note = "", at = "form") {
     const top = dialog.scrollTop;
     body().innerHTML = mode === "doctor" ? doctorMarkup() : patientMarkup();
     dialog.scrollTop = top;
-    message(note);
+    message(note, at);
   }
 
   async function saveEntry(form) {
@@ -198,7 +199,7 @@
       if (at("data-diary-patient")) { patient = at("data-diary-patient").dataset.diaryPatient; data = null; return load(); }
       if (at("data-diary-back")) { patient = ""; data = null; return load(); }
       const remove = at("data-diary-delete");
-      if (remove && confirm(t().removeAsk)) api("/entries/" + encodeURIComponent(remove.dataset.diaryDelete), "DELETE").then(() => load()).catch(err => message(err.message));
+      if (remove && confirm(t().removeAsk)) api("/entries/" + encodeURIComponent(remove.dataset.diaryDelete), "DELETE").then(() => load()).catch(err => message(err.message, "list"));
     });
     dialog.addEventListener("change", e => {
       const who = e.target.closest("[data-diary-person]");
@@ -212,8 +213,8 @@
         const allow = share.checked;
         share.disabled = true;
         api("/share/" + encodeURIComponent(share.dataset.diaryShare), "PUT", { allow, familyId: person || null })
-          .then(() => load(allow ? t().shared : t().unshared))
-          .catch(err => { share.checked = !allow; share.disabled = false; message(err.message); });
+          .then(() => load(allow ? t().shared : t().unshared, "share"))
+          .catch(err => { share.checked = !allow; share.disabled = false; message(err.message, "share"); });
       }
     });
     dialog.addEventListener("submit", e => {

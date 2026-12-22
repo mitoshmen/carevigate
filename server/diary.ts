@@ -74,14 +74,20 @@ export function registerDiaryRoutes(app: Express) {
 
   app.get("/api/diary", guard(async (_r: Request, s: Response) => {
     const d = await db(), userId = s.locals.userId;
-    const [members, entries, visits, shares] = await Promise.all([
+    const visitFields = { id: appointmentRequests.id, clinicName: appointmentRequests.clinicName, name: appointmentRequests.name, familyId: appointmentRequests.familyId,
+      requestedDate: appointmentRequests.requestedDate, confirmedDate: appointmentRequests.confirmedDate };
+    const open = and(eq(appointmentRequests.userId, userId), ne(appointmentRequests.status, "cancelled"));
+    const [members, entries, recent, shares] = await Promise.all([
       d.select({ id: careFamily.id, name: careFamily.name, relationship: careFamily.relationship }).from(careFamily).where(eq(careFamily.userId, userId)).limit(10),
       d.select(entryFields).from(diaryEntries).where(eq(diaryEntries.userId, userId)).orderBy(desc(diaryEntries.date), desc(diaryEntries.createdAt)).limit(MAX_ENTRIES),
-      d.select({ id: appointmentRequests.id, clinicName: appointmentRequests.clinicName, name: appointmentRequests.name, familyId: appointmentRequests.familyId, status: appointmentRequests.status,
-        requestedDate: appointmentRequests.requestedDate, confirmedDate: appointmentRequests.confirmedDate })
-        .from(appointmentRequests).where(and(eq(appointmentRequests.userId, userId), ne(appointmentRequests.status, "cancelled"))).orderBy(desc(appointmentRequests.createdAt)).limit(20),
+      d.select(visitFields).from(appointmentRequests).where(open).orderBy(desc(appointmentRequests.createdAt)).limit(20),
       d.select({ appointmentId: diaryShares.appointmentId }).from(diaryShares).where(and(eq(diaryShares.userId, userId), isNull(diaryShares.revokedAt))),
     ]);
+    // Every visit a doctor can still read must have its switch, however old it is.
+    const older = shares.map(x => x.appointmentId).filter(id => !recent.some(v => v.id === id));
+    const visits = older.length
+      ? [...recent, ...(await d.select(visitFields).from(appointmentRequests).where(and(open, inArray(appointmentRequests.id, older))))]
+      : recent;
     const on = new Set(shares.map(x => x.appointmentId));
     s.json({
       members,
