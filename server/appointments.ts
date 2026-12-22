@@ -127,7 +127,7 @@ export async function authenticated(req: Request, res: Response, next: NextFunct
   try {
     const s = await getSession(req);
     if (!s) {
-      res.status(401).json({ error: "Войдите через Google или Telegram." });
+      res.status(401).json({ error: "Войдите в аккаунт." });
       return;
     }
     if (req.method !== "GET") {

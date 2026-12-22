@@ -30,7 +30,7 @@ describe('social login configuration and callback protection',()=>{
   vi.stubEnv('DATABASE_URL','mysql://test');vi.stubEnv('APP_PUBLIC_ORIGIN','https://your-domain.example');
   vi.stubEnv('GOOGLE_CLIENT_ID','unit-test.apps.googleusercontent.com');vi.stubEnv('GOOGLE_CLIENT_SECRET','test-only');
   vi.stubEnv('TELEGRAM_CLIENT_ID','123456');vi.stubEnv('TELEGRAM_CLIENT_SECRET','test-only');
-  expect(await (await fetch(origin+'/api/auth/providers')).json()).toEqual({google:false,telegram:false});
+  expect(await (await fetch(origin+'/api/auth/providers')).json()).toEqual({google:false,telegram:false,email:false});
  });
  it('requires Telegram OIDC numeric ID rather than another API credential',async()=>{
   vi.stubEnv('DATABASE_URL','mysql://test');vi.stubEnv('APP_PUBLIC_ORIGIN','https://dental.clinic');
@@ -41,12 +41,12 @@ describe('social login configuration and callback protection',()=>{
   vi.stubEnv('DATABASE_URL','mysql://test');vi.stubEnv('APP_PUBLIC_ORIGIN','https://dental.clinic');
   vi.stubEnv('GOOGLE_CLIENT_ID','unit-test.apps.googleusercontent.com');vi.stubEnv('GOOGLE_CLIENT_SECRET','test-only');
   vi.stubEnv('TELEGRAM_CLIENT_ID','123456');vi.stubEnv('TELEGRAM_CLIENT_SECRET','test-only');
-  expect(await (await fetch(origin+'/api/auth/providers')).json()).toEqual({google:true,telegram:true});
+  expect(await (await fetch(origin+'/api/auth/providers')).json()).toEqual({google:true,telegram:true,email:false});
  });
  it('can pause Telegram while keeping Google available during domain setup',async()=>{
   vi.stubEnv('DATABASE_URL','mysql://test');vi.stubEnv('APP_PUBLIC_ORIGIN','https://carevigate.com');vi.stubEnv('TELEGRAM_LOGIN_ENABLED','false');
   vi.stubEnv('GOOGLE_CLIENT_ID','unit-test.apps.googleusercontent.com');vi.stubEnv('GOOGLE_CLIENT_SECRET','test-only');vi.stubEnv('TELEGRAM_CLIENT_ID','123456');vi.stubEnv('TELEGRAM_CLIENT_SECRET','test-only');
-  expect(await (await fetch(origin+'/api/auth/providers')).json()).toEqual({google:true,telegram:false});
+  expect(await (await fetch(origin+'/api/auth/providers')).json()).toEqual({google:true,telegram:false,email:false});
  });
  it('starts production login on the canonical host before setting a browser state cookie',async()=>{
   vi.stubEnv('NODE_ENV','production');vi.stubEnv('DATABASE_URL','mysql://test');vi.stubEnv('APP_PUBLIC_ORIGIN','https://carevigate.com');

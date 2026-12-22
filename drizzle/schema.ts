@@ -61,7 +61,7 @@ export const socialIdentities = mysqlTable(
     userId: varchar("userId", { length: 36 })
       .notNull()
       .references(() => socialUsers.id, { onDelete: "cascade" }),
-    provider: mysqlEnum("provider", ["google", "telegram"]).notNull(),
+    provider: mysqlEnum("provider", ["google", "telegram", "email"]).notNull(),
     providerSubject: varchar("providerSubject", { length: 255 }).notNull(),
     email: varchar("email", { length: 320 }),
     emailVerified: boolean("emailVerified").default(false).notNull(),
@@ -129,7 +129,20 @@ export const socialProfiles = mysqlTable("social_profiles", {
  role: mysqlEnum("role", ["patient","doctor"]).notNull(),
  roleLocked:boolean("roleLocked").default(true).notNull(),
  language: mysqlEnum("language", ["ru","en","kk"]).default("ru").notNull(),
+ phone: varchar("phone", {length:25}),
+ city: varchar("city", {length:80}),
  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+/** One pending sign-in code per address; an empty hash means it has been used. */
+export const emailLoginCodes = mysqlTable("email_login_codes", {
+  email: varchar("email", { length: 254 }).primaryKey(),
+  codeHash: varchar("codeHash", { length: 64 }).notNull(),
+  expiresAt: timestamp("expiresAt").defaultNow().notNull(),
+  tries: int("tries").default(0).notNull(),
+  sends: int("sends").default(0).notNull(),
+  sentAt: timestamp("sentAt").defaultNow().notNull(),
+  pending: text("pending"),
 });
 
 export const appSecrets=mysqlTable("app_secrets",{

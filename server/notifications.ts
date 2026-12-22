@@ -79,7 +79,7 @@ export async function verifiedEmail(userId: string) {
       and(
         eq(socialIdentities.userId, userId),
         eq(socialIdentities.emailVerified, true),
-        eq(socialIdentities.provider, "google")
+        inArray(socialIdentities.provider, ["google", "email"])
       )
     )
     .limit(1);
@@ -886,8 +886,18 @@ const CODE_COPY = {
   kk: { subject: "Carevigate · Поштаны растау коды", title: "Растау коды", body: "Жазылу туралы еске салуларды осы поштаға алу үшін кодты Carevigate-ке енгізіңіз. Код 15 минут жарамды.", ignore: "Егер сіз код сұрамаған болсаңыз, бұл хатты өшіре салыңыз." },
   en: { subject: "Carevigate · Email confirmation code", title: "Confirmation code", body: "Enter this code in Carevigate to get booking reminders at this address. It is valid for 15 minutes.", ignore: "If you did not ask for a code, just delete this email." },
 } as const;
-export function codeEmail(code: string, lang: NoticeLanguage) {
-  const c = CODE_COPY[lang] || CODE_COPY.ru;
+const LOGIN_COPY = {
+  ru: { subject: "Carevigate · Код для входа", title: "Код для входа", body: "Введите этот код в Carevigate, чтобы войти. Код действует 10 минут, никому его не сообщайте.", ignore: "Если вы не запрашивали код, просто удалите это письмо." },
+  kk: { subject: "Carevigate · Кіру коды", title: "Кіру коды", body: "Кіру үшін кодты Carevigate-ке енгізіңіз. Код 10 минут жарамды, оны ешкімге айтпаңыз.", ignore: "Егер сіз код сұрамаған болсаңыз, бұл хатты өшіре салыңыз." },
+  en: { subject: "Carevigate · Sign-in code", title: "Sign-in code", body: "Enter this code in Carevigate to sign in. It is valid for 10 minutes; do not share it with anyone.", ignore: "If you did not ask for a code, just delete this email." },
+} as const;
+export const loginCodeEmail = (code: string, lang: NoticeLanguage) => codeEmail(code, lang, LOGIN_COPY);
+export function codeEmail(
+  code: string,
+  lang: NoticeLanguage,
+  copy: Record<NoticeLanguage, { subject: string; title: string; body: string; ignore: string }> = CODE_COPY
+) {
+  const c = copy[lang] || copy.ru;
   return {
     subject: c.subject,
     text: `${c.title}: ${code}\n\n${c.body}\n\n${c.ignore}`,

@@ -20,6 +20,7 @@ import { getDb } from "./db";
 import { verifyTelegramWidget, telegramWidgetPage } from "./telegramWidget";
 
 type Provider = "google" | "telegram";
+// "email" identities are made by emailAuth.ts; only the OAuth providers have /start and /callback routes.
 type Intent = "login" | "link" | "reauth";
 type UserClaims = {
   sub: string;
@@ -263,7 +264,7 @@ export async function getSession(req: Request) {
   return rows[0] ?? null;
 }
 
-async function createSession(userId: string, req: Request, res: Response): Promise<void> {
+export async function createSession(userId: string, req: Request, res: Response): Promise<void> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const previous = getCookie(req, SESSION_COOKIE);
@@ -487,10 +488,12 @@ function readQuery(req: Request, key: string): string | undefined {
 export function registerSocialAuthRoutes(app: Express): void {
   app.use("/api/auth", applyAuthRateLimit);
 
-  app.get("/api/auth/providers", (_req, res) => {
+  app.get("/api/auth/providers", async (_req, res) => {
+    const email = await (await import("./emailAuth")).emailSignInReady().catch(() => false);
     res.set("Cache-Control", "no-store").json({
       google: providerReady("google"),
       telegram: providerReady("telegram"),
+      email,
     });
   });
 
@@ -529,7 +532,7 @@ export function registerSocialAuthRoutes(app: Express): void {
 
   app.put("/api/auth/profile", requireSameOrigin, async(req,res)=>{
     try {
-      const session=await getSession(req);if(!session){res.status(401).json({error:"Сначала войдите через Google или Telegram."});return;}
+      const session=await getSession(req);if(!session){res.status(401).json({error:"Сначала войдите в аккаунт."});return;}
       const input=parseAccountProfile(req.body);if(!input){res.status(400).json({error:"Укажите имя (1–80 символов), роль пациента или врача и язык интерфейса."});return;}
       const db=await getDb();if(!db){res.status(503).json({error:"База аккаунтов временно недоступна."});return;}
       await db.transaction(async tx=>{
@@ -841,7 +844,7 @@ export function registerSocialAuthRoutes(app: Express): void {
 const aiRequests=new Map<string,{count:number;until:number}>();
 export async function requirePatientAI(req:Request,res:Response,next:NextFunction){
  res.set('Cache-Control','no-store');
- try{const session=await getSession(req);if(!session){res.status(401).json({error:'Войдите через Google или Telegram, чтобы пользоваться ИИ-помощником.'});return;}
+ try{const session=await getSession(req);if(!session){res.status(401).json({error:'Войдите в аккаунт, чтобы пользоваться ИИ-помощником.'});return;}
  const now=Date.now();for(const [id,b]of aiRequests)if(b.until<=now)aiRequests.delete(id);
  const b=aiRequests.get(session.userId)||{count:0,until:now+60000};if(b.count>=10){res.status(429).json({error:'Не больше 10 сообщений в минуту. Подождите немного.'});return;}b.count++;aiRequests.set(session.userId,b);next();
  }catch{res.status(503).json({error:'Не удалось проверить аккаунт. Попробуйте позже.'});}

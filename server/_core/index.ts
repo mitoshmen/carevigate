@@ -41,6 +41,7 @@ import { registerPrivacyRoutes } from "../privacyRoutes";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { requireSameOrigin, requirePatientAI, registerSocialAuthRoutes } from "../socialAuth";
+import { registerEmailAuthRoutes } from "../emailAuth";
 import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -103,6 +104,7 @@ async function startServer() {
   registerOwnerRoutes(app);
   registerPrivacyRoutes(app);
   registerSocialAuthRoutes(app);
+  registerEmailAuthRoutes(app);
   registerOAuthRoutes(app);
   app.use(
     "/api/trpc",
