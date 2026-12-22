@@ -1,5 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
-import { eq, desc, or, like } from "drizzle-orm";
+import { eq, desc, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db, guard } from "./appointments";
@@ -42,10 +42,8 @@ export function registerOwnerUsers(
           .where(
             query
               ? or(
-                  like(
-                    socialProfiles.name,
-                    "%" + query.replace(/[\\%_]/g, c => "\\" + c) + "%"
-                  ),
+                  // Lower-cased on both sides: TiDB compares text case-sensitively.
+                  sql`lower(${socialProfiles.name}) like ${"%" + query.toLowerCase().replace(/[\\%_]/g, c => "\\" + c) + "%"}`,
                   eq(socialUsers.id, query)
                 )
               : undefined
