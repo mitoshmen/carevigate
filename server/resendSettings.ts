@@ -18,17 +18,24 @@ let stored: string | null = null,
 export const resendApiKey = () => stored || (process.env.RESEND_API_KEY || "").trim();
 export const resendFrom = () => (process.env.RESEND_FROM || "").trim() || DEFAULT_RESEND_FROM;
 
-export async function refreshResendKey(now = Date.now(), force = false) {
-  if (!force && now - loadedAt < REFRESH_MS) return;
-  loadedAt = now;
-  try {
-    const db = await getDb();
-    if (!db) return;
-    const [row] = await db.select().from(appSecrets).where(eq(appSecrets.key, KEY)).limit(1);
-    stored = row ? decryptSetting(row.encryptedValue) : null;
-  } catch {
-    console.warn("[Notifications] resend_key_load_failed");
-  }
+let loading: Promise<void> | null = null;
+export function refreshResendKey(now = Date.now(), force = false): Promise<void> {
+  if (loading) return loading;
+  if (!force && now - loadedAt < REFRESH_MS) return Promise.resolve();
+  loading = (async () => {
+    try {
+      const db = await getDb();
+      if (!db) return;
+      const [row] = await db.select().from(appSecrets).where(eq(appSecrets.key, KEY)).limit(1);
+      stored = row ? decryptSetting(row.encryptedValue) : null;
+      loadedAt = now;
+    } catch {
+      console.warn("[Notifications] resend_key_load_failed");
+    }
+  })().finally(() => {
+    loading = null;
+  });
+  return loading;
 }
 
 export class ResendKeyError extends Error {}

@@ -16,7 +16,7 @@ import { createSession, requireSameOrigin } from "./socialAuth";
 const CODE_TTL_MS = 10 * 60 * 1000;
 const COOLDOWN_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const PER_ADDRESS_A_DAY = 5;
+const PER_ADDRESS_A_DAY = 10;
 /** The free email plan sends 100 a day, shared with booking reminders. */
 const ALL_A_DAY = 60;
 const MAX_TRIES = 5;
@@ -180,7 +180,8 @@ export function registerEmailAuthRoutes(app: Express): void {
       if (sentToday >= ALL_A_DAY) return fail(429, "daily", "Сегодня отправлено слишком много кодов. Войдите через Google или Telegram.");
       await db.delete(emailLoginCodes).where(lt(emailLoginCodes.sentAt, new Date(now - DAY_MS)));
       const [old] = await db.select().from(emailLoginCodes).where(eq(emailLoginCodes.email, email)).limit(1);
-      if (old && now - old.sentAt.getTime() < COOLDOWN_MS) return fail(429, "cooldown", "Код уже отправлен. Новый можно запросить через минуту.");
+      // A used code (empty hash) does not hold up the next sign-in.
+      if (old && old.codeHash && now - old.sentAt.getTime() < COOLDOWN_MS) return fail(429, "cooldown", "Код уже отправлен. Новый можно запросить через минуту.");
       if (old && old.sends >= PER_ADDRESS_A_DAY) return fail(429, "daily", "Слишком много кодов за сутки. Попробуйте завтра.");
 
       const code = String(randomInt(0, 1000000)).padStart(6, "0");

@@ -7,6 +7,7 @@ import { parse as parseCookieHeader } from "cookie";
 import { and, eq, gt, inArray, isNull, lt, or } from "drizzle-orm";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import {
+  emailLoginCodes,
   oauthAttempts,
   socialIdentities,
   socialSessions,
@@ -318,7 +319,7 @@ async function getIdentity(provider: Provider, providerSubject: string): Promise
   return rows[0] ?? null;
 }
 
-async function finishLogin(profile: UserClaims, provider: Provider): Promise<string> {
+export async function finishLogin(profile: UserClaims, provider: Provider): Promise<string> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const emailVerified = profile.email_verified === true || profile.email_verified === "true";
@@ -332,6 +333,33 @@ async function finishLogin(profile: UserClaims, provider: Provider): Promise<str
       if (existing[0]) {
         await tx.update(socialIdentities).set({ lastSignedIn: new Date() }).where(eq(socialIdentities.id, existing[0].id));
         return existing[0].userId;
+      }
+      // Signed up with a code first, then pressed Google with the same verified address: one account.
+      const address = emailVerified ? profile.email?.trim().toLowerCase() : "";
+      if (provider === "google" && address) {
+        const [byCode] = await tx
+          .select()
+          .from(socialIdentities)
+          .where(and(eq(socialIdentities.provider, "email"), eq(socialIdentities.providerSubject, address)))
+          .limit(1);
+        if (byCode) {
+          const [google] = await tx
+            .select()
+            .from(socialIdentities)
+            .where(and(eq(socialIdentities.userId, byCode.userId), eq(socialIdentities.provider, "google")))
+            .limit(1);
+          if (!google) {
+            await tx.insert(socialIdentities).values({
+              userId: byCode.userId,
+              provider,
+              providerSubject: profile.sub,
+              email: profile.email,
+              emailVerified,
+              displayName: profile.name ?? null,
+            });
+            return byCode.userId;
+          }
+        }
       }
       const userId = randomUUID();
       await tx.insert(socialUsers).values({ id: userId, displayName: profile.name ?? null });
@@ -597,6 +625,11 @@ export function registerSocialAuthRoutes(app: Express): void {
           eq(oauthAttempts.userId, session.userId),
           ...(ids.length ? [inArray(oauthAttempts.sessionId, ids)] : [])
         ));
+        const mails = await tx
+          .select({ email: socialIdentities.email })
+          .from(socialIdentities)
+          .where(and(eq(socialIdentities.userId, session.userId), eq(socialIdentities.provider, "email")));
+        for (const { email } of mails) if (email) await tx.delete(emailLoginCodes).where(eq(emailLoginCodes.email, email));
         // Foreign keys cascade to social_identities and all social_sessions.
         await tx.delete(socialUsers).where(eq(socialUsers.id, session.userId));
       });
