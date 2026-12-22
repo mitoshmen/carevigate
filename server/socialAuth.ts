@@ -177,6 +177,8 @@ function getCookie(req: Request, name: string): string | undefined {
 }
 
 function applyAuthRateLimit(req: Request, res: Response, next: NextFunction): void {
+  // "Who am I" is read on every page load; it stays under the general API limit, not the sign-in one.
+  if (req.method === "GET" && (req.path === "/me" || req.path === "/providers")) { next(); return; }
   authLimiter(req, res, next);
 }
 

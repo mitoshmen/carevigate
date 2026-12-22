@@ -85,6 +85,13 @@ export const transitionInput = z
     serviceId: z.string().uuid().optional(),
   })
   .strict();
+/** What the patient's card says about moving a visit: a request still waiting, or the clinic's refusal
+ * of the latest one while the old time still stands. */
+export function moveState(a:{status:string;confirmedDate:string|null;confirmedTime:string|null},newestFirst:{id:string;appointmentId:string;date:string;time:string;status:string;previousDate:string;previousTime:string}[]){
+  const pending=newestFirst.find(m=>m.status==='pending'),latest=newestFirst[0];
+  const refused=!pending&&latest?.status==='declined'&&a.status==='confirmed'&&latest.previousDate===a.confirmedDate&&latest.previousTime===a.confirmedTime;
+  return {reschedule:pending?{id:pending.id,appointmentId:pending.appointmentId,date:pending.date,time:pending.time}:null,declinedMove:refused?{date:latest.date,time:latest.time}:null};
+}
 export const guard =
   (fn: (req: Request, res: Response) => Promise<unknown>) =>
   async (req: Request, res: Response) => {
@@ -239,12 +246,12 @@ export function registerAppointmentRoutes(app: Express) {
         .from(clinicalDocuments).where(eq(clinicalDocuments.userId, userId)).orderBy(desc(clinicalDocuments.createdAt)).limit(100);
       const grants = !rows.length ? [] : await d.select({ appointmentId: clinicalGrants.appointmentId }).from(clinicalGrants)
         .where(and(eq(clinicalGrants.userId, userId), isNull(clinicalGrants.revokedAt)));
-      // A move the patient asked for that the clinic has not answered yet.
-      const moves = !rows.length ? [] : await d.select({ id: appointmentReschedules.id, appointmentId: appointmentReschedules.appointmentId, date: appointmentReschedules.date, time: appointmentReschedules.time })
-        .from(appointmentReschedules).where(and(eq(appointmentReschedules.userId, userId), eq(appointmentReschedules.status, "pending"))).limit(100);
+      // The newest move per visit: still waiting, or refused by the clinic.
+      const moves = !rows.length ? [] : await d.select({ id: appointmentReschedules.id, appointmentId: appointmentReschedules.appointmentId, date: appointmentReschedules.date, time: appointmentReschedules.time, status: appointmentReschedules.status, previousDate: appointmentReschedules.previousDate, previousTime: appointmentReschedules.previousTime })
+        .from(appointmentReschedules).where(eq(appointmentReschedules.userId, userId)).orderBy(desc(appointmentReschedules.createdAt)).limit(200);
       const done = rows.filter(a => a.status === "completed").map(a => a.id);
       const reviews = done.length ? await (await import("./clinicReviews")).ownReviews(userId, done) : new Map();
-      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateWindow:lateWindowOpen(a),documents:docs.filter(x=>x.appointmentId===a.id).map(({appointmentId,...x})=>x),clinicAccess:grants.some(g=>g.appointmentId===a.id),review:reviews.get(a.id)??null,reschedule:moves.find(m=>m.appointmentId===a.id)??null})) });
+      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateWindow:lateWindowOpen(a),documents:docs.filter(x=>x.appointmentId===a.id).map(({appointmentId,...x})=>x),clinicAccess:grants.some(g=>g.appointmentId===a.id),review:reviews.get(a.id)??null,...moveState(a,moves.filter(m=>m.appointmentId===a.id))})) });
     })
   );
   app.post('/api/booking/appointments/:id/attendance', requireSameOrigin, authenticated, guard(async (req,res)=>{

@@ -23,6 +23,12 @@ export function canonicalPublicHost(req:Request,res:Response,next:NextFunction){
  }catch{}
  next();
 }
+/** On Render every request passes Cloudflare and the proxies, so req.ip is a proxy shared by many visitors.
+ * Cloudflare overwrites cf-connecting-ip, which makes it safe to trust there and only there. */
+export function clientKey(req: Request, env: NodeJS.ProcessEnv = process.env): string {
+  const edge = env.RENDER ? req.headers?.['cf-connecting-ip'] : undefined;
+  return (typeof edge === 'string' && edge) || req.ip || req.socket.remoteAddress || "unknown";
+}
 /** In-process protection. An upstream WAF is still needed for distributed/volumetric attacks. */
 export function createApiLimiter({
   limit = 180,
@@ -38,7 +44,7 @@ export function createApiLimiter({
       for (const [k, v] of buckets) if (v.until <= time) buckets.delete(k);
       sweepAt = time + 10000;
     }
-    const key = req.ip || req.socket.remoteAddress || "unknown";
+    const key = clientKey(req);
     let bucket = buckets.get(key);
     if (!bucket || bucket.until <= time) {
       if (!bucket && buckets.size >= maxKeys) {

@@ -65,7 +65,7 @@ export function registerClinicCrm(app:Express,prefix:string,ownerMiddleware?:(r:
   const d=await db(),clinic=await authorize(d,r,s),q=parse(z.string().trim().max(80),r.query.q||''),page=cursor(r.query.cursor);
   const stage=parse(z.enum(['all','new','contacted','waiting','booked','completed','cancelled']),r.query.stage||'all');
   const filter=[eq(visits.clinicId,r.params.clinicId)];
-  if(q){const pattern='%'+q.replace(/[\\%_]/g,c=>'\\'+c)+'%';filter.push(or(sql`${visits.name} like ${pattern}`,sql`${visits.phone} like ${pattern}`)!);}
+  if(q){const pattern='%'+q.toLowerCase().replace(/[\\%_]/g,c=>'\\'+c)+'%';filter.push(or(sql`lower(${visits.name}) like ${pattern}`,sql`${visits.phone} like ${pattern}`)!);}
   if(stage!=='all')filter.push(['new','contacted','waiting'].includes(stage)?and(eq(visits.status,'requested'),eq(sql`coalesce(${cases.stage}, 'new')`,stage))!:eq(visits.status,stage==='booked'?'confirmed':stage as any));
   if(page)filter.push(or(lt(visits.createdAt,page.date),and(eq(visits.createdAt,page.date),lt(visits.id,page.id)))!);
   const rows=await d.select({...visitFields,crmStage:cases.stage,assigneeId:cases.assigneeId,assigneeName:socialProfiles.name})

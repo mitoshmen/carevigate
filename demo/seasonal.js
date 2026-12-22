@@ -350,7 +350,7 @@
 
  // ---- Year in review on "My visits" (15 Dec – 14 Jan) ----
  const RECAP = {
-  ru: {title: y => `Ваш ${y} год в Carevigate`, sent: 'заявок', visits: 'визитов', clinics: plural0('клиника', 'клиники', 'клиник'),
+  ru: {title: y => `Ваш ${y} год в Carevigate`, sent: plural0('заявка', 'заявки', 'заявок'), visits: plural0('визит', 'визита', 'визитов'), clinics: plural0('клиника', 'клиники', 'клиник'),
    wish: y => `Пусть ${y + 1} будет годом здоровья!`, share: 'Поделиться', note: 'Видно только вам. Считаются ваши заявки и записи за год.',
    body: (y, a, v, c) => `Мой ${y} в Carevigate: ${a} ${plural(a, 'запись', 'записи', 'записей')} к врачу, ${c} ${plural(c, 'клиника', 'клиники', 'клиник')}. А когда ваш последний профосмотр?`},
   kk: {title: y => `Сіздің Carevigate-тегі ${y} жылыңыз`, sent: 'өтінім', visits: 'қабылдау', clinics: () => 'клиника',
@@ -381,7 +381,8 @@
   box.innerHTML = `<div class="cv-recap-head"><span aria-hidden="true">🎄</span><h3></h3></div><div class="cv-recap-stats">${[sent, visits, clinics].map(() => '<div><b></b><small></small></div>').join('')}</div><p class="cv-recap-wish"></p><div class="cv-recap-foot"><button type="button" class="cv-ny-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></button><small></small></div><p class="cv-ny-status" role="status" aria-live="polite"></p>`;
   box.querySelector('h3').textContent = r.title(year);
   const cells = box.querySelectorAll('.cv-recap-stats div');
-  [[sent, r.sent], [visits, r.visits], [clinics, typeof r.clinics === 'function' ? r.clinics(clinics) : r.clinics]].forEach(([n, label], i) => {
+  [[sent, r.sent], [visits, r.visits], [clinics, r.clinics]].forEach(([n, word], i) => {
+   const label = typeof word === 'function' ? word(n) : word;
    cells[i].querySelector('b').textContent = n; cells[i].querySelector('small').textContent = label;
   });
   box.querySelector('.cv-recap-wish').textContent = r.wish(year);
