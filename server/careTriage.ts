@@ -28,6 +28,7 @@ export const SPECIALTIES = [
   "traumatologist",
   "endocrinologist",
   "psychotherapist",
+  "oncologist",
 ] as const;
 export type Specialty = (typeof SPECIALTIES)[number];
 export const URGENCY = ["emergency", "today", "soon", "routine"] as const;
@@ -36,6 +37,7 @@ const INSTRUCTION =
   "Ты помогаешь пациенту понять, к какому врачу записаться. По описанию жалоб выбери ОДНУ специальность из списка и срочность. " +
   "Не ставь диагноз, не называй болезни как установленные, не назначай лекарства и лечение. " +
   "Если жалобы на зубы, дёсны, челюсть, протезы или брекеты — стоматолог (для ребёнка — детский стоматолог, для прикуса и брекетов — ортодонт). " +
+  "oncologist выбирай только если пациент сам пишет, что у него уже есть онкологический диагноз, идёт лечение или его направили к онкологу. По одним симптомам онколога не выбирай и про рак не упоминай. " +
   "Если непонятно, к кому идти, или жалобы общие — терапевт (для ребёнка до 18 лет — педиатр). " +
   "urgency: emergency — признаки угрозы жизни (боль в груди, затруднённое дыхание или глотание, сильное кровотечение, потеря сознания, слабость или онемение половины тела, нарушение речи, высокая температура с отёком лица или шеи, сильная травма, мысли о самоповреждении); " +
   "today — сильная боль, отёк, температура, острое начало; soon — беспокоит несколько дней; routine — плановый осмотр. " +
@@ -108,6 +110,7 @@ const WORDS: Record<Specialty, RegExp> = {
   traumatologist: /травматолог|ортопед|traumat|orthop/iu,
   endocrinologist: /эндокринолог|endocrinolog/iu,
   psychotherapist: /психотерапевт|психолог|психиатр|psychother|psychiatr|psycholog/iu,
+  oncologist: /онколог|oncolog/iu,
 };
 export function clinicMatches(specialty: Specialty, words: string) {
   if (specialty === "pediatric_dentist") return DENTAL.test(words) && CHILD.test(words);

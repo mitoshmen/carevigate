@@ -252,3 +252,10 @@ export const medicationDoses=mysqlTable('medication_doses',{
 export const familyDocuments=mysqlTable('family_documents',{
  id:varchar('id',{length:36}).primaryKey(),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),familyId:varchar('familyId',{length:36}).references(()=>careFamily.id,{onDelete:'cascade'}),kind:mysqlEnum('kind',['certificate','test','vaccination','prescription','other']).notNull(),title:varchar('title',{length:160}).notNull(),docDate:varchar('docDate',{length:10}),nextDate:varchar('nextDate',{length:10}),note:varchar('note',{length:500}),image:mediumtext('image'),createdAt:timestamp('createdAt').defaultNow().notNull(),
 },t=>({userIndex:index('family_doc_user_idx').on(t.userId)}));
+
+export const diaryEntries=mysqlTable('diary_entries',{
+ id:varchar('id',{length:36}).primaryKey(),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),familyId:varchar('familyId',{length:36}).references(()=>careFamily.id,{onDelete:'cascade'}),kind:mysqlEnum('kind',['therapy','oncology','pediatrics']).notNull(),date:varchar('date',{length:10}).notNull(),values:json('values').$type<Record<string,number>>().notNull(),note:varchar('note',{length:500}).notNull(),createdAt:timestamp('createdAt').defaultNow().notNull(),
+},t=>({userIndex:index('diary_entries_user_idx').on(t.userId,t.date)}));
+export const diaryShares=mysqlTable('diary_shares',{
+ appointmentId:varchar('appointmentId',{length:36}).primaryKey().references(()=>appointmentRequests.id,{onDelete:'cascade'}),userId:varchar('userId',{length:36}).notNull().references(()=>socialUsers.id,{onDelete:'cascade'}),clinicId:varchar('clinicId',{length:36}).notNull(),familyId:varchar('familyId',{length:36}).references(()=>careFamily.id,{onDelete:'cascade'}),consentAt:timestamp('consentAt').defaultNow().notNull(),revokedAt:timestamp('revokedAt'),
+},t=>({clinicIndex:index('diary_shares_clinic_idx').on(t.clinicId)}));

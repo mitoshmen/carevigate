@@ -9,7 +9,9 @@ export const scheduleInput=z.object({
  .refine(p=>p.start<p.end&&new Set(p.days).size===p.days.length&&((p.breakStart===null&&p.breakEnd===null)||(p.breakStart!==null&&p.breakEnd!==null&&p.start<=p.breakStart&&p.breakStart<p.breakEnd&&p.breakEnd<=p.end)))).max(40),
  services:z.array(z.object({id:z.string().uuid(),name:text,active:z.boolean(),durationMinutes:z.number().int().min(5).max(180),
   // Price in tenge set by the clinic; null means "ask the clinic". Older schedules have no price at all.
-  price:z.number().int().min(0).max(10000000).nullable().optional(),priceTo:z.number().int().min(0).max(10000000).nullable().optional()}).strict()
+  price:z.number().int().min(0).max(10000000).nullable().optional(),priceTo:z.number().int().min(0).max(10000000).nullable().optional(),
+  // What the clinic asks the patient to do before this service; shown on their visit card.
+  preparation:z.string().trim().max(1000).nullable().optional()}).strict()
   .refine(s=>s.priceTo==null||(s.price!=null&&s.priceTo>=s.price))).max(40),
 }).strict().refine(s=>new Set(s.providers.map(x=>x.id)).size===s.providers.length&&new Set(s.services.map(x=>x.id)).size===s.services.length);
 export type ClinicSchedule=z.infer<typeof scheduleInput>;

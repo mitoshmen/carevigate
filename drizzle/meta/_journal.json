@@ -218,6 +218,13 @@
       "when": 1797700000000,
       "tag": "0030_email_signup",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "5",
+      "when": 1797800000000,
+      "tag": "0031_health_diary",
+      "breakpoints": true
     }
   ]
 }

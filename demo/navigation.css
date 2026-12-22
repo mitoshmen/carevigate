@@ -257,3 +257,32 @@ html[data-theme=dark] .account-dialog .af small{color:#fca5a5}
 .auth-or{display:flex;align-items:center;gap:10px;margin:16px 0 12px;color:var(--muted);font-size:13px}
 .auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line)}
 .auth-or[hidden]{display:none}
+
+/* Health readings diary */
+.diary-dialog .diary-lead{margin:0 0 12px;color:var(--muted);font-size:14px}
+.diary-dialog h3{margin:24px 0 8px}
+.diary-dialog .diary-tabs{margin-top:14px;column-gap:18px;flex-wrap:wrap}
+.diary-dialog .diary-tabs button{white-space:nowrap;font-size:15px}
+.diary-dialog .button[type=submit]{min-height:50px;font-size:16px}
+.diary-dialog .diary-list li>div{flex:1;min-width:0}
+.diary-dialog .diary-list li>button{flex:none;width:auto;white-space:nowrap;margin:0}
+.diary-dialog .diary-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:end}
+.diary-dialog .af .input{margin:0;width:100%;min-width:0}
+.diary-dialog .diary-msg{min-height:20px;margin:8px 0 0;color:var(--auth-blue);font-weight:600}
+.diary-dialog .diary-chart{display:block;margin:0 0 14px;padding:12px 14px 8px;border:1px solid var(--line);border-radius:14px}
+.diary-dialog .diary-chart figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px}
+.diary-dialog .diary-chart strong{font-size:22px}
+.diary-dialog .diary-chart strong small{font-size:12px;font-weight:400;color:var(--muted)}
+.diary-dialog .diary-chart svg{display:block;width:100%;height:auto;margin:6px 0 2px;overflow:visible}
+.diary-dialog .diary-chart polyline{fill:none;stroke:var(--auth-blue);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.diary-dialog .diary-chart circle{fill:var(--auth-blue)}
+.diary-dialog .diary-axis{display:flex;justify-content:space-between;margin:0;font-size:12px;color:var(--muted)}
+.diary-dialog .diary-list{list-style:none;margin:0;padding:0}
+.diary-dialog .diary-list li{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.diary-dialog .diary-list p{margin:2px 0 0;font-size:14px}
+.diary-dialog .diary-note{color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.diary-dialog .diary-share{display:flex;gap:12px;align-items:center;min-height:56px;padding:8px 14px;margin:0 0 8px;border:1px solid var(--line);border-radius:14px;cursor:pointer}
+.diary-dialog .diary-share input{width:22px;height:22px;accent-color:var(--auth-blue)}
+.diary-dialog .diary-share small{display:block;color:var(--muted)}
+.visit-prep{margin:10px 0;padding:10px 14px;border-left:3px solid #2563eb;background:rgba(37,99,235,.08);border-radius:0 12px 12px 0}
+.visit-prep p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}

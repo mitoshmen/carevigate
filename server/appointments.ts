@@ -154,6 +154,21 @@ export async function authenticated(req: Request, res: Response, next: NextFunct
     res.status(503).json({ error: "Не удалось проверить аккаунт." });
   }
 }
+// The clinic's own "how to prepare" text for the chosen service, for visits still ahead.
+async function preparationFor(d: any, rows: { id: string; clinicId: string; serviceKey: string | null; status: string }[]) {
+  const ahead = rows.filter(a => a.serviceKey && (a.status === "requested" || a.status === "confirmed"));
+  const out = new Map<string, string>();
+  const { loadClinicSchedule } = await import("./clinicScheduling");
+  for (const clinicId of new Set(ahead.map(a => a.clinicId))) {
+    // A clinic with a broken stored schedule must not hide the patient's visits.
+    const config = await loadClinicSchedule(d, clinicId, false).catch(() => null);
+    for (const a of ahead) {
+      const text = a.clinicId === clinicId && config?.services.find(x => x.id === a.serviceKey)?.preparation;
+      if (text) out.set(a.id, text);
+    }
+  }
+  return out;
+}
 export function registerAppointmentRoutes(app: Express) {
   app.use(["/api/booking", "/api/subscriptions"], (_req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -251,7 +266,8 @@ export function registerAppointmentRoutes(app: Express) {
         .from(appointmentReschedules).where(eq(appointmentReschedules.userId, userId)).orderBy(desc(appointmentReschedules.createdAt)).limit(200);
       const done = rows.filter(a => a.status === "completed").map(a => a.id);
       const reviews = done.length ? await (await import("./clinicReviews")).ownReviews(userId, done) : new Map();
-      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateWindow:lateWindowOpen(a),documents:docs.filter(x=>x.appointmentId===a.id).map(({appointmentId,...x})=>x),clinicAccess:grants.some(g=>g.appointmentId===a.id),review:reviews.get(a.id)??null,...moveState(a,moves.filter(m=>m.appointmentId===a.id))})) });
+      const prep = await preparationFor(d, rows);
+      res.json({ appointments: rows.map(({attendanceStamp,...a})=>({...a,attendanceToken:attendanceToken(a),attendanceConfirmed:attendanceCurrent(a,attendanceStamp),lateMinutes:late.get(a.id)?.minutes??null,lateWindow:lateWindowOpen(a),documents:docs.filter(x=>x.appointmentId===a.id).map(({appointmentId,...x})=>x),clinicAccess:grants.some(g=>g.appointmentId===a.id),review:reviews.get(a.id)??null,preparation:prep.get(a.id)??null,...moveState(a,moves.filter(m=>m.appointmentId===a.id))})) });
     })
   );
   app.post('/api/booking/appointments/:id/attendance', requireSameOrigin, authenticated, guard(async (req,res)=>{

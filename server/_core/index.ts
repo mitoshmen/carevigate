@@ -24,6 +24,7 @@ import {registerClinicRouteRoutes} from '../clinicRoute';
 import {registerPharmacyRoutes} from '../pharmacies';
 import {imageReview,imageAdmission} from '../imageReview';
 import {registerCareRoutes} from '../patientCare';
+import { registerDiaryRoutes } from "../diary";
 import {registerAppointmentRoutes} from '../appointments';
 import "dotenv/config";
 import { config as loadPrivateOwnerConfig } from "dotenv";
@@ -96,6 +97,7 @@ async function startServer() {
   registerHospitalRoutes(app);
   registerVisitCompanion(app);
   registerCareRoutes(app);
+  registerDiaryRoutes(app);
   registerClinicalRoutes(app);
   registerSmileRoutes(app);
   registerLifePlan(app);
