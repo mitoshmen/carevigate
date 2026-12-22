@@ -204,3 +204,16 @@ html[data-theme=light] .mobile-quick-nav{background:#fff}
 @media(max-width:420px){#patient-ai-dialog .ai-triage-clinics li{flex-wrap:wrap}#patient-ai-dialog .ai-triage-clinics .ai-triage-btns{width:100%}#patient-ai-dialog .ai-triage-clinics .ai-triage-btns .button{flex:1}}
 
 #patient-ai-dialog .ai-sos-btn{margin-left:auto;flex:none;min-height:34px;padding:6px 10px;border-radius:999px;border:1.5px solid #ef4444;background:rgba(239,68,68,.1);color:#dc2626;font:700 13px/1 inherit;cursor:pointer;white-space:nowrap}#patient-ai-dialog .ai-sos-btn:hover{background:#ef4444;color:#fff}#patient-ai-dialog .ai-widget-title{min-width:0}
+
+/* AI chat: the conversation gets the space; header, hints and notes stay compact. */
+#patient-ai-dialog .ai-widget-heading{padding:10px 12px}
+#patient-ai-dialog .ai-avatar{width:34px;height:34px}
+#patient-ai-dialog .patient-ai-log{max-height:none}
+#patient-ai-dialog .patient-ai-log>*{flex:none}
+#patient-ai-dialog .ai-info{margin:0;font-size:11px;line-height:1.45;color:var(--muted,#6a7a90)}
+#patient-ai-dialog .ai-quick{flex:none;padding:6px 12px 8px}
+@media(max-width:700px){#patient-ai-dialog .ai-quick{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}#patient-ai-dialog .ai-quick::-webkit-scrollbar{display:none}#patient-ai-dialog .ai-quick button{flex:none;white-space:nowrap}}
+#patient-ai-dialog .ai-composer,#patient-ai-dialog .ai-mode,#patient-ai-dialog .ai-widget-footer{flex:none}
+#patient-ai-dialog .ai-widget-footer{flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:4px 10px;padding:4px 16px 6px}
+#patient-ai-dialog .ai-widget-footer .text-button{min-height:32px}
+@media(max-width:700px){#patient-ai-dialog{inset:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;z-index:120;padding-bottom:env(safe-area-inset-bottom,0px)}}
