@@ -18,7 +18,7 @@ def comp(x,th=-24,ra=2.6,at=.006,re=.09,mk=0):
     l=20*np.log10(follow(x,at,re)+1e-7);g=np.where(l>th,(th-l)*(1-1/ra),0);return x*db(g+mk)
 def loud(x):
     e=np.sqrt(np.convolve(flt(x,150,None)**2,np.ones(2400)/2400,"same"));a=e[e>e.max()*.12];return 20*np.log10(np.sqrt((a**2).mean())+1e-9)
-vo=np.zeros(N);act=np.zeros(N);LV={"v1":-1.5,"v2a":-1,"v2b":-1,"v2c":-1,"v3":-1,"v4":-.5,"v5":1,"v15":1.2,"v18":1.2,"v20a":2.4,"v20b":2.4,"v20c":2.8};rep=[];prev=0
+vo=np.zeros(N);act=np.zeros(N);LV={"v1":-1.5,"v2a":-1,"v2b":-1,"v2c":-1,"v3":-1,"v4":-.5,"v5":1,"v15":1.2,"v18":1.2,"v20a":2.4,"v20b":2.4,"v20c":2.8,**{"kk":{"v5":2.6,"v21":1.2},"en":{"v5":2.4,"v21":.8}}.get(LANG,{})};rep=[];prev=0
 for k,(t0,ln) in SL.items():
     x,s=sf.read(f"{W}/vo/{LANG}/{k}.wav",dtype="float64");x=resample_poly(x,160,147) if s==44100 else x
     x=flt(x,85 if LANG!="kk" else 75);x=shelf(x,(110,240),1.5);x=shelf(x,(300,520),-1.8);x=shelf(x,(2300,5200),2.6);x=shelf(x,(8500,14000),1.5);x=comp(x*db(-22-loud(x)),-24,2.8);x*=db(-17.2+LV.get(k,0)-loud(x))
@@ -36,7 +36,9 @@ voice=vo[:,None]*np.ones(2)+wet(vo*co,ir(2.6,3600,3))*.30+wet(vo*(1-co),ir(1.1,5
 lo=flt(mus,None,170);hi=flt(mus,5600,None);mid=mus-lo-hi
 def bandrms(x):return 20*np.log10(follow(np.abs(x).mean(1),.03,.5)+1e-6)
 lm=bandrms(mid);need=np.clip(lm-(-31.5),0,17)      # the louder the music, the deeper the dip
-xt=np.interp(tt,[91.5,91.8,96.4,96.7],[0,5,5,0]);need=need+xt      # the numbers are said over the loudest bars
+xt=np.interp(tt,[91.5,91.8,96.4,96.7],[0,5,5,0])      # the numbers are said over the loudest bars
+if LANG!="ru":xt+=np.interp(tt,[25.05,25.25,26.5,27.1],[0,4,4,0])+np.interp(tt,[98.2,98.4,99.7,100.3],[0,3,3,0])   # and the name over the big hit
+need=need+xt
 gm=db(-need*act);gl=db(-np.clip(bandrms(lo)+24,0,8)*act);gh=db(-(np.clip(bandrms(hi)+42,0,9)+xt)*act)
 m2=lo*gl[:,None]+mid*gm[:,None]+hi*gh[:,None];mix=m2*db(-1.5)+voice
 def meas(x):

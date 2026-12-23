@@ -33,9 +33,9 @@ if lang=="kk":
     from piper import PiperVoice
     from piper.config import SynthesisConfig
     v=PiperVoice.load(os.environ["PIPER_VOICES"].rstrip("/")+"/kk_KZ-issai-high.onnx")
-    cfg=SynthesisConfig(speaker_id=4,length_scale=0.9,noise_scale=0.6,noise_w_scale=0.8)
+    OWN={"v5":(1.1,.5,.5),"v19":(.94,.6,.8),"v21":(1,.6,.8)}   # slower where the brand name or a long list is said; the name is written the way this voice reads it clearly
     for k in keys:
-        raw=OUT+k+".raw.wav"
+        raw=OUT+k+".raw.wav";ls,ns,nw=OWN.get(k,(.9,.6,.8));cfg=SynthesisConfig(speaker_id=4,length_scale=ls,noise_scale=ns,noise_w_scale=nw)
         with wave.open(raw,"wb") as w:v.synthesize_wav(unicodedata.normalize("NFC",TEXT[lang][k]),w,syn_config=cfg)
         res[k]=post(raw,OUT+k+".wav");os.remove(raw);print(lang,k,res[k],"slot",SLOT[k],"OK" if res[k]<=SLOT[k] else "LONG",flush=True)
 else:

@@ -57,6 +57,8 @@ export function sprite(tex,color,w,h,op=1){const s=new THREE.Sprite(new THREE.Sp
 export const F6='Mont6,Inter,sans-serif',F8='Mont8,Inter,sans-serif';
 for(const f of ['30px Mont8','30px Mont6','30px Unb','600 30px Inter','700 30px Inter'])await document.fonts.load(f,'АӘӨqW');
 export function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r);}
+// The same for cards drawn in small units: at 1px the browser rounds letter widths, so the text is measured large.
+export function fitSmall(x,text,px,maxW,fam){x.font=`200px ${fam}`;x.font=`${Math.min(px,maxW*200/x.measureText(text).width)}px ${fam}`;return x;}
 export function fitFont(x,text,px,maxW,fam,wgt=''){let s=px;do{x.font=`${wgt} ${s}px ${fam}`.trim();s*=.97;}while(x.measureText(text).width>maxW&&s>4);return x;}
 export function wrap(x,text,px,py,maxW,lh){let line='';for(const w of text.split(' ')){const t=line?line+' '+w:w;if(x.measureText(t).width>maxW&&line){x.fillText(line,px,py);line=w;py+=lh;}else line=t;}x.fillText(line,px,py);return py;}
 
@@ -132,9 +134,9 @@ export function room({hw=1.4,hh=2.9,z0=0,dz=3.6,n=24,px=[0],power=5.5,tone=[1,.9
   #ifdef M
   A*=texture2D(map,vU).rgb;
   #endif
-  float E=0.;int b=int(floor((z0-vP.z)/dz+.5));for(int j=0;j<3;j++){if(j>=nx)break;for(int i=-3;i<=3;i++){int q=b+i;if(q<0||q>=n)continue;vec3 d=vec3(px[j],hh-.02,z0-float(q)*dz)-vP;float r=dot(d,d);vec3 l=d/sqrt(r);E+=on[q]*max(dot(N,l),0.)*(max(l.y,0.)*.9+.1)/(r+.55);}}
+  float E=0.,Wa=0.,Wo=0.;int b=int(floor((z0-vP.z)/dz+.5));for(int j=0;j<3;j++){if(j>=nx)break;for(int i=-3;i<=3;i++){int q=b+i;if(q<0||q>=n)continue;vec3 d=vec3(px[j],hh-.02,z0-float(q)*dz)-vP;float r=dot(d,d);vec3 l=d/sqrt(r);E+=on[q]*max(dot(N,l),0.)*(max(l.y,0.)*.9+.1)/(r+.55);float w=exp(-.5*d.z*d.z/(dz*dz));Wa+=w;Wo+=w*on[q];}}
   float o=1.;if(abs(N.y)<.5)o=mix(.5,1.,smoothstep(0.,.55,vP.y))*mix(.62,1.,smoothstep(0.,.4,hh-vP.y));else o=mix(.45,1.,smoothstep(0.,.8,hw-abs(vP.x)));o=mix(1.,o,ao);
-  if(N.y<-.5)E+=.10;vec3 C=A*(amb+tone*E*pw)*o+A*(pt(lp,lc,N)+pt(lp2,lc2,N))+e;float D=distance(cameraPosition,vP)*dens;gl_FragColor=vec4(mix(fog,C,exp(-D*D)),1.);
+  if(N.y<-.5)E+=.10*(Wa>1e-3?Wo/Wa:1.);vec3 C=A*(amb+tone*E*pw)*o+A*(pt(lp,lc,N)+pt(lp2,lc2,N))+e;float D=distance(cameraPosition,vP)*dens;gl_FragColor=vec4(mix(fog,C,exp(-D*D)),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   }`});
