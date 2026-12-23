@@ -30,6 +30,7 @@
   border-color: var(--accent, #57abff);
   color: var(--accent, #57abff);
 }
+.smile-dialog .smile-tabs .button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent, #57abff); }
 .smile-map {
   display: grid;
   gap: 22px;
@@ -80,6 +81,11 @@
   cursor: pointer;
   font-weight: 600;
 }
+.smile-dialog progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--accent, #57abff); }
+.smile-item.plan-done { opacity: .72; }
+.smile-item.plan-in_progress { border-color: var(--accent, #57abff); }
+.smile-dialog .plan-next { margin: 0 0 6px; color: var(--accent, #57abff); font-weight: 700; font-size: .85rem; }
+.smile-dialog .plan-date { margin: 4px 0; font-weight: 600; }
 .smile-dialog h3 {
   font-size: 1rem;
 }

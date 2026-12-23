@@ -34,6 +34,11 @@ const text = (n: number) =>
       x =>
         !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e]/.test(x)
     );
+const planDate = z
+  .string()
+  .regex(/^20\d{2}-\d{2}-\d{2}$/)
+  .refine(v => !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v))
+  .nullable();
 const base = z.object({
   tooth,
   label: text(160).refine(s => s.length > 0),
@@ -51,9 +56,24 @@ export const clinicalSmileInput = base
     kind: z.enum(["step", "routine"]),
     priceKzt: z.number().int().min(0).max(10000000).nullable(),
     state: z.enum(["planned", "in_progress", "done"]),
+    dueDate: planDate.optional(),
+    // A course: the same stage several times, a fixed number of days apart.
+    repeat: z.object({ count: z.number().int().min(2).max(12), everyDays: z.number().int().min(1).max(366) }).strict().optional(),
   })
   .strict()
-  .refine(p => p.kind === "step" || p.priceKzt === null);
+  .refine(p => p.kind === "step" || (p.priceKzt === null && !p.dueDate && !p.repeat))
+  .refine(p => !p.repeat || (!!p.dueDate && p.label.length <= 150));
+/** One row per stage; a course becomes "label 1/6", "label 2/6"… with its dates. */
+export function planStages(p: z.infer<typeof clinicalSmileInput>) {
+  const { repeat, dueDate = null, ...stage } = p;
+  if (!repeat) return [{ ...stage, dueDate }];
+  return Array.from({ length: repeat.count }, (_, i) => ({
+    ...stage,
+    label: `${stage.label} ${i + 1}/${repeat.count}`,
+    state: i ? ("planned" as const) : stage.state,
+    dueDate: new Date(Date.parse(dueDate!) + i * repeat.everyDays * 86400000).toISOString().slice(0, 10),
+  }));
+}
 const fail = (status: number, message: string): never => {
   throw Object.assign(Error(message), { status });
 };
@@ -73,7 +93,7 @@ function parse<T>(schema: z.ZodType<T>, r: Request, s: Response) {
   const p = schema.safeParse(r.body);
   if (!p.success) {
     s.status(400).json({
-      error: "Проверьте поля, номер зуба, стоимость и согласие.",
+      error: "Проверьте поля: название, дату, стоимость, номер зуба и согласие. Для курса нужны дата первого этапа, от 2 до 12 повторов и промежуток до 366 дней.",
     });
     return null;
   }
@@ -229,18 +249,19 @@ export function registerSmileRoutes(app: Express) {
           .from(smileItems)
           .where(eq(smileItems.appointmentId, a.id))
           .limit(100);
-        if (all.length >= 100) fail(409, "Для этого визита уже 100 записей.");
-        await tx
-          .insert(smileItems)
-          .values({
-            id,
+        const stages = planStages(p);
+        if (all.length + stages.length > 100) fail(409, "Для этого визита можно хранить до 100 записей.");
+        await tx.insert(smileItems).values(
+          stages.map((stage, i) => ({
+            ...stage,
+            id: i ? randomUUID() : id,
             userId: a.userId,
             appointmentId: a.id,
-            ...p,
-            source: "doctor",
+            source: "doctor" as const,
             authorId: s.locals.userId,
             authorName: name,
-          });
+          }))
+        );
       });
       s.status(201).json({ id });
     })
@@ -257,6 +278,7 @@ export function registerSmileRoutes(app: Express) {
             body: text(2000),
             priceKzt: z.number().int().min(0).max(10000000).nullable(),
             state: z.enum(["planned", "in_progress", "done"]),
+            dueDate: planDate.optional(),
           })
           .strict(),
         r,
@@ -286,6 +308,8 @@ export function registerSmileRoutes(app: Express) {
           fail(404, "Запись недоступна.");
         if (item.kind !== "step" && p.priceKzt !== null)
           fail(400, "Цена задаётся только этапу лечения.");
+        if (item.kind !== "step" && p.dueDate)
+          fail(400, "Дата задаётся только этапу лечения.");
         const result = await tx
           .update(smileItems)
           .set({
@@ -293,6 +317,8 @@ export function registerSmileRoutes(app: Express) {
             body: p.body,
             priceKzt: p.priceKzt,
             state: item.kind === "step" ? p.state : "planned",
+            // Absent on a page loaded before the update: the date stays as it was.
+            ...(p.dueDate !== undefined ? { dueDate: p.dueDate } : {}),
             version: item.version + 1,
             ...(name ? { authorId: s.locals.userId, authorName: name } : {}),
           })
