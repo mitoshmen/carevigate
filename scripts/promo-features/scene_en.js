@@ -65,7 +65,7 @@ function draw(t){
  P.show(v);set(P.e,{x:px,y:py,r:0,o});
  // the line on the left
  {const add=C4+.5,z=io(seg(t,D3-.25,D3+.05)),ext=t<add?0:seg(t,add,add+5*.2);set(rail,{x:-z*300,sy:Math.max(.001,ext),o:t>add?1:0});SS.forEach((x,i)=>{const t0=i?add+i*.2:B3+.15,q=pop(t,t0,.3,2.6),dn=i<2&&t>D0+.3+i*.22,nx=i===2&&t>D2;set(x.s,{x:-z*300,s:q*(nx?1.25+.1*Math.sin(t*9):1),o:t>t0?1:0});x.s.style.background=dn?CO:WH;x.s.style.borderColor=nx?AM:CO;set(x.c,{x:-z*300,s:pop(t,D0+.3+i*.22,.3,3),o:dn?1:0});set(x.l,{x:-z*300+(1-out(seg(t,t0,t0+.25)))*-20,o:t>t0?(t>D0+.3&&!nx&&!dn?.6:1):0});x.l.style.color=nx?AM:WH;});
-  const q=io(seg(t,D2-.5,D2+.1));set(tr1,{x:LX-48-z*300,y:lerp(Y0-250,Y0+2*ST-86,q),o:t>D2-.55?1:0});}
+  const q=io(seg(t,D2-.4,D2+.1));set(tr1,{x:LX-48-z*300,y:lerp(Y0-30,Y0+2*ST-86,q),s:back(seg(t,D2-.6,D2-.35)),o:t>D2-.6?1:0});}
  show(hb,t,B0+.15,C0);show(hc,t,C0+.05,C2-.05);show(hc2,t,C2,C4-.05);show(hc3,t,C4,D0);show(hd,t,D0+.05,D3-.05);
  // specialties
  {const z=inn(seg(t,O0-.2,O0+.1)),D6=T('d',5);set(W3,{y:105,s:1+z*1.6,o:t>D3-.2?1-z:0});set(hub,{s:pop(t,D3-.15,.4),r:0,o:1});SP.forEach((_,i)=>{const t0=T('d',2+i)-.08;spp[i].style.strokeDashoffset=1-io(seg(t,t0,t0+.4));spp[i].style.opacity=t>t0?1:0;set(sps[i].s,{s:pop(t,t0+.28,.3,2.6),o:t>t0+.28?1:0});set(sps[i].l,{s:lerp(.7,1,out(seg(t,t0+.2,t0+.45))),o:seg(t,t0+.2,t0+.35)});});show(hs,t,D6-.05,O0,136);}

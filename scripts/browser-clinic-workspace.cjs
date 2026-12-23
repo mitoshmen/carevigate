@@ -39,7 +39,7 @@ const {chromium}=require('/workspace/browser-tools/node_modules/playwright'),ass
  }
  await p.locator('[data-desk-view=delivery]').click();await p.getByText('Параметры заданы — нужна проверка доставки').waitFor();assert(await p.getByText('Не настроен',{exact:true}).isVisible());
  await p.locator('#clinic-desk-dialog').screenshot({path:out+'/notification-readiness.png'});
- await p.locator('[data-desk-view=pilot]').click();await p.getByText('Рентген-ИИ · отдельное исследование').waitFor();
+ await p.locator('[data-desk-view=pilot]').click();await p.getByText('Подготовка клиники к пилоту').waitFor();assert.equal(await p.getByText(/рентген/i).filter({visible:true}).count(),0);
  await p.locator('[data-desk-view=requests]').click();await p.locator('[data-desk-filter]').selectOption('all');assert(await p.locator('[data-desk-confirm]').isVisible());
  await p.setViewportSize({width:390,height:1000});await p.locator('#clinic-desk-dialog').screenshot({path:out+'/clinic-phone.png'});
  await p.locator('[data-desk-schedule]').click();await p.locator('#clinic-schedule-dialog [data-schedule-add=provider]').waitFor();await p.locator('#clinic-schedule-dialog .account-close').click();
@@ -49,6 +49,6 @@ const {chromium}=require('/workspace/browser-tools/node_modules/playwright'),ass
  await p.setViewportSize({width:1440,height:1000});await p.locator('#clinic-desk-dialog').screenshot({path:out+'/owner-access.png'});
  assert.equal(writes.length,0);assert.deepEqual(errors,[]);
  await p.evaluate(()=>document.dispatchEvent(new Event('dental-account-logout')));assert.equal(await p.locator('[data-desk-crm]').count(),0);assert.equal(await p.locator('#clinic-desk-dialog').evaluate(e=>e.open),false);
- fs.writeFileSync(out+'/checks.json',JSON.stringify({passed:true,syntheticOnly:true,checks:['direct profile CRM','desktop sidebar','320/390/768/1440 layouts','notification configured is not delivery guarantee','pilot research limitations','requests filters and confirm form','schedule dialog retains parent scroll lock','owner access sections','logout removes clinic shortcuts'],pageErrors:errors,writes:writes.length},null,2));
+ fs.writeFileSync(out+'/checks.json',JSON.stringify({passed:true,syntheticOnly:true,checks:['direct profile CRM','desktop sidebar','320/390/768/1440 layouts','notification configured is not delivery guarantee','pilot section without X-ray','requests filters and confirm form','schedule dialog retains parent scroll lock','owner access sections','logout removes clinic shortcuts'],pageErrors:errors,writes:writes.length},null,2));
  await browser.close();console.log('PASS clinic workspace browser');
 })().catch(e=>{console.error(e);process.exit(1)});
