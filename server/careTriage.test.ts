@@ -35,6 +35,9 @@ describe("Which doctor to see", () => {
     expect(clinicMatches("ent", "Клиника · Приём ЛОР-врача")).toBe(true);
     expect(clinicMatches("ent", "Колоризация · treatment")).toBe(false);
     expect(clinicMatches("therapist", "Стоматология")).toBe(false);
+    expect(clinicMatches("allergist", "Приём аллерголога-иммунолога")).toBe(true);
+    expect(clinicMatches("pulmonologist", "Пульмонолог")).toBe(true);
+    expect(clinicMatches("pulmonologist", "Аллерголог")).toBe(false);
   });
   it("calls the fixed provider and returns a checked answer", async () => {
     vi.mocked(readAIKey).mockResolvedValue("server-key");

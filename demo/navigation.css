@@ -263,8 +263,6 @@ html[data-theme=dark] .account-dialog .af small{color:#fca5a5}
 .diary-dialog #diary-heading:focus{outline:none}
 .diary-dialog .diary-lead{margin:0 0 12px;color:var(--muted);font-size:14px}
 .diary-dialog h3{margin:24px 0 8px}
-.diary-dialog .diary-tabs{margin-top:14px;column-gap:18px;flex-wrap:wrap}
-.diary-dialog .diary-tabs button{white-space:nowrap;font-size:15px}
 .diary-dialog .button[type=submit]{min-height:50px;font-size:16px}
 .diary-dialog .diary-list li>div{flex:1;min-width:0}
 .diary-dialog .diary-list li>button{flex:none;width:auto;white-space:nowrap;margin:0}

@@ -27,6 +27,8 @@ export const SPECIALTIES = [
   "urologist",
   "traumatologist",
   "endocrinologist",
+  "pulmonologist",
+  "allergist",
   "psychotherapist",
   "oncologist",
 ] as const;
@@ -109,6 +111,8 @@ const WORDS: Record<Specialty, RegExp> = {
   urologist: /уролог|urolog/iu,
   traumatologist: /травматолог|ортопед|traumat|orthop/iu,
   endocrinologist: /эндокринолог|endocrinolog/iu,
+  pulmonologist: /пульмонолог|pulmonolog/iu,
+  allergist: /аллерголог|иммунолог|allerg(?:ist|olog)|immunolog/iu,
   psychotherapist: /психотерапевт|психолог|психиатр|psychother|psychiatr|psycholog/iu,
   oncologist: /онколог|oncolog/iu,
 };
