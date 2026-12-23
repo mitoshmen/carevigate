@@ -48,6 +48,9 @@ describe("The clinic's own numbers", () => {
     const today = row("f", { status: "confirmed", confirmedDate: "2026-12-06", confirmedTime: "09:00", missed: true });
     const a = clinicAnalytics([rows[0], { ...rows[1], missed: true }, today, rows[2]], new Set(), [], now, 7);
     expect(a).toMatchObject({ past: 3, unclosed: 0, noShow: 2, closed: 3, noShowRate: 67, upcoming: 1 });
+    // The first day of a clinic: finished visits of today count next to the missed one.
+    const done = (id: string) => ({ ...today, id, status: "completed" as const, missed: false });
+    expect(clinicAnalytics([today, done("g"), done("h"), done("i")], new Set(), [], now, 7)).toMatchObject({ closed: 4, noShow: 1, noShowRate: 25 });
   });
   it("finds the busiest day and hour by the agreed visit time", () => {
     const a = clinicAnalytics(rows, new Set(), [], now, 7);

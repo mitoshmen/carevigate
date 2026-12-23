@@ -52,9 +52,9 @@ export function clinicAnalytics(rows: AnalyticsRow[], attended: Set<string>, rat
   const source = by(["site", "qr", "rebook", "waitlist"] as const, r => r.source);
   const visitDate = (r: AnalyticsRow) => r.confirmedDate || r.requestedDate;
   const visitTime = (r: AnalyticsRow) => r.confirmedTime || r.requestedTime;
-  // Visits whose day has passed: finished, marked as missed, or still "confirmed" with no outcome.
+  // Visits already behind us: finished or missed (today included), or "confirmed" on an earlier day with no outcome.
   const missed = (r: AnalyticsRow) => r.status === "confirmed" && !!r.missed;
-  const past = rows.filter(r => (r.status === "confirmed" || r.status === "completed") && (visitDate(r) < today || missed(r)));
+  const past = rows.filter(r => r.status === "completed" || missed(r) || (r.status === "confirmed" && visitDate(r) < today));
   const noShow = past.filter(missed).length;
   const unclosed = past.filter(r => r.status === "confirmed").length - noShow;
   const closed = past.length - unclosed;

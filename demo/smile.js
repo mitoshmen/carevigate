@@ -82,9 +82,16 @@
       : (data.items || []).filter(i => (i.appointmentId || "") === visit);
   const day = iso => esc(String(iso).split("-").reverse().join("."));
   const picks = ["Анализы перед курсом", "Курс лечения", "Процедура", "Обследование", "Прививка", "Занятие по восстановлению", "Контрольный осмотр"];
+  // A ready-made name is shown in the reader's language but saved in Russian, so everyone sees their own.
+  const own = x => window.CarevigateI18n?.tr(x) || x;
+  const pickName = (label, find, give) => {
+    const m = String(label).match(/^(.*?)( \d+\/\d+)?$/s), x = picks.find(p => find(p) === m[1]);
+    return x ? give(x) + (m[2] || "") : label;
+  };
+  const shownLabel = label => pickName(label, p => p, own), savedLabel = label => pickName(label.trim(), own, p => p);
   const field = (text, html) => `<label>${text}${html}</label>`;
   function form(kind, item) {
-    return `<form data-smile-form="${item ? "edit" : "add"}" ${item ? `data-id="${esc(item.id)}" data-version="${item.version}"` : ""}>${!item ? field("Тип записи", `<select class="input" name="kind">${staff ? '<option value="step">Этап лечения</option>' : '<option value="note">Личная заметка</option>'}<option value="routine" ${kind === "routine" ? "selected" : ""}>Ежедневный уход</option></select>`) : ""}${staff && !item && kind !== "routine" ? field("Быстрый выбор", `<select class="input" data-smile-pick><option value="">Свой вариант</option>${picks.map(x => `<option>${x}</option>`).join("")}</select>`) : ""}${field("Название", '<input class="input" name="label" maxlength="160" required value="' + esc(item?.label || "") + '">')}${field("Описание", '<textarea class="input" name="body" maxlength="2000" rows="3">' + esc(item?.body || "") + "</textarea>")}${
+    return `<form data-smile-form="${item ? "edit" : "add"}" ${item ? `data-id="${esc(item.id)}" data-version="${item.version}"` : ""}>${!item ? field("Тип записи", `<select class="input" name="kind">${staff ? '<option value="step">Этап лечения</option>' : '<option value="note">Личная заметка</option>'}<option value="routine" ${kind === "routine" ? "selected" : ""}>Ежедневный уход</option></select>`) : ""}${staff && !item && kind !== "routine" ? field("Быстрый выбор", `<select class="input" data-smile-pick><option value="">Свой вариант</option>${picks.map(x => `<option>${x}</option>`).join("")}</select>`) : ""}${field("Название", '<input class="input" name="label" maxlength="160" required value="' + esc(shownLabel(item?.label || "")) + '">')}${field("Описание", '<textarea class="input" name="body" maxlength="2000" rows="3">' + esc(item?.body || "") + "</textarea>")}${
       staff
         ? field(
             "Стоимость этапа, ₸ · пусто = не указана",
@@ -262,7 +269,6 @@
     const t = e.target;
     if (t.hasAttribute("data-smile-pick")) {
       const label = t.form.elements.label;
-      // The shown text, so a doctor working in Kazakh or English gets it in that language.
       if (t.value) label.value = t.selectedOptions[0].textContent;
       label.focus();
     }
@@ -305,7 +311,7 @@
       item = (data.items || []).find(i => i.id === f.dataset.id);
     button.disabled = true;
     try {
-      let payload = { label: v.label, body: v.body };
+      let payload = { label: savedLabel(v.label), body: v.body };
       if (item) {
         payload = {
           ...payload,

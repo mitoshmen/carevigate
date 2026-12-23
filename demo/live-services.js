@@ -9,6 +9,7 @@
       ? tools
       : null;
   };
+  const ask = t => window.confirm(window.CarevigateI18n?.tr(t) || t);
   const esc = s =>
     String(s ?? "").replace(
       /[&<>"']/g,
@@ -474,12 +475,12 @@
         img.onerror=()=>{box.textContent='Фото недоступно.';};box.append(img);b.textContent='Скрыть';
       });
       host.querySelectorAll('[data-doc-delete]').forEach(b=>b.onclick=async()=>{
-        if(!confirm('Удалить это фото?'))return;b.disabled=true;
+        if(!ask('Удалить это фото?'))return;b.disabled=true;
         try{await post('/api/clinical/documents/'+encodeURIComponent(b.dataset.docDelete),{}, 'DELETE');await patient(host);message(host,'Фото удалено.');}catch(e){message(host,e.message);b.disabled=false;}
       });
       host.querySelectorAll('[data-doc-access]').forEach(b=>b.onclick=async()=>{
         const allow=b.dataset.allow==='1';
-        if(allow&&!confirm('Разрешить подтверждённым врачам этой клиники видеть данные этого визита, прикреплённые фото и отвечать на вопросы?'))return;
+        if(allow&&!ask('Разрешить подтверждённым врачам этой клиники видеть данные этого визита, прикреплённые фото и отвечать на вопросы?'))return;
         b.disabled=true;
         try{await post('/api/clinical/appointments/'+encodeURIComponent(b.dataset.docAccess)+'/access',{allow,consent:true},'PUT');await patient(host);message(host,allow?'Врачи клиники теперь видят файлы этого визита.':'Доступ врачей закрыт.');}catch(e){message(host,e.message);b.disabled=false;}
       });
@@ -524,7 +525,7 @@
       host.querySelectorAll("[data-cancel]").forEach(
         b =>
           (b.onclick = async () => {
-            if (!confirm("Отменить заявку?")) return;
+            if (!ask("Отменить заявку?")) return;
             b.disabled = true;
             try {
               await post(
@@ -621,7 +622,7 @@
                 );
                 if (
                   !time ||
-                  !confirm("Пациент и клиника подтвердили это время?")
+                  !ask("Пациент и клиника подтвердили это время?")
                 )
                   return;
                 payload = { ...payload, date, time };
@@ -635,7 +636,7 @@
                     payload={...payload,providerId:doctors[pi].id,serviceId:services[si].id};
                   }
                 } catch(e){message(host,e.message);return;}
-              } else if (!confirm("Подтвердить изменение статуса?")) return;
+              } else if (!ask("Подтвердить изменение статуса?")) return;
               b.disabled = true;
               try {
                 await post(
