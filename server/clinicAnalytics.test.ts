@@ -39,11 +39,15 @@ describe("The clinic's own numbers", () => {
     expect(a.upcoming).toBe(1);
     expect(a.rating).toBe(4.5);
   });
-  it("treats a past visit never closed as a possible no-show", () => {
+  it("does not call a past visit without an outcome a no-show", () => {
     const a = clinicAnalytics(rows, new Set(), [], now, 7);
-    expect(a.past).toBe(2);
-    expect(a.unclosed).toBe(1);
-    expect(a.noShowRate).toBe(50);
+    expect(a).toMatchObject({ past: 2, unclosed: 1, noShow: 0, closed: 1, noShowRate: 0 });
+    expect(clinicAnalytics([rows[1]], new Set(), [], now, 7).noShowRate).toBeNull();
+  });
+  it("counts a visit the staff marked as missed, also earlier today", () => {
+    const today = row("f", { status: "confirmed", confirmedDate: "2026-12-06", confirmedTime: "09:00", missed: true });
+    const a = clinicAnalytics([rows[0], { ...rows[1], missed: true }, today, rows[2]], new Set(), [], now, 7);
+    expect(a).toMatchObject({ past: 3, unclosed: 0, noShow: 2, closed: 3, noShowRate: 67, upcoming: 1 });
   });
   it("finds the busiest day and hour by the agreed visit time", () => {
     const a = clinicAnalytics(rows, new Set(), [], now, 7);
@@ -80,7 +84,7 @@ let server: Server, origin: string;
 beforeEach(async () => {
   mocks.session.mockResolvedValue({ userId: "manager-1" });
   const chain = (rows: any[]) => {
-    const c: any = { from: () => c, where: () => c, orderBy: () => c, limit: () => c, then: (y: any, n: any) => Promise.resolve(rows).then(y, n) };
+    const c: any = { from: () => c, leftJoin: () => c, where: () => c, orderBy: () => c, limit: () => c, then: (y: any, n: any) => Promise.resolve(rows).then(y, n) };
     return c;
   };
   const queue = [rows, [], []];

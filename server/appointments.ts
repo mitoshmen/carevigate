@@ -69,6 +69,8 @@ export const bookingInput = z
     date: z.string().refine(s => validVisitDate(s)),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     consent: z.literal(true),
+    /** Optional and separate: the clinic may later invite this person to come again. */
+    recall: z.boolean().optional(),
     requestId: z.string().uuid(),
     source: z.enum(["site", "qr", "rebook"]).optional(),
     providerId: z.string().uuid().optional(),
@@ -374,6 +376,7 @@ export function registerAppointmentRoutes(app: Express) {
         source: p.source || "site",
         ...assignment,
         consentAt: new Date(),
+        recallConsentAt: p.recall ? new Date() : null,
       });
       // The booking consent covers service messages about this visit: reminders switch on automatically.
       try {
@@ -383,6 +386,29 @@ export function registerAppointmentRoutes(app: Express) {
         console.warn("[Notifications] auto_enable_failed");
       }
       res.status(201).json({ id: p.requestId, status: "requested" });
+    })
+  );
+  // Takes back the consent to be invited again, for every visit of this account to that clinic.
+  app.delete(
+    "/api/booking/appointments/:id/recall",
+    requireSameOrigin,
+    authenticated,
+    guard(async (req, res) => {
+      const d = await db();
+      const [visit] = await d
+        .select({ clinicId: appointmentRequests.clinicId })
+        .from(appointmentRequests)
+        .where(and(eq(appointmentRequests.id, req.params.id), eq(appointmentRequests.userId, res.locals.userId)))
+        .limit(1);
+      if (!visit) {
+        res.status(404).json({ error: "Запись не найдена." });
+        return;
+      }
+      await d
+        .update(appointmentRequests)
+        .set({ recallConsentAt: null })
+        .where(and(eq(appointmentRequests.userId, res.locals.userId), eq(appointmentRequests.clinicId, visit.clinicId)));
+      res.json({ ok: true });
     })
   );
   app.post(

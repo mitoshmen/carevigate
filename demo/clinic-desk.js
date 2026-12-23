@@ -20,6 +20,8 @@
     w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
     return true;
   }
+  // The browser's own question box is not on the page, so its text is translated here.
+  const ask = t => window.confirm((window.CarevigateI18n && window.CarevigateI18n.tr(t)) || t);
   function printReport(r, clinicName) {
     const w = window.open("", "_blank", "width=820,height=1100");
     if (!w) return false;
@@ -30,11 +32,11 @@
     const row = (t, a, b) => `<tr><td>${L(t)}</td><td><b>${a}</b></td><td>${b}</td></tr>`;
     const dayMax = Math.max(1, ...r.perDay.map(x => x.count));
     w.document.write(`<!doctype html><html lang="${lang === "kk" || lang === "en" ? lang : "ru"}"><head><meta charset="utf-8"><title>${L("Отчёт")} · ${esc(clinicName)} · ${esc(monthName(r.month))}</title><style>@page{size:A4;margin:14mm}body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#13233d;font-size:14px}.top{background:#1d4ed8;color:#fff;border-radius:16px;padding:18px 22px}.top b{display:block;font-size:24px}.top span{opacity:.9}h2{font-size:17px;margin:22px 0 8px}table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-bottom:1px solid #dbe3ef;text-align:left}th{color:#5b6b82;font-weight:600;font-size:12px}.days{display:flex;align-items:flex-end;gap:2px;height:90px;border-bottom:1px solid #dbe3ef}.days i{flex:1;background:#1d4ed8;border-radius:3px 3px 0 0;min-height:1px}.axis{display:flex;justify-content:space-between;color:#5b6b82;font-size:12px;margin-top:4px}.note{color:#5b6b82;font-size:12px;margin-top:22px}</style></head><body><div class="top"><b>${esc(clinicName)}</b><span>${esc(L(`Отчёт за ${monthName(r.month).toLowerCase()}`))} · Carevigate</span></div>
-<h2>${L("Главное")}</h2><table><tr><th>${L("Показатель")}</th><th>${esc(monthName(r.month))}</th><th>${esc(monthName(p.month || r.month))}</th></tr>${row("Заявок", r.total, p.total ?? "—")}${row("Подтверждено", pct(r.confirmRate), pct(p.confirmRate))}${row("Отмены", pct(r.cancelRate), pct(p.cancelRate))}${row("Возможные неявки", pct(r.noShowRate), pct(p.noShowRate))}${row("Средняя оценка", star(r.rating), star(p.rating))}</table>
+<h2>${L("Главное")}</h2><table><tr><th>${L("Показатель")}</th><th>${esc(monthName(r.month))}</th><th>${esc(monthName(p.month || r.month))}</th></tr>${row("Заявок", r.total, p.total ?? "—")}${row("Подтверждено", pct(r.confirmRate), pct(p.confirmRate))}${row("Отмены", pct(r.cancelRate), pct(p.cancelRate))}${row("Неявки", pct(r.noShowRate), pct(p.noShowRate))}${row("Визиты без отметки", r.unclosed, p.unclosed ?? "—")}${row("Средняя оценка", star(r.rating), star(p.rating))}</table>
 <h2>${L("Откуда приходят заявки")}</h2><table><tr><th>${L("Источник")}</th><th>${esc(monthName(r.month))}</th><th>${esc(monthName(p.month || r.month))}</th></tr>${src.map(([k, t]) => row(t, r.source[k], p.source ? p.source[k] : "—")).join("")}</table>
 <h2>${L("Заявки по дням")}</h2><div class="days">${r.perDay.map(x => `<i style="height:${Math.round((x.count / dayMax) * 100)}%"></i>`).join("")}</div><div class="axis"><span>${esc(r.perDay[0].day.split("-").reverse().join("."))}</span><span>${esc(r.perDay.at(-1).day.split("-").reverse().join("."))}</span></div>
 <h2>${L("Загрузка")}</h2><p>${esc(L(r.peak ? `Больше всего визитов в ${String(r.peak.hour).padStart(2, "0")}:00 — ${r.peak.count}.` : "Подтверждённых визитов за месяц нет."))}</p><p>${esc(L(`Подтвердили приход: ${r.attendanceConfirmed}`))} · ${esc(L(`Предстоит визитов: ${r.upcoming}`))}</p>
-<p class="note">${esc(L("Только количество — без имён и телефонов. «Возможные неявки» — прошедшие визиты, которые остались подтверждёнными и не отмечены завершёнными."))} ${esc(L(`Сформировано ${new Date().toLocaleDateString("ru-RU")}`))}</p></body></html>`);
+<p class="note">${esc(L("Только количество — без имён и телефонов. Неявки считаются только среди визитов с отметкой «Завершён» или «Не пришёл»."))} ${esc(L(`Сформировано ${new Date().toLocaleDateString("ru-RU")}`))}</p></body></html>`);
     w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
     return true;
   }
@@ -142,11 +144,11 @@
             const p=r.previous,vs=(a,b,unit='')=>{if(!p||a===null||b===null||b===undefined)return '';const d=Math.round((a-b)*10)/10;return `${d>0?'+':''}${d===0?'±0':d}${unit} к прошлому месяцу`;};
             const tile=(v,label,hint='')=>`<div class="desk-stat"><b>${v}</b><span>${label}</span>${hint?`<small>${hint}</small>`:''}</div>`;
             main.innerHTML=`<p class="clinic-eyebrow">АНАЛИТИКА</p><h3>Показатели клиники</h3><div class="desk-period"><label class="clinic-filter">Период<select class="input" data-analytics-days><optgroup label="Последние дни">${[[7,'7 дней'],[30,'30 дней'],[90,'90 дней']].map(([v,t])=>`<option value="${v}" ${analyticsDays===v?'selected':''}>${t}</option>`).join('')}</optgroup><optgroup label="Отчёт за месяц">${recentMonths().map(m=>`<option value="${m}" ${analyticsDays===m?'selected':''}>${esc(monthName(m))}</option>`).join('')}</optgroup></select></label>${isMonth?'<button type="button" class="button secondary" data-analytics-print>Распечатать / PDF</button>':''}</div>${isMonth?`<p class="small">Отчёт за ${esc(monthName(r.month).toLowerCase())} в сравнении с месяцем «${esc(monthName(p.month))}».</p>`:''}
-<div class="desk-stats">${tile(r.total,isMonth?'Заявок за месяц':'Заявок за период',vs(r.total,p&&p.total))}${tile(pct(r.confirmRate),'Подтверждено',vs(r.confirmRate,p&&p.confirmRate,' п.п.')||`${r.status.confirmed+r.status.completed} из ${r.status.confirmed+r.status.completed+r.status.cancelled} решённых`)}${tile(pct(r.cancelRate),'Отмены',vs(r.cancelRate,p&&p.cancelRate,' п.п.')||`Отменено заявок: ${r.status.cancelled}`)}${tile(pct(r.noShowRate),'Возможные неявки',vs(r.noShowRate,p&&p.noShowRate,' п.п.')||`${r.unclosed} из ${r.past} прошедших`)}${tile(r.attendanceConfirmed,'Подтвердили приход')}${tile(r.rating===null?'—':r.rating.toFixed(1)+' ★','Средняя оценка',vs(r.rating,p&&p.rating)||(r.ratingCount?`${r.ratingCount} оценок`:''))}</div>
+<div class="desk-stats">${tile(r.total,isMonth?'Заявок за месяц':'Заявок за период',vs(r.total,p&&p.total))}${tile(pct(r.confirmRate),'Подтверждено',vs(r.confirmRate,p&&p.confirmRate,' п.п.')||`${r.status.confirmed+r.status.completed} из ${r.status.confirmed+r.status.completed+r.status.cancelled} решённых`)}${tile(pct(r.cancelRate),'Отмены',vs(r.cancelRate,p&&p.cancelRate,' п.п.')||`Отменено заявок: ${r.status.cancelled}`)}${tile(pct(r.noShowRate),'Неявки',vs(r.noShowRate,p&&p.noShowRate,' п.п.')||`${r.noShow} из ${r.closed} визитов с отметкой`)}${tile(r.unclosed,'Визиты без отметки','Отметьте, состоялись ли они')}${tile(r.attendanceConfirmed,'Подтвердили приход')}${tile(r.rating===null?'—':r.rating.toFixed(1)+' ★','Средняя оценка',vs(r.rating,p&&p.rating)||(r.ratingCount?`${r.ratingCount} оценок`:''))}</div>
 <section class="desk-block"><h4>Откуда приходят заявки</h4>${src.map(([k,t])=>`<div class="desk-bar"><span>${t}</span><i><b style="width:${share(r.source[k])}%"></b></i><span>${r.source[k]} · ${share(r.source[k])}%</span></div>`).join('')}</section>
 <section class="desk-block"><h4>Заявки по дням</h4><div class="desk-days" style="--n:${r.perDay.length}">${r.perDay.map(x=>`<i title="${esc(x.day.split('-').reverse().join('.'))}: ${x.count}"><b style="height:${Math.round(x.count/dayMax*100)}%"></b></i>`).join('')}</div><div class="desk-days-axis"><span>${esc(r.perDay[0].day.split('-').reverse().join('.'))}</span><span>${isMonth?esc(r.perDay.at(-1).day.split('-').reverse().join('.')):'Сегодня'}</span></div></section>
 <section class="desk-block"><h4>Загрузка по дням недели и часам</h4>${r.peak?`<p class="small">Больше всего визитов в ${String(r.peak.hour).padStart(2,'0')}:00 — ${r.peak.count}.</p>`:'<p class="small">Пока нет подтверждённых визитов за период.</p>'}<div class="desk-heat" style="--cols:${r.heat[0].length}"><span></span>${r.heat[0].map((_,i)=>`<span class="desk-heat-h">${r.hourFrom+i}</span>`).join('')}${r.heat.map((row,d)=>`<span class="desk-heat-d">${wd[d]}</span>${row.map((v,i)=>`<i class="${v/max>0.5?'hot':''}" style="--v:${(v/max).toFixed(2)}" title="${wd[d]} ${String(r.hourFrom+i).padStart(2,'0')}:00 — ${v}">${v||''}</i>`).join('')}`).join('')}</div></section>
-<p class="small">«Возможные неявки» — прошедшие визиты, которые остались подтверждёнными и не отмечены завершёнными. Отмечайте завершённые визиты в «Заявки и визиты», чтобы цифра была точной. Источник считается для заявок после обновления; более ранние учтены как «Сайт». Только количество — без имён и телефонов.</p>`;
+<p class="small">Неявки считаются только среди визитов с отметкой: «Завершён» ставится в «Заявки и визиты», «Не пришёл» в карточке CRM. Источник считается для заявок после обновления; более ранние учтены как «Сайт». Только количество — без имён и телефонов.</p>`;
             main.querySelector('[data-analytics-days]').onchange=e=>{const v=e.target.value;analyticsDays=/^\d{4}-\d{2}$/.test(v)?v:Number(v);renderView();};
             const pr=main.querySelector('[data-analytics-print]');if(pr)pr.onclick=()=>{const c=clinics.find(x=>x.id===selected)||{};if(!printReport(r,c.name||''))pr.insertAdjacentHTML('afterend','<p class="small">Браузер заблокировал окно печати. Разрешите всплывающие окна для сайта.</p>');};
           } catch(e) { if(n===epoch&&dialog.open&&deskView==='analytics')main.textContent='Не удалось загрузить аналитику. '+e.message; }
@@ -191,7 +193,7 @@
         { status: "confirmed", date: f.elements.date.value, time: f.elements.time.value, ...(currentSchedule?{providerId:f.elements.providerId.value,serviceId:f.elements.serviceId.value}:{}) }, "Запись подтверждена. Пациент увидит актуальное время в кабинете.");
     });
     host.querySelectorAll("[data-desk-action]").forEach(b => b.onclick = () => {
-      if (!confirm(b.dataset.deskAction === "cancelled" ? "Отменить эту запись? Напоминание о визите больше не будет отправлено." : "Отметить состоявшийся визит завершённым?")) return;
+      if (!ask(b.dataset.deskAction === "cancelled" ? "Отменить эту запись? Напоминание о визите больше не будет отправлено." : "Отметить состоявшийся визит завершённым?")) return;
       change(b, `/api/clinic-desk/${selected}/appointments/${b.dataset.id}`, "PATCH", { status: b.dataset.deskAction }, "Статус записи обновлён.");
     });
   }
@@ -214,7 +216,7 @@
       }, "Доступ выдан. Сотрудник увидит кабинет после обновления аккаунта.");
     };
     host.querySelectorAll("[data-desk-revoke]").forEach(b => b.onclick = () => {
-      if (!confirm("Отозвать доступ сотрудника к заявкам этой клиники?")) return;
+      if (!ask("Отозвать доступ сотрудника к заявкам этой клиники?")) return;
       change(b, "/api/owner/clinic-desk", "PUT", { userId: b.dataset.user, clinicId: b.dataset.clinic, active: false,
         reason: "Доступ отозван владельцем", authorityChecked: true }, "Доступ отозван.");
     });

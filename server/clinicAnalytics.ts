@@ -2,13 +2,14 @@ import type { Express } from "express";
 import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { db, authenticated, guard } from "./appointments";
 import { verifiedClinicManager } from "./clinicAccess";
-import { appointmentAttendance, appointmentRequests, clinicReviews } from "../drizzle/schema";
+import { visitSlot } from "./clinicCrm";
+import { appointmentAttendance, appointmentRequests, clinicCrmCases, clinicReviews } from "../drizzle/schema";
 
 /**
  * The clinic's own numbers for a period: how many requests came and from
  * where (the QR poster, a repeat booking, the waitlist, the site), how many
  * were confirmed, cancelled or finished, how many past visits were never
- * closed (possible no-shows), and which days and hours are busiest. Only
+ * closed, how many patients did not come, and which days and hours are busiest. Only
  * counts: no names or phones leave this endpoint.
  */
 export type AnalyticsRow = {
@@ -20,6 +21,8 @@ export type AnalyticsRow = {
   confirmedDate: string | null;
   confirmedTime: string | null;
   createdAt: Date;
+  /** The staff marked that the patient did not come at the agreed time. */
+  missed?: boolean;
 };
 export const PERIODS = [7, 30, 90] as const;
 const almatyDay = (t: number) =>
@@ -49,9 +52,12 @@ export function clinicAnalytics(rows: AnalyticsRow[], attended: Set<string>, rat
   const source = by(["site", "qr", "rebook", "waitlist"] as const, r => r.source);
   const visitDate = (r: AnalyticsRow) => r.confirmedDate || r.requestedDate;
   const visitTime = (r: AnalyticsRow) => r.confirmedTime || r.requestedTime;
-  // Visits whose day has passed: finished, or still "confirmed" (never closed: a possible no-show).
-  const past = rows.filter(r => (r.status === "confirmed" || r.status === "completed") && visitDate(r) < today);
-  const unclosed = past.filter(r => r.status === "confirmed").length;
+  // Visits whose day has passed: finished, marked as missed, or still "confirmed" with no outcome.
+  const missed = (r: AnalyticsRow) => r.status === "confirmed" && !!r.missed;
+  const past = rows.filter(r => (r.status === "confirmed" || r.status === "completed") && (visitDate(r) < today || missed(r)));
+  const noShow = past.filter(missed).length;
+  const unclosed = past.filter(r => r.status === "confirmed").length - noShow;
+  const closed = past.length - unclosed;
   const heldOrBooked = rows.filter(r => r.status === "confirmed" || r.status === "completed");
   // Busy days and hours: weekday (Mon = 0) × hour, by the agreed (or wished) visit time.
   const heat = Array.from({ length: 7 }, () => Array(24).fill(0) as number[]);
@@ -86,9 +92,12 @@ export function clinicAnalytics(rows: AnalyticsRow[], attended: Set<string>, rat
     cancelRate: rows.length ? Math.round((status.cancelled / rows.length) * 100) : null,
     past: past.length,
     unclosed,
-    noShowRate: past.length ? Math.round((unclosed / past.length) * 100) : null,
+    noShow,
+    closed,
+    // Only visits with a known outcome: an unmarked visit is not proof that nobody came.
+    noShowRate: closed ? Math.round((noShow / closed) * 100) : null,
     attendanceConfirmed: heldOrBooked.filter(r => attended.has(r.id)).length,
-    upcoming: rows.filter(r => r.status === "confirmed" && visitDate(r) >= today).length,
+    upcoming: rows.filter(r => r.status === "confirmed" && !missed(r) && visitDate(r) >= today).length,
     heat: heat.map(row => row.slice(first, last + 1)),
     hourFrom: first,
     peak: peak ? { hour: peak[0], count: peak[1] } : null,
@@ -118,7 +127,8 @@ export function registerClinicAnalytics(app: Express) {
         return;
       }
       const load = async (from: number, to: number) => {
-        const rows = (await d
+        const rows = (
+          await d
           .select({
             id: appointmentRequests.id,
             status: appointmentRequests.status,
@@ -128,11 +138,13 @@ export function registerClinicAnalytics(app: Express) {
             confirmedDate: appointmentRequests.confirmedDate,
             confirmedTime: appointmentRequests.confirmedTime,
             createdAt: appointmentRequests.createdAt,
+            noShowSlot: clinicCrmCases.noShowSlot,
           })
           .from(appointmentRequests)
+          .leftJoin(clinicCrmCases, eq(appointmentRequests.id, clinicCrmCases.appointmentId))
           .where(and(eq(appointmentRequests.clinicId, clinicId), gte(appointmentRequests.createdAt, new Date(from)), lt(appointmentRequests.createdAt, new Date(to))))
           .orderBy(desc(appointmentRequests.createdAt))
-          .limit(5000)) as AnalyticsRow[];
+          .limit(5000)).map(({ noShowSlot, ...v }) => ({ ...v, missed: !!noShowSlot && noShowSlot === visitSlot(v) })) as AnalyticsRow[];
         const ids = rows.map(x => x.id);
         const attended = new Set<string>(
           ids.length
