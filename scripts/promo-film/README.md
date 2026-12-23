@@ -30,3 +30,4 @@ python post_film.py ru $FILM/fr/ru $FILM/master-ru.mp4 18    # 7. film look, bar
 
 Rules: only functions the service has; no users, clients or results; no X-ray module; the «demo data» label stays.
 Voices: Qwen3-TTS (Apache-2.0) for RU and EN; Piper `kk_KZ-issai-high` (CC BY 4.0) for KK, so the Kazakh end card names ISSAI.
+The Kazakh voice reads the brand name best when it is written «Керве гейт»; the final `v5` is cut from a take of `v21`. Pick takes by speech recognition, then listen to them.
