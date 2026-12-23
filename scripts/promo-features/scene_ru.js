@@ -63,7 +63,7 @@ function draw(t){
  // chaos, then everything flies into the phone
  slam(hq,t,A0+.02,B0+.02,138);
  notes.forEach((n,i)=>{const q=out(seg(t,A0+n.d,A0+n.d+.55)),z=inn(seg(t,B0-.12+i*.007,B0+.3+i*.007));set(n.e,{x:lerp(lerp(n.fx,n.x,q),360-n.w/2,z),y:lerp(lerp(n.fy,n.y,q),700,z),r:n.r*q+z*200,rx:n.rx*(1-q),ry:n.ry*(1-q),s:lerp(1,.05,z),o:t>A0+n.d&&z<1?1:0});});
- const ob=(e,i,x,y,r)=>{const t0=T('a',i+1)-.1,t1=i<2?T('a',i+2)-.05:B0-.08,q=fly(t,t0,.42),z=i<2?seg(t,t1,t1+.3):inn(seg(t,t1,t1+.36)),last=i===2;set(e,{x:lerp(x,last?150:x,z),y:lerp(1400,y,q)+(last?z*60:z*70),r:lerp(r*5,r,q)+z*(last?90:r*1.5),s:lerp(1,last?.05:.72,z),o:t>t0?(last?1-seg(z,.9,1):1-seg(t,t1+1.1,t1+1.2)):0});const g=tags[i],b=back(seg(t,t0+.12,t0+.4),2.4);set(g,{x:cx(g),y:y-54,r:-r,s:b,o:t>t0+.12?1-seg(t,t1-.02,t1+.1):0});};
+ const ob=(e,i,x,y,r)=>{const t0=T('a',i+1)-.1,t1=i<2?T('a',i+2)-.05:B0-.08,q=fly(t,t0,.42),z=i<2?seg(t,t1,t1+.3):inn(seg(t,t1,t1+.36)),last=i===2;set(e,{x:lerp(x,last?150:x,z),y:lerp(1400,y,q)+(last?z*60:z*70),r:lerp(r*5,r,q)+z*(last?90:r*1.5),s:lerp(1,last?.05:.72,z),o:t>t0?(last?1-seg(z,.9,1):1-(i?seg(t,t1,t1+.16):seg(t,t1+1.1,t1+1.2))):0});const g=tags[i],b=back(seg(t,t0+.12,t0+.4),2.4);set(g,{x:cx(g),y:y-54,r:-r,s:b,o:t>t0+.12?1-seg(t,t1-.02,t1+.1):0});};
  ob(book,0,120,560,-4);ob(chat,1,120,600,3);ob(mind,2,145,560,-2);ring.style.strokeDashoffset=1-io(seg(t,T('a',1)+.25,T('a',1)+.75));mess.style.strokeDashoffset=1-seg(t,T('a',3),B0);
  // phone
  const c=boxes.card;let v={a:'card',y:150,zoom:1},px=125,py=370,pr=0,ps=1,po=0;
