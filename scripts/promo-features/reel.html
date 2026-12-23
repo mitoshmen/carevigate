@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Carevigate reels</title><style>
+*{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#000}
+#stage{position:relative;width:720px;height:1280px;overflow:hidden;perspective:1400px;font-family:Inter,sans-serif}
+.a{position:absolute;left:0;top:0;transform-origin:50% 50%;will-change:auto}
+.ph{position:absolute;left:0;top:0;overflow:hidden;background:#111;transform-origin:50% 50%}
+.ph .scr{position:absolute;overflow:hidden;background:#fbfcff}
+.ph .lay{position:absolute;left:0;top:0;width:390px;transform-origin:0 0}
+.ph img{position:absolute;left:0;top:0;width:390px;display:block}
+.ph .bx{position:absolute;border-radius:16px}
+.ph .tap{position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%}
+</style></head><body><div id="stage"></div><script type="module">
+const L=new URLSearchParams(location.search).get('lang');const s=await import(`./scene_${L}.js`);await s.ready;window.READY=true;</script></body></html>
